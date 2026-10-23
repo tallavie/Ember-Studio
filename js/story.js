@@ -14,6 +14,15 @@ const StoryTab = (() => {
   const kindOf = st => st.type === 'cutscene' ? ({ step: 'reach', talk: 'talk' })[st.trig] || 'scene' : st.type;
   const blocksOf = st => st.type === 'cutscene' ? Cutscene.blocks(st) : st.blocks;
   let selPath = null, root = null;                       // selPath: [chapter, step] or [chapter, step, 'yes'|'no', sub]
+  let justAdded = null;                                   // a step just added: it opens right away
+  // where a step is: [chapter, step] or [chapter, step, 'yes'|'no', sub]
+  function pathOf(s, st) {
+    for (let ci = 0; ci < s.chapters.length; ci++) for (let si = 0; si < s.chapters[ci].steps.length; si++) {
+      const x = s.chapters[ci].steps[si]; if (x === st) return [ci, si];
+      for (const br of ['yes', 'no']) { const k = (x[br] || []).indexOf(st); if (k >= 0) return [ci, si, br, k]; }
+    }
+    return null;
+  }
   const uid = () => 's' + Math.random().toString(36).slice(2, 8);
 
   // ---------- data ----------
@@ -348,6 +357,7 @@ const StoryTab = (() => {
   function render(el) {
     root = el; el.innerHTML = '';
     const s = story(), rer = () => { save(s); render(root); };
+    if (justAdded) { const p = pathOf(s, justAdded); if (p) { selPath = p; selBeat = null; } justAdded = null; }
     const probs = problems(s);
     let m = null; try { m = StoryMap.get(); } catch (e) { console.error(e); }
     const head = h('div', { class: 'panel st-head' },
@@ -453,7 +463,7 @@ const StoryTab = (() => {
       const back = h('div', { class: 'bl-pal-back', onclick: e => { if (e.target === back) back.remove(); } });
       back.append(h('div', { class: 'panel bl-pal' }, h('div', { class: 'bl-pal-cat' }, T('What happens next?')),
         h('div', { class: 'bl-pal-row' }, ...Object.entries(TYPES).filter(([k]) => allowChoice || k !== 'choice').map(([k, [ic, l]]) => h('button', { class: 'bl-pal-item', onclick: () => {
-          back.remove(); list.push({ id: uid(), type: k, title: '', blocks: k === 'talk' ? [{ op: 'say', text: '' }] : [] }); save(s); render(root);
+          back.remove(); const st = { id: uid(), type: k, title: '', blocks: k === 'talk' ? [{ op: 'say', text: '' }] : [] }; list.push(st); justAdded = st; save(s); render(root);
         } }, ic + ' ' + T(l))))));
       document.body.append(back);
     } }, '+ ' + T('Add a step'));

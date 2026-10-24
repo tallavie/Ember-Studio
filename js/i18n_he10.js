@@ -145,4 +145,5 @@ Object.assign(I18N.dicts.he, {
   'Save picture + palette': 'שמירת תמונה ופלטה', 'Color 0 is transparent.': 'צבע 0 שקוף.', 'This picture could not be read.': 'לא הצלחנו לקרוא את התמונה.', 'This sprite could not be read.': 'לא הצלחנו לקרוא את הדמות.',
   '{n} trainers use this picture; all of them will change.': '{n} מאמנים משתמשים בתמונה הזאת; כולם ישתנו.',
   '{n} frames of {w}×{h} pixels side by side: facing down, up, left, then the steps (the game mirrors left for right). Every person with this sprite changes. The colours are palette {t}, shared with other people.': '{n} פריימים של {w}×{h} פיקסלים זה לצד זה: פונה למטה, למעלה, שמאלה, ואחר כך הצעדים (המשחק הופך את שמאל לימין). כל מי שמשתמש בדמות הזאת ישתנה. הצבעים הם פלטה {t}, משותפת לדמויות אחרות.',
+  'with the item, males only': 'עם החפץ, רק זכרים', 'with the item, females only': 'עם החפץ, רק נקבות',
 });

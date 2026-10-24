@@ -13,7 +13,10 @@ const PokemonTab = (() => {
   // evolution methods as a sentence, and what the parameter means
   const EVO = [[4, 'at level', 'level'], [7, 'with the item', 'item'], [5, 'when traded', null], [6, 'when traded holding', 'item'], [1, 'with high friendship', null],
     [2, 'with high friendship (day)', null], [3, 'with high friendship (night)', null], [8, 'at level, if Attack > Defense', 'level'], [9, 'at level, if Attack = Defense', 'level'],
-    [10, 'at level, if Attack < Defense', 'level'], [11, 'at level (Silcoon)', 'level'], [12, 'at level (Cascoon)', 'level'], [13, 'at level (Ninjask)', 'level'], [14, 'at level (Shedinja)', 'level'], [15, 'with high Beauty', 'value']];
+    [10, 'at level, if Attack < Defense', 'level'], [11, 'at level (Silcoon)', 'level'], [12, 'at level (Cascoon)', 'level'], [13, 'at level (Ninjask)', 'level'], [14, 'at level (Shedinja)', 'level'], [15, 'with high Beauty', 'value'],
+    [16, 'with the item, males only', 'item'], [17, 'with the item, females only', 'item']];
+  // 16/17 need the gender-stone patch (a jump at 0x080431A0 of FireRed 1.1, tools/kl/gender_stone.py): offered only when it is there
+  const evoChoices = () => EVO.filter(x => x[0] < 16 || (!App.game.isEmerald && rom().r16(0x431A0) === 0x4801 && rom().r16(0x431A2) === 0x4700));
   const rom = () => App.rom, O = () => App.game.offsets, L = () => App.getLists();
   const N = () => App.game.speciesCount;
   const valid = sp => sp > 0 && sp < N() && !(sp >= 252 && sp <= 276);       // 252-276: the game's unused "?" slots
@@ -345,7 +348,7 @@ const PokemonTab = (() => {
     list.forEach((e, i) => {
       const m = EVO.find(x => x[0] === e.method) || [e.method, 'method ' + e.method, 'value'];
       const methodSel = h('select', { onchange: ev => { e.method = +ev.target.value; const k = EVO.find(x => x[0] === e.method)[2]; if (k === 'level' && (e.param < 1 || e.param > 100)) e.param = 16; if (k === 'item' && !e.param) e.param = 93; save(); } },
-        ...EVO.map(([v, l]) => h('option', { value: v, selected: v === e.method }, l)));
+        ...evoChoices().map(([v, l]) => h('option', { value: v, selected: v === e.method }, l)));
       const param = m[2] === 'level' ? h('input', { type: 'number', min: 1, max: 100, value: e.param, style: { width: '60px' }, onchange: ev => { e.param = +ev.target.value; save(); } })
         : m[2] === 'item' ? makeSelect(L().items, e.param, v => { e.param = v; save(); }) : m[2] ? h('input', { type: 'number', value: e.param, style: { width: '60px' }, onchange: ev => { e.param = +ev.target.value; save(); } }) : '';
       out.append(h('div', { class: 'evoline' }, h('b', {}, L().species[sp]), ' evolves into ', makeSelect(L().species, e.target, v => { e.target = v; save(); }), ' ', methodSel, ' ', param, ' ',

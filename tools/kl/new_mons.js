@@ -2,7 +2,7 @@
 // uses: name, stats, types, abilities, moves, evolutions, TMs, pictures, palettes, icon, picture positions, Pokédex.
 // The pictures come from art/mons/new_mons_gfx.json (make_mons.py). The cry stays the one of the slot.
 //   eval(await Host.readText('D:/GBA/editor/tools/kl/new_mons.js')); await newMons()
-window.newMons = async function () {
+window.newMons = async function (which = 'starters') {
   const r = App.rom, O = App.game.offsets, A = PokemonTab._api;
   const gfx = await Host.readJSON('D:/GBA/editor/tools/kl/art/mons/new_mons_gfx.json');
   const FRONT_COORDS = 0x234A3C, BACK_COORDS = 0x235EDC, ELEVATION = 0x23A074;      // FireRed (US) v1.1
@@ -12,14 +12,17 @@ window.newMons = async function () {
     thundershock: 84, thunderbolt: 85, thunderWave: 86, thunder: 87, earthquake: 89, agility: 97, quickAttack: 98, nightShade: 101, screech: 103, harden: 106, confuseRay: 109,
     defenseCurl: 111, curse: 174, spite: 180, mudSlap: 189, destinyBond: 194, rollout: 205, spark: 209, magnitude: 222, dragonBreath: 225, ironTail: 231, metalClaw: 232,
     crunch: 242, shadowBall: 247, willOWisp: 261, charge: 268, superpower: 276, brickBreak: 280, meteorMash: 309, astonish: 310, airCutter: 314, odorSleuth: 316,
-    metalSound: 319, skyUppercut: 327, aerialAce: 332, ironDefense: 334, howl: 336, dragonClaw: 337, bulkUp: 339, voltTackle: 344, dragonDance: 349 };
-  const AB = { levitate: 26, keenEye: 51, intimidate: 22, sturdy: 5, pickup: 53, static: 9, lightningRod: 31 };
+    metalSound: 319, skyUppercut: 327, aerialAce: 332, ironDefense: 334, howl: 336, dragonClaw: 337, bulkUp: 339, voltTackle: 344, dragonDance: 349,
+    viceGrip: 11, guillotine: 12, swordsDance: 14, wingAttack: 17, stomp: 23, bubbleBeam: 61, peck: 64, drillPeck: 65, dig: 91, mirrorMove: 119, bubble: 145, crabhammer: 152,
+    rockSlide: 157, protect: 182, sandstorm: 201, stockpile: 254, spitUp: 255, swallow: 256, featherDance: 297 };
+  const AB = { levitate: 26, keenEye: 51, intimidate: 22, sturdy: 5, pickup: 53, static: 9, lightningRod: 31, sandVeil: 8, waterAbsorb: 11, shellArmor: 75, hyperCutter: 52 };
   // learnset of a family: [level, move, from stage]. Later stages learn the same moves a little later.
+  let evoAt = [16, 36];
   const moves = (list, stage) => {
     const out = [];
     for (const [lvl, m, from = 1] of list) {
       if (stage < from) continue;
-      let l = lvl; if (stage >= 2 && lvl > 16 && from < 2) l += 2; if (stage >= 3 && lvl > 36 && from < 3) l += 4;
+      let l = lvl; if (stage >= 2 && lvl > evoAt[0] && from < 2) l += 2; if (stage >= 3 && lvl > evoAt[1] && from < 3) l += 4;
       out.push({ lvl: Math.min(100, l), move: MV[m] });
     }
     return out;
@@ -54,11 +57,37 @@ window.newMons = async function () {
         ['זרם', 0.8, 9, 'רץ על קירות ותקרות מהר יותר\nמזרם בחוט. הניצוצות שלו\nמאירים חדר שלם.'],
         ['ברק', 1.8, 70, 'הרכס על הגב שלו טוען את עצמו\nבסערות. אומרים שהוא יכול\nלהאיר עיר שלמה לילה אחד.']] },
   ];
+  const F2 = [
+    { key: 'hoopoe', slots: [304, 305, 310], names: ['דוכיפית', 'דוכיפתון', 'דוכימלך'], evo: [18, 36],
+      types: [['normal', 'flying'], ['normal', 'flying'], ['normal', 'flying']], abil: [['keenEye'], ['keenEye'], ['intimidate', 'keenEye']], egg: [4, 4], color: 5, float: [0, 0, 0],
+      catch: [255, 120, 45], exp: [55, 113, 172], gender: 127, growth: 3,
+      stats: [[40, 45, 40, 56, 35, 35], [63, 60, 55, 71, 50, 50], [83, 85, 75, 101, 70, 70]], ev: [[0, 0, 0, 1, 0, 0], [0, 0, 0, 2, 0, 0], [0, 0, 0, 3, 0, 0]],
+      learn: [[1, 'tackle'], [5, 'sandAttack'], [9, 'gust'], [13, 'quickAttack'], [17, 'peck'], [21, 'wingAttack'], [27, 'featherDance'], [33, 'agility'], [36, 'aerialAce', 3], [40, 'drillPeck'], [47, 'mirrorMove']],
+      tms: [], dex: [['דוכיפת', 0.3, 1.8, 'הציפור הלאומית. הכתר שלה\nסגור כשהיא רגועה, ונפתח רק\nכשהיא מופתעת.'],
+        ['דוכיפת', 0.8, 9, 'כשהיא כועסת, הכתר נפתח כמו\nמניפה. היא מגינה על הקן שלה\nמכל מי שמתקרב.'],
+        ['מלך', 1.6, 39, 'הכתר שלו פתוח תמיד, ועליו\nאומרים שהוא נבחר להיות\nהציפור של כל הארץ.']] },
+    { key: 'camel', slots: [339, 340], names: ['גמלון', 'דבשתן'], evo: [30],
+      types: [['ground'], ['ground']], abil: [['sandVeil', 'waterAbsorb'], ['sandVeil', 'waterAbsorb']], egg: [5, 5], color: 5, float: [0, 0],
+      catch: [190, 75], exp: [61, 161], gender: 127, growth: 0,
+      stats: [[60, 60, 55, 35, 30, 45], [95, 95, 90, 50, 45, 80]], ev: [[1, 0, 0, 0, 0, 0], [2, 0, 0, 0, 0, 0]],
+      learn: [[1, 'tackle'], [5, 'sandAttack'], [9, 'mudSlap'], [13, 'stomp'], [17, 'stockpile'], [17, 'swallow'], [17, 'spitUp'], [22, 'magnitude'], [27, 'takeDown'], [33, 'dig'], [39, 'rockSlide'], [45, 'earthquake'], [50, 'sandstorm']],
+      tms: [], dex: [['גמל', 0.9, 40, 'גמל קטן ועקשן. הוא לא זז\nממקומו עד שמישהו מציע לו\nמשהו טעים.'],
+        ['דבשת', 2.0, 240, 'הדבשת שלו שומרת מים לשבוע\nשלם. בסופות חול הוא עומד\nבלי לזוז, כמו סלע.']] },
+    { key: 'crab', slots: [326, 327], names: ['מכולון', 'מנופרטן'], evo: [28],
+      types: [['water', 'steel'], ['water', 'steel']], abil: [['shellArmor', 'hyperCutter'], ['shellArmor', 'hyperCutter']], egg: [9, 9], color: 0, float: [0, 0],
+      catch: [190, 75], exp: [62, 161], gender: 127, growth: 0,
+      stats: [[45, 70, 80, 35, 40, 50], [65, 105, 120, 50, 60, 75]], ev: [[0, 0, 1, 0, 0, 0], [0, 2, 0, 0, 0, 0]],
+      learn: [[1, 'bubble'], [1, 'harden'], [5, 'viceGrip'], [10, 'leer'], [14, 'metalClaw'], [19, 'bubbleBeam'], [24, 'protect'], [30, 'ironDefense'], [34, 'crabhammer'], [40, 'swordsDance'], [46, 'guillotine']],
+      tms: [], dex: [['נזיר', 0.5, 25, 'סרטן נזיר שגר במכולה שנפלה\nמאונייה בנמל אשדוד. הוא לא\nמוכן לצאת ממנה.'],
+        ['מנוף', 1.4, 180, 'הצבתות שלו מרימות מכולות\nשלמות. עובדי הנמל אומרים\nשהוא עובד מהר מכולם.']] },
+  ];
   const evByte = ev => ev[0] | (ev[1] << 2) | (ev[2] << 4) | (ev[3] << 6) | (ev[4] << 8) | (ev[5] << 10);
   const enc = s => Charmap.encode(s, { rtl: App.settings.rtl });
   const px = a => Uint8Array.from(a);
   const report = [];
-  for (const f of F) {
+  const LIST = which === 'regional' ? F2 : F;
+  for (const f of LIST) {
+    evoAt = f.evo || [16, 36];
     // the slot that came before the family (Shuppet before Banette) must not evolve into it any more
     for (let s = 1; s < App.game.speciesCount; s++) if (!f.slots.includes(s)) {
       const ev = A.evolutions(s); if (ev.some(e => f.slots.includes(e.target))) A.writeEvolutions(s, ev.filter(e => !f.slots.includes(e.target)));
@@ -69,12 +98,12 @@ window.newMons = async function () {
       // base stats (28 bytes)
       const b = A.base(sp), d = new Uint8Array(28), dv = new DataView(d.buffer);
       d.set(f.stats[i], 0); d[6] = T[f.types[i][0]]; d[7] = T[f.types[i][1] || f.types[i][0]];
-      d[8] = 45; d[9] = [64, 142, 239][i]; dv.setUint16(10, evByte(f.ev[i]), true);
-      d[16] = 31; d[17] = 20; d[18] = 70; d[19] = 3; d[20] = f.egg[0]; d[21] = f.egg[1];
+      d[8] = (f.catch || [45, 45, 45])[i]; d[9] = (f.exp || [64, 142, 239])[i]; dv.setUint16(10, evByte(f.ev[i]), true);
+      d[16] = f.gender ?? 31; d[17] = 20; d[18] = 70; d[19] = f.growth ?? 3; d[20] = f.egg[0]; d[21] = f.egg[1];
       d[22] = AB[f.abil[i][0]]; d[23] = AB[f.abil[i][1] || f.abil[i][0]]; d[24] = 0; d[25] = f.color;
       r.write(b, d);
       A.writeLearnset(sp, moves(f.learn, st));
-      A.writeEvolutions(sp, st < 3 ? [{ method: 4, param: st === 1 ? 16 : 36, target: f.slots[i + 1] }] : []);
+      A.writeEvolutions(sp, i < f.slots.length - 1 ? [{ method: 4, param: (f.evo || [16, 36])[i], target: f.slots[i + 1] }] : []);
       // TMs: the slot's own, or another Pokémon's (the gecko takes Manectric's), plus the family's extra ones
       if (f.tmFrom) r.write(O.tmCompat + sp * 8, r.u8.slice(O.tmCompat + f.tmFrom * 8, O.tmCompat + f.tmFrom * 8 + 8));
       for (const t of f.tms) if (t !== 1 || st === 3) r.u8[O.tmCompat + sp * 8 + (t >> 3)] |= 1 << (t & 7);

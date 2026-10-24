@@ -31,8 +31,9 @@ def shapes(fg):
     """bounding boxes of the separate shapes, biggest first: (count, x0, y0, x1, y1)"""
     h, w = fg.shape
     seen = np.zeros_like(fg); out = []; lab = np.zeros(fg.shape, np.int32); k = 0
-    for y0 in range(0, h, 3):
-        for x0 in range(0, w, 3):
+    step = 1 if h * w < 100000 else 3
+    for y0 in range(0, h, step):
+        for x0 in range(0, w, step):
             if not fg[y0, x0] or seen[y0, x0]: continue
             k += 1; stack = [(y0, x0)]; n = 0; bx = [x0, y0, x0, y0]
             while stack:
@@ -72,7 +73,7 @@ def grid(a, box, keep):
         ang = 2 * np.pi * (pos % size) / size; cs, sn = (w * np.cos(ang)).sum(), (w * np.sin(ang)).sum()
         return np.hypot(cs, sn) / w.sum(), (np.arctan2(sn, cs) % (2 * np.pi)) / (2 * np.pi) * size
     best = None
-    for size in np.arange(4.0, 16.0, 0.01):
+    for size in np.arange(1.0 if max(x1 - x0, y1 - y0) < 200 else 4.0, 16.0, 0.01):
         (rx, phx), (ry, phy) = R(size, *axes[0]), R(size, *axes[1])
         score = (rx + ry) * (1 + 0.004 * size)            # prefer the real size over its half
         if best is None or score > best[0]: best = (score, size, phx, phy)
@@ -225,13 +226,13 @@ def build(path, size=64):
     a = np.asarray(Image.open(path).convert('RGB'))
     bg = background(a); fg = ~bg
     allsh, lab = shapes(fg)
-    big = [s for s in allsh if s[0] > 2000]
+    big = [s for s in allsh if s[0] > a.shape[0] * a.shape[1] * 0.004]
     two = sorted(big[:2], key=lambda s: s[1])            # left = front, right = back
     # small loose bits (a glow, a spark) belong to the view whose box is nearest
     def mask(main):
         m = lab == main[5]
         for s in allsh:
-            if s in two or s[0] < 30: continue
+            if s in two or s[0] < a.shape[0] * a.shape[1] * 0.00002: continue
             cx, cy = (s[1] + s[3]) / 2, (s[2] + s[4]) / 2
             near = min(two, key=lambda t: max(0, t[1] - cx, cx - t[3]) + max(0, t[2] - cy, cy - t[4]))
             if near is main and max(0, main[1] - cx, cx - main[3]) < 60: m |= lab == s[5]

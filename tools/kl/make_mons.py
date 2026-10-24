@@ -11,7 +11,8 @@ from mon_sprite import rgb555
 HERE = os.path.dirname(os.path.abspath(__file__))
 ICON_PALS = 0x3D37B0                                    # FireRed (US) v1.1: 3 x 16 colours
 # name, shiny rule
-FAMILIES = {'bag': 'hue:0.42', 'dog': 'gray:0.02-0.17', 'coin': 'hue:0.1', 'gecko': 'hue:0.5'}
+FAMILIES = {'bag': 'hue:0.42', 'dog': 'gray:0.02-0.17', 'coin': 'hue:0.1', 'gecko': 'hue:0.5',
+            'hoopoe': 'hue:0.55', 'camel': 'hue:0.6', 'crab': 'hue:0.35', 'fennec': 'hue:0.55'}
 
 def unpack(hexs):
     b = bytes.fromhex(hexs); ix = np.zeros((64, 64), np.uint8); i = 0
@@ -61,7 +62,9 @@ if __name__ == '__main__':
     for fam, rule in FAMILIES.items():
         sh = shiny_fn(rule)
         for st in (1, 2, 3):
-            j = json.load(open(os.path.join(HERE, 'art', 'mons', '%s%d.json' % (fam, st))))
+            path = os.path.join(HERE, 'art', 'mons', '%s%d.json' % (fam, st))
+            if not os.path.isfile(path): continue
+            j = json.load(open(path))
             pal = [c555(v) for v in j['pal']]; front, back = unpack(j['front']), unpack(j['back'])
             k, ic = icon(front, pal, icon_pals)
             out['%s%d' % (fam, st)] = {'front': front.flatten().tolist(), 'back': back.flatten().tolist(), 'pal': pal,

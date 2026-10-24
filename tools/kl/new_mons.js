@@ -14,8 +14,15 @@ window.newMons = async function (which = 'starters') {
     crunch: 242, shadowBall: 247, willOWisp: 261, charge: 268, superpower: 276, brickBreak: 280, meteorMash: 309, astonish: 310, airCutter: 314, odorSleuth: 316,
     metalSound: 319, skyUppercut: 327, aerialAce: 332, ironDefense: 334, howl: 336, dragonClaw: 337, bulkUp: 339, voltTackle: 344, dragonDance: 349,
     viceGrip: 11, guillotine: 12, swordsDance: 14, wingAttack: 17, stomp: 23, bubbleBeam: 61, peck: 64, drillPeck: 65, dig: 91, mirrorMove: 119, bubble: 145, crabhammer: 152,
-    rockSlide: 157, protect: 182, sandstorm: 201, stockpile: 254, spitUp: 255, swallow: 256, featherDance: 297 };
-  const AB = { levitate: 26, keenEye: 51, intimidate: 22, sturdy: 5, pickup: 53, static: 9, lightningRod: 31, sandVeil: 8, waterAbsorb: 11, shellArmor: 75, hyperCutter: 52 };
+    rockSlide: 157, protect: 182, sandstorm: 201, stockpile: 254, spitUp: 255, swallow: 256, featherDance: 297,
+    scratch: 10, bind: 20, hornAttack: 30, tailWhip: 39, poisonSting: 40, pinMissile: 42, supersonic: 48, ember: 52, flamethrower: 53, waterGun: 55,
+    hydroPump: 56, surf: 57, psybeam: 60, absorb: 71, megaDrain: 72, leechSeed: 73, growth: 74, razorLeaf: 75, solarBeam: 76, poisonPowder: 77, stunSpore: 78,
+    sleepPowder: 79, stringShot: 81, fireSpin: 83, rockThrow: 88, toxic: 92, confusion: 93, psychic: 94, thrash: 37, sludge: 124, fireBlast: 126, swift: 129,
+    amnesia: 133, furySwipes: 154, rest: 156, slash: 163, thief: 168, faintAttack: 185, sludgeBomb: 188, gigaDrain: 202, furyCutter: 210, pursuit: 228,
+    synthesis: 235, rainDance: 240, ancientPower: 246, fakeOut: 252, taunt: 269, ingrain: 275, snatch: 289, camouflage: 293, overheat: 315, rockTomb: 317,
+    silverWind: 318, bulletSeed: 331, covet: 343, magicalLeaf: 345, waterSport: 346, calmMind: 347, waterPulse: 352 };
+  const AB = { levitate: 26, keenEye: 51, intimidate: 22, sturdy: 5, pickup: 53, static: 9, lightningRod: 31, sandVeil: 8, waterAbsorb: 11, shellArmor: 75, hyperCutter: 52,
+    poisonPoint: 38, swiftSwim: 33, chlorophyll: 34, waterVeil: 41, thickFat: 47, colorChange: 16, rockHead: 69, flashFire: 18, runAway: 50, shieldDust: 19, compoundEyes: 14 };
   // learnset of a family: [level, move, from stage]. Later stages learn the same moves a little later.
   let evoAt = [16, 36];
   const moves = (list, stage) => {
@@ -81,11 +88,107 @@ window.newMons = async function (which = 'starters') {
       tms: [], dex: [['נזיר', 0.5, 25, 'סרטן נזיר שגר במכולה שנפלה\nמאונייה בנמל אשדוד. הוא לא\nמוכן לצאת ממנה.'],
         ['מנוף', 1.4, 180, 'הצבתות שלו מרימות מכולות\nשלמות. עובדי הנמל אומרים\nשהוא עובד מהר מכולם.']] },
   ];
+  // the rest of the regional families (D:\GBA\NEW POKEMON) and three new ones: the fennec, the scorpion, the butterfly
+  const F3 = [
+    { key: 'lionfish', slots: [330, 331], names: ['קוצית', 'אריון-ים'], evo: [30],
+      types: [['water', 'poison'], ['water', 'poison']], abil: [['poisonPoint', 'swiftSwim'], ['poisonPoint', 'swiftSwim']], egg: [12, 12], color: 0, float: [6, 6],
+      catch: [190, 75], exp: [61, 165], gender: 127, growth: 0,
+      stats: [[45, 50, 45, 60, 55, 45], [70, 85, 65, 85, 80, 70]], ev: [[0, 0, 0, 1, 0, 0], [0, 1, 0, 1, 0, 0]],
+      learn: [[1, 'bubble'], [1, 'poisonSting'], [6, 'supersonic'], [10, 'waterGun'], [15, 'bite'], [20, 'sludge'], [25, 'bubbleBeam'], [31, 'waterPulse'], [38, 'sludgeBomb'], [45, 'hydroPump']],
+      tms: [], dex: [['דג אריה', 0.4, 4, 'שוחה בין האלמוגים בשונית של\nאילת. הקוצים הצבעוניים שלו\nמזהירים: לא לגעת!'],
+        ['דג אריה', 1.2, 28, 'כשהוא פורש את הסנפירים, הם\nנראים כמו רעמה של אריה.\nהעוקץ שלו כואב מאוד.']] },
+    { key: 'starling', slots: [358, 359], names: ['טריסטרון', 'חטפנית'], evo: [32],
+      types: [['dark', 'flying'], ['dark', 'flying']], abil: [['pickup', 'keenEye'], ['pickup', 'keenEye']], egg: [4, 4], color: 4, float: [0, 0],
+      catch: [190, 75], exp: [56, 158], gender: 127, growth: 0,
+      stats: [[45, 55, 40, 65, 40, 40], [70, 90, 60, 100, 60, 60]], ev: [[0, 0, 0, 1, 0, 0], [0, 1, 0, 1, 0, 0]],
+      learn: [[1, 'peck'], [1, 'growl'], [6, 'quickAttack'], [10, 'thief'], [15, 'pursuit'], [20, 'wingAttack'], [26, 'faintAttack'], [32, 'covet'], [38, 'aerialAce'], [44, 'snatch'], [50, 'drillPeck']],
+      tms: [], dex: [['זרזיר', 0.3, 1.4, 'מסתובב בפסגת מצדה ומחכה\nשמישהו יוציא חטיף. הכנפיים\nהכתומות שלו מסנוורות.'],
+        ['גנב', 0.8, 12, 'חוטף תיקים, כובעים וחטיפים\nמתיירים, ושומר הכל בשק.\nאף אחד לא יודע איפה הקן.']] },
+    { key: 'date', slots: [298, 299], names: ['תמרון', 'דקלאי'], evo: [32],
+      types: [['grass', 'ground'], ['grass', 'ground']], abil: [['chlorophyll'], ['chlorophyll']], egg: [7, 7], color: 5, float: [0, 0],
+      catch: [190, 75], exp: [60, 165], gender: 127, growth: 3,
+      stats: [[55, 55, 60, 30, 50, 50], [90, 90, 95, 40, 75, 80]], ev: [[0, 0, 1, 0, 0, 0], [0, 0, 2, 0, 0, 0]],
+      learn: [[1, 'absorb'], [1, 'growth'], [6, 'sandAttack'], [10, 'razorLeaf'], [15, 'mudSlap'], [20, 'magicalLeaf'], [25, 'bulletSeed'], [30, 'megaDrain'], [36, 'dig'], [42, 'solarBeam'], [48, 'earthquake']],
+      tms: [], dex: [['תמר', 0.6, 12, 'עץ תמר קטן מבקעת הירדן.\nבקיץ צומח לו אשכול תמרים,\nוהוא שומר אותו בקנאות.'],
+        ['דקל', 2.4, 150, 'השורשים שלו מגיעים עמוק\nלמים מתחת למדבר. התמרים\nשלו הכי מתוקים בארץ.']] },
+    { key: 'tilapia', slots: [323, 324], names: ['אמנונון', 'מפלסון'], evo: [33],
+      types: [['water'], ['water']], abil: [['swiftSwim', 'waterVeil'], ['swiftSwim', 'waterVeil']], egg: [12, 12], color: 7, float: [6, 6],
+      catch: [190, 75], exp: [61, 170], gender: 127, growth: 0,
+      stats: [[50, 45, 50, 55, 50, 50], [85, 70, 85, 75, 80, 85]], ev: [[1, 0, 0, 0, 0, 0], [2, 0, 0, 0, 0, 0]],
+      learn: [[1, 'tackle'], [1, 'waterSport'], [6, 'waterGun'], [11, 'bubble'], [16, 'rainDance'], [21, 'bubbleBeam'], [27, 'amnesia'], [33, 'waterPulse'], [39, 'rest'], [45, 'surf'], [52, 'hydroPump']],
+      tms: [], dex: [['אמנון', 0.4, 3, 'הדג הכי מפורסם בכנרת.\nהדייגים בטבריה אומרים שהוא\nמבין עברית.'],
+        ['מפלס', 1.3, 36, 'הקו על הגוף שלו עולה ויורד\nכמו מפלס הכנרת. כשהקו נמוך,\nכל הארץ דואגת.']] },
+    { key: 'olive', slots: [344, 345], names: ['זיתון', 'זיתן'], evo: [34],
+      types: [['grass', 'rock'], ['grass', 'rock']], abil: [['sturdy', 'chlorophyll'], ['sturdy', 'chlorophyll']], egg: [7, 10], color: 7, float: [0, 0],
+      catch: [190, 75], exp: [60, 170], gender: 127, growth: 3,
+      stats: [[55, 50, 70, 25, 45, 55], [85, 85, 110, 35, 70, 95]], ev: [[0, 0, 1, 0, 0, 0], [0, 0, 2, 0, 0, 0]],
+      learn: [[1, 'absorb'], [1, 'harden'], [6, 'leechSeed'], [11, 'rockThrow'], [16, 'razorLeaf'], [21, 'ingrain'], [27, 'rockTomb'], [33, 'gigaDrain'], [39, 'ancientPower'], [45, 'rockSlide'], [52, 'synthesis']],
+      tms: [], dex: [['זית', 0.7, 30, 'שתיל של עץ זית מגבעות הגליל.\nהוא זז רק בלילה, ולאט מאוד.'],
+        ['זית עתיק', 3.0, 400, 'עץ זית בן אלפי שנים. הפנים\nבגזע שלו זוכרות את כל מי\nשישב בצל שלו.']] },
+    { key: 'boar', slots: [351, 352], names: ['בריזיר', 'כרמלזיר'], evo: [34],
+      types: [['normal', 'ground'], ['normal', 'ground']], abil: [['thickFat', 'pickup'], ['thickFat', 'pickup']], egg: [5, 5], color: 5, float: [0, 0],
+      catch: [190, 75], exp: [58, 168], gender: 127, growth: 0,
+      stats: [[55, 65, 50, 45, 30, 40], [90, 105, 85, 70, 45, 65]], ev: [[0, 1, 0, 0, 0, 0], [0, 2, 0, 0, 0, 0]],
+      learn: [[1, 'tackle'], [1, 'tailWhip'], [6, 'mudSlap'], [11, 'headbutt'], [16, 'hornAttack'], [21, 'takeDown'], [27, 'dig'], [33, 'thrash'], [40, 'earthquake'], [47, 'doubleEdge']],
+      tms: [], dex: [['חזיר בר', 0.6, 25, 'יורד מהכרמל בלילה ומחטט\nבפחים של חיפה. התושבים כבר\nהתרגלו אליו.'],
+        ['חזיר בר', 1.4, 120, 'הניבים שלו הופכים פח זבל\nבמכה אחת. בשכונות בחיפה\nהוא נחשב לשכן ותיק.']] },
+    { key: 'cat', slots: [315, 316], names: ['פחתול', 'שליט הפחים'], evo: [36],
+      types: [['normal', 'dark'], ['normal', 'dark']], abil: [['pickup', 'intimidate'], ['intimidate', 'pickup']], egg: [5, 5], color: 5, float: [0, 0],
+      catch: [190, 75], exp: [55, 165], gender: 127, growth: 4,
+      stats: [[45, 55, 40, 65, 35, 40], [75, 95, 65, 105, 55, 70]], ev: [[0, 0, 0, 1, 0, 0], [0, 1, 0, 1, 0, 0]],
+      learn: [[1, 'scratch'], [1, 'growl'], [6, 'bite'], [10, 'fakeOut'], [15, 'furySwipes'], [21, 'faintAttack'], [27, 'screech'], [33, 'slash'], [40, 'taunt'], [47, 'crunch']],
+      tms: [], dex: [['חתול רחוב', 0.4, 4, 'חתול רחוב ישראלי. הוא מגיע\nלכל פח בשכונה לפני משאית\nהזבל.'],
+        ['מלך הפחים', 1.2, 30, 'כל חתולי הרחוב בשכונה עובדים\nבשבילו. הפח הכי גבוה הוא\nהכיסא שלו.']] },
+    { key: 'cham', slots: [317, 386, 387], names: ['זיקיתון', 'קשתון', 'קשתית'],
+      types: [['normal'], ['normal', 'water'], ['normal', 'psychic']], abil: [['colorChange'], ['colorChange'], ['colorChange']], egg: [5, 5], color: 9, float: [0, 0, 0],
+      catch: [190, 75, 75], exp: [60, 170, 170], genders: [127, 0, 254], growth: 4,
+      stats: [[50, 45, 45, 55, 50, 55], [80, 85, 75, 85, 80, 75], [75, 60, 70, 90, 100, 85]], ev: [[0, 0, 0, 1, 0, 0], [0, 1, 0, 1, 0, 0], [0, 0, 0, 1, 1, 0]],
+      // a stone each: the Sun Stone (93) for the male form, the Moon Stone (94) for the female form (renamed stones and the
+      // one-gender rule come with the code patch)
+      evos: [[{ method: 7, param: 93, target: 386 }, { method: 7, param: 94, target: 387 }], [], []],
+      learnBy: [
+        [[1, 'tackle'], [1, 'tailWhip'], [5, 'bind'], [9, 'swift'], [14, 'camouflage'], [19, 'waterGun'], [24, 'psybeam'], [30, 'faintAttack'], [36, 'slash']],
+        [[1, 'tackle'], [1, 'bind'], [1, 'waterGun'], [1, 'swift'], [30, 'waterPulse'], [36, 'slash'], [42, 'surf'], [48, 'doubleEdge'], [55, 'hydroPump']],
+        [[1, 'tackle'], [1, 'bind'], [1, 'psybeam'], [1, 'swift'], [30, 'confusion'], [36, 'calmMind'], [42, 'psychic'], [48, 'amnesia'], [55, 'rest']]],
+      tms: [], dex: [['זיקית', 0.4, 3, 'העור שלו מחליף את כל צבעי\nהקשת לפי מצב הרוח. אין שני\nזיקיתונים עם אותם צבעים.'],
+        ['זיקית', 1.3, 26, 'הרעמה שלו בכל צבעי הקשת.\nבכל יוני הוא מוביל את\nהחגיגות בחוף תל אביב.'],
+        ['זיקית', 1.2, 22, 'הסנפיר השקוף שלה מפזר אור\nבכל צבעי הקשת. כולם עוצרים\nלהסתכל כשהיא עוברת.']] },
+    { key: 'lion', slots: [337, 338], names: ['אריון', 'אריאבן'], evo: [40],
+      types: [['rock', 'normal'], ['rock', 'normal']], abil: [['intimidate', 'rockHead'], ['intimidate', 'rockHead']], egg: [5, 10], color: 2, float: [0, 0],
+      catch: [120, 45], exp: [66, 196], gender: 127, growth: 5,
+      stats: [[60, 65, 65, 40, 40, 50], [95, 110, 110, 60, 60, 85]], ev: [[0, 0, 1, 0, 0, 0], [0, 1, 2, 0, 0, 0]],
+      learn: [[1, 'tackle'], [1, 'leer'], [6, 'roar'], [11, 'rockThrow'], [16, 'bite'], [21, 'headbutt'], [27, 'rockTomb'], [33, 'crunch'], [39, 'rockSlide'], [45, 'takeDown'], [51, 'ancientPower'], [58, 'doubleEdge']],
+      tms: [], dex: [['אריה', 0.8, 60, 'גור אריה מאבן ירושלמית.\nבלילה הוא שומר על החומות\nושואג על הכוכבים.'],
+        ['אריה', 1.9, 380, 'האריה מסמל העיר. אומרים שכל\nעוד הוא עומד על החומה,\nירושלים תהיה שלמה.']] },
+    { key: 'fennec', slots: [288, 289], names: ['שועלון', 'שועליש'], evo: [28],
+      types: [['fire'], ['fire']], abil: [['flashFire', 'runAway'], ['flashFire', 'runAway']], egg: [5, 5], color: 2, float: [0, 0],
+      catch: [190, 75], exp: [60, 165], gender: 127, growth: 0,
+      stats: [[45, 50, 40, 70, 55, 40], [70, 80, 60, 105, 90, 65]], ev: [[0, 0, 0, 1, 0, 0], [0, 0, 0, 2, 0, 0]],
+      learn: [[1, 'scratch'], [1, 'tailWhip'], [5, 'ember'], [9, 'quickAttack'], [14, 'bite'], [19, 'fireSpin'], [25, 'agility'], [31, 'flamethrower'], [38, 'willOWisp'], [45, 'fireBlast'], [52, 'overheat']],
+      tms: [], dex: [['פנק', 0.4, 2, 'שועל מדבר קטן. האוזניים\nהגדולות שלו שומעות חיפושית\nזוחלת מתחת לחול.'],
+        ['שועל אש', 1.0, 15, 'בלילות קרים במדבר האוזניים\nשלו בוערות ומחממות את כל\nהגורים סביבו.']] },
+    { key: 'scorp', slots: [390, 391], names: ['עקרבון', 'עקרבן'], evo: [30],
+      types: [['poison', 'ground'], ['poison', 'ground']], abil: [['poisonPoint'], ['poisonPoint']], egg: [3, 3], color: 4, float: [0, 0],
+      catch: [190, 75], exp: [58, 165], gender: 127, growth: 0,
+      stats: [[45, 60, 60, 45, 30, 45], [70, 95, 95, 70, 50, 75]], ev: [[0, 0, 1, 0, 0, 0], [0, 1, 1, 0, 0, 0]],
+      learn: [[1, 'poisonSting'], [1, 'harden'], [6, 'sandAttack'], [10, 'furyCutter'], [15, 'mudSlap'], [20, 'pinMissile'], [26, 'toxic'], [32, 'slash'], [38, 'sludgeBomb'], [44, 'swordsDance'], [50, 'earthquake']],
+      tms: [], dex: [['עקרב', 0.3, 2, 'מתחבא מתחת לאבנים בנגב ביום,\nויוצא לצוד בלילה. כדאי\nלנער נעליים בבוקר.'],
+        ['עקרב', 1.1, 32, 'השריון השחור שלו מבריק\nבאור הירח. העוקץ שלו יכול\nלהפיל גמל.']] },
+    { key: 'fly', slots: [290, 292], names: ['פרפרון', 'פרפרים'], evo: [10],
+      types: [['bug'], ['bug', 'flying']], abil: [['shieldDust'], ['compoundEyes']], egg: [3, 3], color: 3, float: [0, 8],
+      catch: [255, 45], exp: [54, 160], gender: 127, growth: 0,
+      stats: [[45, 30, 35, 45, 20, 25], [65, 45, 50, 90, 90, 70]], ev: [[1, 0, 0, 0, 0, 0], [0, 0, 0, 1, 2, 0]],
+      learnBy: [
+        [[1, 'tackle'], [1, 'stringShot'], [7, 'harden']],
+        [[1, 'gust'], [10, 'confusion'], [13, 'poisonPowder'], [14, 'stunSpore'], [15, 'sleepPowder'], [18, 'supersonic'], [23, 'silverWind'], [28, 'psybeam'], [34, 'psychic'], [40, 'gigaDrain']]],
+      tms: [], dex: [['זחל', 0.3, 3, 'זוחל על העלים בגליל ואוכל\nבלי הפסקה. אחרי כמה ימים\nהוא מתעטף בגולם.'],
+        ['פרפר', 1.0, 3, 'הכנפיים שלו בצבע של עלי\nאביב. באביב, להקות שלו\nממלאות את השמיים.']] },
+  ];
   const evByte = ev => ev[0] | (ev[1] << 2) | (ev[2] << 4) | (ev[3] << 6) | (ev[4] << 8) | (ev[5] << 10);
   const enc = s => Charmap.encode(s, { rtl: App.settings.rtl });
   const px = a => Uint8Array.from(a);
   const report = [];
-  const LIST = which === 'regional' ? F2 : F;
+  const LIST = which === 'regional' ? F2 : which === 'more' ? F3 : F;
   for (const f of LIST) {
     evoAt = f.evo || [16, 36];
     // the slot that came before the family (Shuppet before Banette) must not evolve into it any more
@@ -99,11 +202,12 @@ window.newMons = async function (which = 'starters') {
       const b = A.base(sp), d = new Uint8Array(28), dv = new DataView(d.buffer);
       d.set(f.stats[i], 0); d[6] = T[f.types[i][0]]; d[7] = T[f.types[i][1] || f.types[i][0]];
       d[8] = (f.catch || [45, 45, 45])[i]; d[9] = (f.exp || [64, 142, 239])[i]; dv.setUint16(10, evByte(f.ev[i]), true);
-      d[16] = f.gender ?? 31; d[17] = 20; d[18] = 70; d[19] = f.growth ?? 3; d[20] = f.egg[0]; d[21] = f.egg[1];
+      d[16] = f.genders ? f.genders[i] : f.gender ?? 31; d[17] = 20; d[18] = 70; d[19] = f.growth ?? 3; d[20] = f.egg[0]; d[21] = f.egg[1];
       d[22] = AB[f.abil[i][0]]; d[23] = AB[f.abil[i][1] || f.abil[i][0]]; d[24] = 0; d[25] = f.color;
       r.write(b, d);
-      A.writeLearnset(sp, moves(f.learn, st));
-      A.writeEvolutions(sp, i < f.slots.length - 1 ? [{ method: 4, param: (f.evo || [16, 36])[i], target: f.slots[i + 1] }] : []);
+      // learnBy: each slot its own list (a family that splits in two); otherwise one list for the line
+      A.writeLearnset(sp, f.learnBy ? f.learnBy[i].map(([l, m]) => ({ lvl: l, move: MV[m] })) : moves(f.learn, st));
+      A.writeEvolutions(sp, f.evos ? f.evos[i] : i < f.slots.length - 1 ? [{ method: 4, param: (f.evo || [16, 36])[i], target: f.slots[i + 1] }] : []);
       // TMs: the slot's own, or another Pokémon's (the gecko takes Manectric's), plus the family's extra ones
       if (f.tmFrom) r.write(O.tmCompat + sp * 8, r.u8.slice(O.tmCompat + f.tmFrom * 8, O.tmCompat + f.tmFrom * 8 + 8));
       for (const t of f.tms) if (t !== 1 || st === 3) r.u8[O.tmCompat + sp * 8 + (t >> 3)] |= 1 << (t & 7);

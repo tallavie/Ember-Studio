@@ -248,6 +248,8 @@ def build(path, size=64):
     for img, maxh, front_ in ((front, size, True), (back, None, False)):
         big = index(img, pal)
         if maxh is None: maxh = min(64, round(res[0][1] * 1.25))
+        # a back view drawn much smaller than it should be (a tiny caterpillar seen from behind): pixels doubled
+        while not front_ and big.shape[0] * 2 <= maxh and big.shape[1] * 2 <= 64: big = np.kron(big, np.ones((2, 2), np.uint8))
         sm = shrink(big, 64, maxh, dark)
         h0 = sm.shape[0]
         sm = place(sm, front_)

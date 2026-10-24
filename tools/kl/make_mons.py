@@ -12,7 +12,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ICON_PALS = 0x3D37B0                                    # FireRed (US) v1.1: 3 x 16 colours
 # name, shiny rule
 FAMILIES = {'bag': 'hue:0.42', 'dog': 'gray:0.02-0.17', 'coin': 'hue:0.1', 'gecko': 'hue:0.5',
-            'hoopoe': 'hue:0.55', 'camel': 'hue:0.6', 'crab': 'hue:0.35', 'fennec': 'hue:0.55'}
+            'hoopoe': 'hue:0.55', 'camel': 'hue:0.6', 'crab': 'hue:0.35', 'fennec': 'hue:0.55',
+            'lionfish': 'hue:0.5', 'starling': 'hue:0.55', 'date': 'hue:0.7', 'tilapia': 'hue:0.08', 'olive': 'hue:0.5',
+            'boar': 'hue:0.55', 'cat': 'hue:0.5', 'cham': 'hue:0.5', 'lion': 'gray:0.05-0.2', 'scorp': 'hue:0.3', 'fly': 'hue:0.5'}
 
 def unpack(hexs):
     b = bytes.fromhex(hexs); ix = np.zeros((64, 64), np.uint8); i = 0

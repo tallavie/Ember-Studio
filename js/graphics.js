@@ -288,13 +288,16 @@ const Graphics = (() => {
       ed.el);
   }
 
+  let top = null;
   function render(root) {
+    // the views inside call render() with their own body: always redraw the whole tab, or the tabs pile up
+    if (root.classList.contains('gfx-body') && top) root = top; else top = root;
     root.innerHTML = '';
     root.append(h('div', { class: 'tabs' },
       h('button', { class: mode === 'mon' ? 'sel' : '', onclick: () => { mode = 'mon'; render(root); } }, 'Pokémon sprites'),
       h('button', { class: mode === 'lz' ? 'sel' : '', onclick: () => { mode = 'lz'; render(root); } }, 'All compressed graphics (title, intro, menus…)'),
       h('button', { class: mode === 'art' ? 'sel' : '', onclick: () => { mode = 'art'; render(root); } }, '🧍 Characters & title screen')));
-    const body = h('div'); root.append(body);
+    const body = h('div', { class: 'gfx-body' }); root.append(body);
     if (mode === 'mon') renderMon(body); else if (mode === 'art') ArtStudio.render(body); else renderLZ(body);
   }
 

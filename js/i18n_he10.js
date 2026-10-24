@@ -141,4 +141,8 @@ Object.assign(I18N.dicts.he, {
   'Projects, Play from here, story tests and building need the program itself: it is free, one file, nothing to install.': 'פרויקטים, "שחק מכאן", בדיקות עלילה ובנייה דורשים את התוכנה עצמה: היא חינמית, קובץ אחד, בלי התקנה.',
   'Download Ember Studio': 'הורדת Ember Studio',
   'Build your own Pokémon FireRed or Emerald game: maps, story, Pokémon, trainers, music and text — in Hebrew or English.': 'בנו משחק פוקימון משלכם על בסיס FireRed או אמרלד: מפות, עלילה, פוקימונים, מאמנים, מוזיקה וטקסט — בעברית או באנגלית.',
+  'pixels': 'פיקסלים', 'colours': 'צבעים', 'Edit the picture': 'עריכת התמונה', 'Edit the sprite': 'עריכת הדמות', 'Sprite written': 'הדמות נכתבה',
+  'Save picture + palette': 'שמירת תמונה ופלטה', 'Color 0 is transparent.': 'צבע 0 שקוף.', 'This picture could not be read.': 'לא הצלחנו לקרוא את התמונה.', 'This sprite could not be read.': 'לא הצלחנו לקרוא את הדמות.',
+  '{n} trainers use this picture; all of them will change.': '{n} מאמנים משתמשים בתמונה הזאת; כולם ישתנו.',
+  '{n} frames of {w}×{h} pixels side by side: facing down, up, left, then the steps (the game mirrors left for right). Every person with this sprite changes. The colours are palette {t}, shared with other people.': '{n} פריימים של {w}×{h} פיקסלים זה לצד זה: פונה למטה, למעלה, שמאלה, ואחר כך הצעדים (המשחק הופך את שמאל לימין). כל מי שמשתמש בדמות הזאת ישתנה. הצבעים הם פלטה {t}, משותפת לדמויות אחרות.',
 });

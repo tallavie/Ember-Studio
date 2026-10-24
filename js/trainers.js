@@ -13,7 +13,7 @@ const TrainersTab = (() => {
   const PROG = [0x65, 0x59, 0x7A, 0x66, 0x7E, 0x5A, 0x67, 0x7F, 0x63, 0x68, 0x5B, 0x7C, 0x7D, 0x69, 0x6A, 0x5D, 0x80, 0x6F, 0x83, 0x6D, 0x64, 0x6E, 0x8A, 0x5C, 0x6C, 0x6B,
     0x5E, 0x85, 0x8C, 0x70, 0x71, 0x72, 0x73, 0x74, 0x75, 0x76, 0x5F, 0x88, 0x62, 0x86, 0x77, 0x78, 0x8B, 0x60, 0x87, 0x79, 0x8F, 0x96, 0xAF, 0x90, 0x98, 0x91, 0x99, 0xB0,
     0x7B, 0x84, 0x61, 0x89, 0x92, 0xB1, 0x93, 0xA1, 0xA2, 0xB2, 0x95, 0xA4, 0xA5, 0xA6, 0xA9, 0xAA, 0x94, 0xA7, 0xB3, 0x8D];
-  let sel = 0, filter = 'map', query = '', root = null;
+  let sel = 0, filter = 'map', query = '', root = null, editPic = false, editOw = -1;
 
   // ---------- data ----------
   const base = id => O().trainers + id * 40;
@@ -59,6 +59,38 @@ const TrainersTab = (() => {
     picCache.set(pic, cv); return cv;
   }
   const big = (cv, s = 2) => { if (!cv) return h('span'); const c = h('canvas', { width: cv.width, height: cv.height, class: 'pixel' }); c.getContext('2d').drawImage(cv, 0, 0); c.style.width = cv.width * s + 'px'; return c; };
+  // the battle picture: 64×64 pixels, 16 colours of its own (colour 0 is see-through); one picture can belong to many trainers
+  function picData(pic) {
+    const r = R(), g = LZ.decompress(r.u8, r.ptr(O().trainerPics + pic * 8)), p = LZ.decompress(r.u8, r.ptr(O().trainerPals + pic * 8));
+    return g && p ? { px: Gfx.tilesToPixels(g.data, 64, 64), pal: Gfx.readPal(p.data, 0) } : null;
+  }
+  function writePic(pic, px, pal) {
+    const r = R();
+    r.wptr(O().trainerPics + pic * 8, r.writeNew(LZ.compress(Gfx.pixelsToTiles(px, 64, 64))));
+    r.wptr(O().trainerPals + pic * 8, r.writeNew(LZ.compress(Gfx.palBytes(pal))));
+  }
+  const picUsers = pic => { let n = 0; for (let id = 1; id < App.game.trainerCount; id++) if (R().u8[base(id) + 3] === pic) n++; return n; };
+  // the person on the map: every frame side by side (down, up, left, then walking), so the walk stays animated
+  function owFrames(gfx) {
+    const r = R(), si = Objects.spriteInfo(gfx); if (!si || si.images < 0) return null;
+    const size = si.w * si.h / 2, frames = [];
+    for (let k = 0; k < 16; k++) { const p = r.ptr(si.images + k * 8); if (p < 0 || r.r16(si.images + k * 8 + 4) !== size) break; frames.push(p); }
+    if (!frames.length || !si.pal) return null;
+    const n = frames.length, W = si.w * n, px = new Uint8Array(W * si.h);
+    frames.forEach((p, k) => { const f = Gfx.tilesToPixels(r.u8.subarray(p, p + size), si.w, si.h); for (let y = 0; y < si.h; y++) px.set(f.subarray(y * si.w, (y + 1) * si.w), y * W + k * si.w); });
+    return { si, n, W, px };
+  }
+  // new frames + a new frame table + a new sprite info, so only this sprite changes (frames can be shared with others)
+  function writeOwFrames(gfx, fr, px) {
+    const r = R(), { si, n, W } = fr, size = si.w * si.h / 2, all = new Uint8Array(size * n);
+    for (let k = 0; k < n; k++) { const f = new Uint8Array(si.w * si.h); for (let y = 0; y < si.h; y++) f.set(px.subarray(y * W + k * si.w, y * W + (k + 1) * si.w), y * si.w); all.set(Gfx.pixelsToTiles(f, si.w, si.h), k * size); }
+    const data = r.writeNew(all), tbl = new Uint8Array(n * 8), dv = new DataView(tbl.buffer);
+    for (let k = 0; k < n; k++) { dv.setUint32(k * 8, (0x08000000 + data + k * size) >>> 0, true); dv.setUint16(k * 8 + 4, size, true); }
+    const imgs = r.writeNew(tbl), info = r.u8.slice(si.info, si.info + 36);
+    new DataView(info.buffer).setUint32(28, (0x08000000 + imgs) >>> 0, true);
+    r.wptr(Objects.GFX_TABLE + gfx * 4, r.writeNew(info));
+    Objects.refresh();
+  }
   const where = id => (Objects.usage().trainerAt.get(id) || []);
   const mapLabel = (g, n) => Game.mapName(R(), G(), R().u8[G().mapGroups[g][n] + 20]) + ' ' + g + '.' + n;
   const group = t => t.cls === LEADER ? 'leader' : t.cls === ELITE || t.cls === CHAMPION ? 'elite' : RIVALS.includes(t.cls) ? 'rival' : 'other';
@@ -173,7 +205,9 @@ const TrainersTab = (() => {
     const save = () => { writeTeam(id, team, t.flags); rer(); };
     const picSel = h('select', { onchange: e => set8(b + 3, +e.target.value) }, ...Array.from({ length: App.game.trainerPicCount }, (_, i) => h('option', { value: i, selected: i === t.pic }, T('Picture') + ' ' + i)));
     const nameIn = h('input', { value: t.name, dir: 'auto', style: { width: '130px' }, onchange: e => { try { Objects.setTrainerName(id, e.target.value); rer(); } catch (x) { toast(x.message, 'err'); } } });
-    const head = h('div', { class: 'tr-head' }, h('div', { class: 'tr-pic' }, big(picCanvas(t.pic), 2), picSel),
+    const head = h('div', { class: 'tr-head' }, h('div', { class: 'tr-pic' }, big(picCanvas(t.pic), 2), picSel,
+        h('div', { class: 'muted' }, '64×64 ' + T('pixels')),
+        h('button', { class: editPic ? 'sel' : '', onclick: () => { editPic = !editPic; rer(); } }, '✏️ ' + T('Edit the picture'))),
       h('div', { class: 'tr-fields' },
         h('div', { class: 'card-chip' }, '🧢 ' + T('Trainer') + ' · #' + id),
         h('div', { class: 'tr-title', dir: 'auto' }, (classes[t.cls] || '') + ' ' + t.name),
@@ -182,6 +216,24 @@ const TrainersTab = (() => {
         h('label', { class: 'field' }, T('Music when they see you'), makeSelect(MUSIC, t.music, v => set8(b + 2, (r.u8[b + 2] & 0x80) | v))),
         h('label', {}, h('input', { type: 'checkbox', checked: t.female, onchange: e => set8(b + 2, (r.u8[b + 2] & 0x7F) | (e.target.checked ? 0x80 : 0)) }), ' ' + T('Female trainer (pink name in battle)')),
         h('label', {}, h('input', { type: 'checkbox', checked: t.double, onchange: e => { r.w32(b + 24, e.target.checked ? 1 : 0); rer(); } }), ' ' + T('Double battle (2 against 2)'))));
+    // battle picture editor
+    let picSec = '';
+    if (editPic) {
+      const d = picData(t.pic);
+      picSec = h('div', { class: 'tr-sec' }, h('h4', {}, T('Battle picture') + ' ' + t.pic + ' · 64×64 ' + T('pixels') + ' · 16 ' + T('colours')));
+      if (!d) picSec.append(h('p', { class: 'err' }, T('This picture could not be read.')));
+      else {
+        const ed = PixelEditor({ px: d.px, w: 64, h: 64, pal: d.pal, transparent: true, zoom: 6, name: 'trainer_' + t.pic });
+        const users = picUsers(t.pic);
+        picSec.append(
+          users > 1 ? h('p', { class: 'warn' }, Tf('{n} trainers use this picture; all of them will change.', { n: users })) : '',
+          h('div', { class: 'row wrap' },
+            h('button', { class: 'primary', onclick: () => { try { writePic(t.pic, ed.px, ed.pal); toast(T('Battle picture written')); rer(); } catch (x) { toast(x.message, 'err'); } } }, '💾 ' + T('Save picture + palette')),
+            h('label', { class: 'btn' }, T('Import with palette'), h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: e => ed.importPNG(e.target.files[0], true) })),
+            h('span', { class: 'muted' }, T('Color 0 is transparent.'))),
+          ed.el);
+      }
+    }
     // team
     const rows = team.map((m, i) => {
       const ic = h('span', { class: 'tr-ic' }); try { ic.append(PokemonTab.iconCanvas(m.sp, 32)); } catch (e) { /* no icon */ }
@@ -218,9 +270,26 @@ const TrainersTab = (() => {
         const sp = r.ptr(e.off + 16);
         if (sp >= 0) whereSec.append(Objects.tree(Objects.analyze(sp), { g: a.g, n: a.n, commit: (l, fn) => { try { fn(); return true; } catch (x) { toast(x.message, 'err'); return false; } }, refresh: rer, jump: () => {} }));
         whereSec.append(h('div', { class: 'muted' }, Tf('Sees you from {n} blocks away', { n: r.r16(e.off + 14) })));
+        // how they look on the map
+        const gfx = r.u8[e.off + 1], si = Objects.spriteInfo(gfx), cv = Objects.sprite(gfx, 'down');
+        whereSec.append(h('div', { class: 'row wrap tr-ow' }, h('b', {}, T('On the map') + ':'), cv ? big(cv, 3) : h('span', { class: 'muted' }, '?'),
+          h('span', { dir: 'auto' }, Objects.gfxName(gfx) + ' (' + gfx + ')' + (si ? ' · ' + si.w + '×' + si.h + ' ' + T('pixels') : '')),
+          h('button', { onclick: () => Objects.gallery(gfx, v => { r.w8(e.off + 1, v); rer(); }) }, '🖼 ' + T('Change sprite…')),
+          h('button', { class: editOw === gfx ? 'sel' : '', onclick: () => { editOw = editOw === gfx ? -1 : gfx; rer(); } }, '✏️ ' + T('Edit the sprite'))));
+        if (editOw === gfx) {
+          const fr = owFrames(gfx);
+          if (!fr) whereSec.append(h('p', { class: 'err' }, T('This sprite could not be read.')));
+          else {
+            const oed = PixelEditor({ px: fr.px, w: fr.W, h: fr.si.h, pal: fr.si.pal, transparent: true, zoom: Math.max(3, Math.min(8, Math.floor(900 / fr.W))), name: 'ow_' + gfx });
+            whereSec.append(h('div', { class: 'tr-sec' },
+              h('p', { class: 'muted' }, Tf('{n} frames of {w}×{h} pixels side by side: facing down, up, left, then the steps (the game mirrors left for right). Every person with this sprite changes. The colours are palette {t}, shared with other people.', { n: fr.n, w: fr.si.w, h: fr.si.h, t: '0x' + fr.si.tag.toString(16).toUpperCase() })),
+              h('button', { class: 'primary', onclick: () => { try { writeOwFrames(gfx, fr, oed.px); toast(T('Sprite written')); rer(); } catch (x) { toast(x.message, 'err'); } } }, '💾 ' + T('Write the sprite')),
+              oed.el));
+          }
+        }
       }
     }
-    return h('div', { class: 'panel tr-card' }, head, teamSec, battleSec, whereSec);
+    return h('div', { class: 'panel tr-card' }, head, picSec, teamSec, battleSec, whereSec);
   }
 
   return { render, info, curve, movesAt, writeTeam, picCanvas, get PICS() { return O().trainerPics; }, get PALS() { return O().trainerPals; }, get PIC_COUNT() { return App.game.trainerPicCount; }, select: id => { sel = id; }, get COUNT() { return App.game.trainerCount; } };

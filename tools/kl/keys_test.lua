@@ -1,5 +1,5 @@
 -- From where a test ROM puts the player: presses a list of keys at set frames and takes pictures.
--- P = { out, g, n, x, y, seq = { {frame, "KEY"} ... }, shots = { frame, ... }, stop = frame }
+-- P = { out, g, n, x, y, seq = { {frame, "KEY", hold frames (default 4)} ... }, shots = { frame, ... }, stop = frame }
 local K = C.GBA_KEY
 local SB1 = 0x03005008
 local function sb() local s = emu:read32(SB1) if s < 0x02000000 or s > 0x0203FFFF then return nil end return s end
@@ -20,7 +20,8 @@ callbacks:add("frame", function()
   else
     local d = f - t0
     for _, s in ipairs(P.seq) do
-      if d == s[1] then tap(K[s[2]]) elseif d == s[1] + 4 then emu:clearKeys(0x3FF) end
+      local hold = s[3] or 4
+      if d == s[1] then tap(K[s[2]]) elseif d == s[1] + hold then emu:clearKeys(0x3FF) end
     end
     if shotset[d] then emu:screenshot(string.format("%s_%03d.png", P.out, shotset[d])) end
     if d >= P.stop then os.exit(0) end

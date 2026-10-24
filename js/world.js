@@ -67,7 +67,9 @@ const WorldTab = (() => {
   }
   function layoutWorld() {
     const pos = new Map(), warn = [];
-    if (!hdrOf(S.root) || !isOutdoor(S.root)) {                     // another game (Emerald: 3.0 is a house): its first town, else any connected outdoor map
+    // another game (Emerald: 3.0 is a house): its first town, else any connected outdoor map. Only for the starting map:
+    // a map the user went to (through a door, "build the world from this map") may be indoors
+    if (!hdrOf(S.root) || (!S.rootChosen && !isOutdoor(S.root))) {
       const first = game().isEmerald ? '0.9' : '3.0';
       S.root = hdrOf(first) && isOutdoor(first) ? first : allMaps().find(k => isOutdoor(k) && conns(hdrOf(k)).length) || '0.0';
     }
@@ -431,7 +433,7 @@ const WorldTab = (() => {
         if (S.mode === 'coll') { S.selColl = (b >> 10) & 3; S.selElev = b >> 12; } else { S.selBlock = b & 0x3FF; S.brush = null; S.mode = 'paint'; S.tab = 'blocks'; } render(S.root_el); }],
       p.floating ? null : ['▶ ' + T('Play from here'), () => { closeMenu(); Emu.playFrom({ g, n, x: lx, y: ly, team: Emu.team(), label: nameOf(p.k) + ' (' + lx + ', ' + ly + ')' }); }],
       ['📂 Open in map editor', () => { closeMenu(); MapsTab.api.open(g, n); }],
-      ['🌍 Build the world from this map', () => { closeMenu(); S.root = p.k; S.lastPos.clear(); S.floating.clear(); S.fitted = false; draw(); }],
+      ['🌍 Build the world from this map', () => { closeMenu(); S.root = p.k; S.rootChosen = true; S.lastPos.clear(); S.floating.clear(); S.fitted = false; draw(); }],
       ['🗑 Delete map', () => askDelete(p), true],
     ].filter(Boolean);
     const m = h('div', { class: 'wv-menu', style: { position: 'fixed', left: cx + 'px', top: cy + 'px', zIndex: 1000, background: 'var(--panel, #1b1e27)', border: '1px solid var(--line, #444)', borderRadius: '6px', padding: '4px', boxShadow: '0 6px 18px rgba(0,0,0,.45)', display: 'flex', flexDirection: 'column', minWidth: '190px' } },
@@ -1472,7 +1474,7 @@ const WorldTab = (() => {
     if (t.g === 127 || t.n === 127 || !hdrOf(k2)) { toast(T('This door leads back to wherever the player came from (decided in the game): there is no fixed map to go to'), 'err'); return; }
     S.trail.push(viewState({ k, kind: 'warp', i: w.i }));
     const inWorld = (S.list || []).some(q => q.k === k2 && !q.floating);
-    if (!inWorld) { S.root = k2; S.lastPos.clear(); S.floating.clear(); S.list = placed().list; }
+    if (!inWorld) { S.root = k2; S.rootChosen = true; S.lastPos.clear(); S.floating.clear(); S.list = placed().list; }
     activate(k2); S.mode = 'events'; S.tab = 'objects';
     S.selEv = (events(k2).warp || [])[t.w] || null;
     const [ex, ey] = S.selEv ? MapsTab.api.evXY(S.selEv) : [0, 0];
@@ -1484,7 +1486,7 @@ const WorldTab = (() => {
     if (!S.trail.length) return;
     const st = all ? S.trail[0] : S.trail[S.trail.length - 1];
     S.trail = all ? [] : S.trail.slice(0, -1);
-    if (st.root !== S.root) { S.root = st.root; S.lastPos.clear(); S.floating.clear(); }
+    if (st.root !== S.root) { S.root = st.root; S.rootChosen = true; S.lastPos.clear(); S.floating.clear(); }
     Object.assign(S, { panX: st.panX, panY: st.panY, zoom: st.zoom, mode: st.mode, tab: st.tab, fitted: true });
     S.list = placed().list;
     const back = st.door && hdrOf(st.door.k) ? st.door.k : st.active;
@@ -1512,7 +1514,7 @@ const WorldTab = (() => {
       sharers ? h('div', { class: 'warn' }, 'Layout shared with ' + sharers + ' other map(s): resizing gives this map its own copy') : '',
       h('div', { class: 'row wrap', style: { margin: '6px 0' } },
         h('button', { onclick: () => { const [g, n] = parse(k); MapsTab.api.open(g, n); } }, 'Open in map editor'),
-        h('button', { onclick: () => { S.root = k; S.lastPos.clear(); S.floating.clear(); S.fitted = false; draw(); } }, 'Build the world from this map')),
+        h('button', { onclick: () => { S.root = k; S.rootChosen = true; S.lastPos.clear(); S.floating.clear(); S.fitted = false; draw(); } }, 'Build the world from this map')),
       h('div', { class: 'muted' }, T('Connections:') + ' ' + (conns(h0).filter(c => c.dir >= 1 && c.dir <= 4).map(c => T(DIR_NAME[c.dir]) + ' → ' + nameOf(key(c.g, c.n)) + ' (' + c.off + ')').join(' · ') || 'none')));
     const tabs = [['blocks', '🖌 Blocks'], ['coll', '⛔ Collision'], ['objects', '👤 Objects'], ['header', '⚙ Header'], ['wild', '🌿 Wild']];
     el.append(h('div', { class: 'tabs small', style: { marginTop: '8px' } }, ...tabs.map(([t, l]) => h('button', { class: S.tab === t ? 'sel' : '', onclick: () => {
@@ -1665,6 +1667,6 @@ const WorldTab = (() => {
     }
   }
   return { render, exportEdits, ops: () => S.log.slice(), replayOps: ops => { const e = replay(ops); cache.clear(); return e; }, highlight: sp => { highlight(sp); S.fitted = false; }, reset: keep => { cache.clear(); S.floating.clear(); S.lastPos.clear(); S.touched.clear(); S.undo = []; S.log = []; S.pending = null; S.layoutTable = null; S.brush = null; S.selEv = null;
-      if (!keep) { S.active = null; S.fitted = false; } },
+      if (!keep) { S.active = null; S.fitted = false; S.rootChosen = false; } },
     _test: { S, exportData, createMap, updateTownMap, freeSections, replay, crc32, placed, resizeMap, moveMap, connect, disconnect, conns, op, undo, layoutTable, dims, checkSeams, applySeamFix, seamDialog, seamList, seamSide } };
 })();

@@ -20,9 +20,10 @@ window.newMons = async function (which = 'starters') {
     sleepPowder: 79, stringShot: 81, fireSpin: 83, rockThrow: 88, toxic: 92, confusion: 93, psychic: 94, thrash: 37, sludge: 124, fireBlast: 126, swift: 129,
     amnesia: 133, furySwipes: 154, rest: 156, slash: 163, thief: 168, faintAttack: 185, sludgeBomb: 188, gigaDrain: 202, furyCutter: 210, pursuit: 228,
     synthesis: 235, rainDance: 240, ancientPower: 246, fakeOut: 252, taunt: 269, ingrain: 275, snatch: 289, camouflage: 293, overheat: 315, rockTomb: 317,
-    silverWind: 318, bulletSeed: 331, covet: 343, magicalLeaf: 345, waterSport: 346, calmMind: 347, waterPulse: 352 };
+    silverWind: 318, bulletSeed: 331, covet: 343, magicalLeaf: 345, waterSport: 346, calmMind: 347, waterPulse: 352,
+    skyAttack: 143, sunnyDay: 241, futureSight: 248, aromatherapy: 312, cosmicPower: 322, waterSpout: 323, sheerCold: 329, leafBlade: 348 };
   const AB = { levitate: 26, keenEye: 51, intimidate: 22, sturdy: 5, pickup: 53, static: 9, lightningRod: 31, sandVeil: 8, waterAbsorb: 11, shellArmor: 75, hyperCutter: 52,
-    poisonPoint: 38, swiftSwim: 33, chlorophyll: 34, waterVeil: 41, thickFat: 47, colorChange: 16, rockHead: 69, flashFire: 18, runAway: 50, shieldDust: 19, compoundEyes: 14 };
+    naturalCure: 30, clearBody: 29, poisonPoint: 38, swiftSwim: 33, chlorophyll: 34, waterVeil: 41, thickFat: 47, colorChange: 16, rockHead: 69, flashFire: 18, runAway: 50, shieldDust: 19, compoundEyes: 14 };
   // learnset of a family: [level, move, from stage]. Later stages learn the same moves a little later.
   let evoAt = [16, 36];
   const moves = (list, stage) => {
@@ -188,7 +189,27 @@ window.newMons = async function (which = 'starters') {
   const enc = s => Charmap.encode(s, { rtl: App.settings.rtl });
   const px = a => Uint8Array.from(a);
   const report = [];
-  const LIST = which === 'regional' ? F2 : which === 'more' ? F3 : F;
+  // the five legendaries of the main story: one stage each, no gender, hard to catch
+  const leg = (key, slot, name, types, abil, color, float, stats, ev, learn, dex) => ({ key, slots: [slot], names: [name], types: [types], abil: [abil], egg: [15, 15], color, float: [float],
+    catch: [3], exp: [220], gender: 255, growth: 5, stats: [stats], ev: [ev], learn, tms: [], dex: [dex] });
+  const F4 = [
+    leg('tsedek', 401, 'צדקון', ['rock', 'flying'], ['rockHead', 'keenEye'], 5, 0, [90, 115, 105, 90, 80, 100], [0, 1, 2, 0, 0, 0],
+      [[1, 'rockThrow'], [1, 'leer'], [10, 'gust'], [20, 'rockTomb'], [30, 'ancientPower'], [40, 'rockSlide'], [50, 'aerialAce'], [60, 'roar'], [70, 'skyAttack']],
+      ['שומר המגדל', 3.0, 520, 'נבנה מאבני המצודה העתיקה\nבמגדל צדק. הוא שומר על\nמעיינות הירקון כבר מאות שנים.']),
+    leg('sunrise', 408, 'זריחון', ['fire', 'rock'], ['flashFire'], 0, 0, [85, 110, 90, 105, 105, 85], [0, 1, 0, 1, 1, 0],
+      [[1, 'ember'], [1, 'rockThrow'], [10, 'hornAttack'], [20, 'fireSpin'], [30, 'rockTomb'], [40, 'flamethrower'], [50, 'rockSlide'], [60, 'sunnyDay'], [70, 'overheat']],
+      ['זריחה', 1.9, 210, 'הקרניים שלו זוהרות בצבעי\nהזריחה מעל ים המלח. רואים\nאותו רק בפסגת מצדה עם שחר.']),
+    leg('ammon', 403, 'אמוניטון', ['rock', 'psychic'], ['levitate'], 6, 8, [80, 70, 115, 75, 130, 110], [0, 0, 1, 0, 2, 0],
+      [[1, 'confusion'], [1, 'rockThrow'], [10, 'ancientPower'], [20, 'rockTomb'], [30, 'psychic'], [40, 'cosmicPower'], [50, 'rockSlide'], [60, 'futureSight'], [70, 'amnesia']],
+      ['אמוניט', 2.2, 450, 'ישן אלפי שנים בקיר האמוניטים\nבמכתש רמון. מתעורר רק בלילות\nשבהם רואים את כל הכוכבים.']),
+    leg('salt', 402, 'מלחיתן', ['water', 'rock'], ['clearBody'], 8, 10, [110, 90, 110, 60, 100, 110], [2, 0, 1, 0, 0, 0],
+      [[1, 'waterGun'], [1, 'rockThrow'], [10, 'bubbleBeam'], [20, 'rockTomb'], [30, 'surf'], [40, 'rockSlide'], [50, 'amnesia'], [60, 'waterSpout'], [70, 'sheerCold']],
+      ['לווייתן מלח', 6.0, 900, 'עשוי גבישי מלח, וצף בלי מאמץ\nבמים הכי מלוחים בעולם. עמודי\nהמלח בים הם הסנפירים שלו.']),
+    leg('crane', 407, 'עגורית', ['grass', 'flying'], ['naturalCure'], 7, 10, [90, 100, 80, 115, 100, 95], [0, 0, 0, 2, 1, 0],
+      [[1, 'gust'], [1, 'absorb'], [10, 'razorLeaf'], [20, 'aerialAce'], [30, 'gigaDrain'], [40, 'aromatherapy'], [50, 'leafBlade'], [60, 'skyAttack'], [70, 'synthesis']],
+      ['מלכת עגורים', 2.4, 60, 'מובילה את נדידת העגורים\nהגדולה בכל סתיו. הלהקה\nנוחתת בחולה רק כשהיא מרשה.']),
+  ];
+  const LIST = which === 'regional' ? F2 : which === 'more' ? F3 : which === 'legends' ? F4 : F;
   for (const f of LIST) {
     evoAt = f.evo || [16, 36];
     // the slot that came before the family (Shuppet before Banette) must not evolve into it any more

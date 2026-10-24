@@ -222,7 +222,7 @@ def to4bpp(ix):
 
 def rgb555(c): return (c[0] >> 3) | ((c[1] >> 3) << 5) | ((c[2] >> 3) << 10)
 
-def build(path, size=64):
+def build(path, size=64, force=None):
     a = np.asarray(Image.open(path).convert('RGB'))
     bg = background(a); fg = ~bg
     allsh, lab = shapes(fg)
@@ -239,6 +239,7 @@ def build(path, size=64):
         return m
     boxes = [t[1:5] for t in two]
     mf = mask(two[0]); g = grid(a, boxes[0], mf)
+    if force: g = (force, g[1] % force, force, g[3] % force)        # the art's pixel size given by hand
     front = read_art(a, bg, boxes[0], g, mf)
     back = read_art(a, bg, boxes[1], g, mask(two[1])) if len(two) > 1 else front.transpose(Image.FLIP_LEFT_RIGHT)
     pal = palette([front, back])
@@ -279,7 +280,7 @@ def preview(res, out):
 if __name__ == '__main__':
     path, prefix = sys.argv[1], sys.argv[2]
     size = int(sys.argv[3]) if len(sys.argv) > 3 else 64
-    res = build(path, size)
+    res = build(path, size, float(sys.argv[4]) if len(sys.argv) > 4 else None)
     json.dump({'front': to4bpp(res['front']).hex(), 'back': to4bpp(res['back']).hex(), 'pal': [rgb555(c) for c in res['pal']], 'ps': res['ps']}, open(prefix + '.json', 'w'))
     preview(res, prefix + '.png')
     print(path, 'art pixel', res['ps'], 'colours', len(res['pal']))

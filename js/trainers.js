@@ -13,6 +13,8 @@ const TrainersTab = (() => {
   const PROG = [0x65, 0x59, 0x7A, 0x66, 0x7E, 0x5A, 0x67, 0x7F, 0x63, 0x68, 0x5B, 0x7C, 0x7D, 0x69, 0x6A, 0x5D, 0x80, 0x6F, 0x83, 0x6D, 0x64, 0x6E, 0x8A, 0x5C, 0x6C, 0x6B,
     0x5E, 0x85, 0x8C, 0x70, 0x71, 0x72, 0x73, 0x74, 0x75, 0x76, 0x5F, 0x88, 0x62, 0x86, 0x77, 0x78, 0x8B, 0x60, 0x87, 0x79, 0x8F, 0x96, 0xAF, 0x90, 0x98, 0x91, 0x99, 0xB0,
     0x7B, 0x84, 0x61, 0x89, 0x92, 0xB1, 0x93, 0xA1, 0xA2, 0xB2, 0x95, 0xA4, 0xA5, 0xA6, 0xA9, 0xAA, 0x94, 0xA7, 0xB3, 0x8D];
+  // a project with its own route (a new world) lists its map sections in story order: data/progress.json { sections: [...] }
+  const order = () => { const p = Project.getData('progress', null); return p && p.sections && p.sections.length ? p.sections : PROG; };
   let sel = 0, filter = 'map', query = '', root = null, editPic = false, editOw = -1;
 
   // ---------- data ----------
@@ -93,12 +95,13 @@ const TrainersTab = (() => {
   }
   const where = id => (Objects.usage().trainerAt.get(id) || []);
   const mapLabel = (g, n) => Game.mapName(R(), G(), R().u8[G().mapGroups[g][n] + 20]) + ' ' + g + '.' + n;
-  const group = t => t.cls === LEADER ? 'leader' : t.cls === ELITE || t.cls === CHAMPION ? 'elite' : RIVALS.includes(t.cls) ? 'rival' : 'other';
+  const leaderCls = () => { const p = Project.getData('progress', null); return [LEADER].concat(p && p.leaderClasses || []); };
+  const group = t => leaderCls().includes(t.cls) ? 'leader' : t.cls === ELITE || t.cls === CHAMPION ? 'elite' : RIVALS.includes(t.cls) ? 'rival' : 'other';
 
   // ---------- difficulty curve ----------
   function curve() {
     const r = R(), pts = [], leaders = [];
-    const progOf = (g, n) => { const i = PROG.indexOf(r.u8[G().mapGroups[g][n] + 20]); return i < 0 ? -1 : i; };
+    const ORD = order(), progOf = (g, n) => { const i = ORD.indexOf(r.u8[G().mapGroups[g][n] + 20]); return i < 0 ? -1 : i; };
     for (let id = 1; id < App.game.trainerCount; id++) {
       const at = where(id); if (!at.length) continue;
       const xs = at.map(a => progOf(a.g, a.n)).filter(x => x >= 0); if (!xs.length) continue;
@@ -126,7 +129,7 @@ const TrainersTab = (() => {
     return { pts, leaders, expect };
   }
   function drawCurve(cv, data, hover) {
-    const W = cv.width, H = cv.height, ctx = cv.getContext('2d'), pad = 28, maxY = Math.max(70, ...data.pts.map(p => p.y)) + 5, maxX = PROG.length;
+    const W = cv.width, H = cv.height, ctx = cv.getContext('2d'), pad = 28, maxY = Math.max(70, ...data.pts.map(p => p.y)) + 5, maxX = order().length;
     const X = x => pad + (W - pad - 8) * x / maxX, Y = y => H - pad - (H - pad - 8) * y / maxY;
     const css = getComputedStyle(document.body);
     ctx.clearRect(0, 0, W, H); ctx.font = '10px sans-serif'; ctx.fillStyle = css.getPropertyValue('--muted') || '#888';

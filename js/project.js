@@ -9,7 +9,7 @@ const Project = (() => {
   // project data files (data/<name>.json): story, block scripts… kept in memory, written on save.
   // Without a project they live in the browser (localStorage), per ROM name.
   const data = new Map(), dirtyData = new Set();
-  const DATA_FILES = ['story', 'scripts', 'playtest', 'townmap'];
+  const DATA_FILES = ['story', 'scripts', 'playtest', 'townmap', 'progress'];
   function getData(name, def) {
     if (!data.has(name)) {
       let v = null;

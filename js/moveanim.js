@@ -7,6 +7,9 @@
 //     an images list, as Pokémon pictures do), so the length is limited by the ROM and not by video memory.
 // The move's new script: loadspritegfx (a small empty sheet + the palette), the first sound of the old animation,
 // createsprite, optionally the target's shake, waitforvisualfinish, end. Tools: tools/move_anim_hook.py (HOOK).
+// Sounds: the sound commands of the program, each replaced by another game sound or an uploaded one. Parts of the
+// programs are shared between moves, so the first change gives the move a whole copy of its own program. An uploaded
+// sound is a new entry of the song table (moved once to a place with room): one sample, played once.
 'use strict';
 
 const MoveAnim = (() => {
@@ -20,37 +23,59 @@ const MoveAnim = (() => {
   const HOOK = '10b5041c0b4b0421595e002901d10a4b00e00a4b201c012100f00af8201c0849084b00f005f80848e06110bc01bc0047184700bf027f03027551070829510708552707087d4a0708814f0708';
   const DUMMY_AFFINE = 0x083E7C68;
   const MAX_FRAMES = 60;
-  let shots = null, own = null, sheetSel = null, usage = null, usageVer = -1;
+  let shots = null, own = null, sheetSel = null, usage = null, usageVer = -1, openSound = false;
 
   const supported = () => !App.game.isEmerald && R().ptr(TABLE_REF) >= 0;
   const table = () => R().ptr(TABLE_REF);
   const bytes = h2 => Uint8Array.from(h2.match(/../g).map(x => parseInt(x, 16)));
 
   // ---------- reading a script ----------
-  const LEN = { 0: 3, 1: 3, 4: 2, 5: 1, 6: 1, 7: 1, 9: 3, 0xA: 2, 0xB: 1, 0xC: 3, 0xD: 1, 0x10: 4, 0x14: 2, 0x15: 1, 0x16: 1, 0x17: 1, 0x18: 2, 0x19: 4, 0x1A: 2, 0x1B: 7, 0x1C: 6, 0x1D: 5, 0x1E: 3, 0x20: 1, 0x22: 2, 0x23: 1 };
-  function parse(start) {
-    const r = R(), out = { tags: [], se: null, sprites: [], tasks: [] }, seen = new Set();
-    const go = p0 => {
-      let p = p0;
-      for (let n = 0; n < 500 && p >= 0 && p < r.size - 8; n++) {
-        if (seen.has(p)) return; seen.add(p);
-        const op = r.u8[p];
-        if (op === 0x00 && !out.tags.includes(r.r16(p + 1))) out.tags.push(r.r16(p + 1));
-        if (op === 0x19 && !out.se) out.se = [r.r16(p + 1), r.u8[p + 3]];
-        if (op === 0x02 || op === 0x03) { const c = r.u8[p + 6]; (op === 2 ? out.sprites : out.tasks).push({ at: r.ptr(p + 1), sub: r.u8[p + 5], args: Array.from({ length: c }, (_, k) => r.s16(p + 7 + k * 2)) }); p += 7 + c * 2; continue; }
-        if (op === 0x1F) { p += 6 + r.u8[p + 5] * 2; continue; }
-        if (op === 0x08 || op === 0x0F) return;
-        if (op === 0x0E) { go(r.ptr(p + 1)); p += 5; continue; }
+  // the length of each command (2, 3 and 0x1F add their arguments)
+  const LEN = { 0: 3, 1: 3, 4: 2, 5: 1, 6: 1, 7: 1, 8: 1, 9: 3, 0xA: 2, 0xB: 2, 0xC: 3, 0xD: 1, 0xE: 5, 0xF: 1, 0x10: 4, 0x11: 9, 0x12: 6, 0x13: 5, 0x14: 2, 0x15: 1, 0x16: 1, 0x17: 1, 0x18: 2, 0x19: 4, 0x1A: 2,
+    0x1B: 7, 0x1C: 6, 0x1D: 5, 0x1E: 3, 0x20: 1, 0x21: 8, 0x22: 2, 0x23: 2, 0x24: 5, 0x25: 4, 0x26: 7, 0x27: 7, 0x28: 2, 0x29: 1, 0x2A: 2, 0x2B: 2, 0x2C: 2, 0x2D: 2, 0x2E: 2, 0x2F: 1 };
+  const JUMPS = { 0xE: [1], 0x11: [1, 5], 0x12: [2], 0x13: [1], 0x21: [4], 0x24: [1] };   // where the script pointers are
+  const SOUND_OPS = new Set([9, 0x19, 0x1B, 0x1C, 0x1D, 0x26, 0x27]);
+  const lenAt = p => { const r = R(), op = r.u8[p]; return op === 2 || op === 3 ? 7 + r.u8[p + 6] * 2 : op === 0x1F ? 6 + r.u8[p + 5] * 2 : LEN[op] || 0; };
+  // every command reachable from a script, in address order
+  function walk(start) {
+    const r = R(), seen = new Map(), todo = [start];
+    while (todo.length) {
+      let p = todo.pop();
+      for (;;) {
+        if (p < 0 || p >= r.size - 8 || seen.has(p)) break;
+        const op = r.u8[p], len = lenAt(p); if (!len) throw new Error('unknown command ' + op.toString(16) + ' at ' + p.toString(16));
+        seen.set(p, len);
+        for (const k of JUMPS[op] || []) if (op !== 0x13) todo.push(r.ptr(p + k));
         if (op === 0x13) { p = r.ptr(p + 1); continue; }
-        if (op === 0x11) { go(r.ptr(p + 1)); go(r.ptr(p + 5)); return; }
-        if (op === 0x12) { go(r.ptr(p + 2)); p += 6; continue; }
-        if (op === 0x21) { go(r.ptr(p + 4)); p += 8; continue; }
-        if (op === 0x24) { go(r.ptr(p + 1)); p += 5; continue; }
-        const l = LEN[op]; if (!l) return; p += l;
+        if (op === 8 || op === 0xF || op === 0x11) break;
+        p += len;
       }
-    };
-    go(start); return out;
+    }
+    return [...seen.keys()].sort((x, y) => x - y);
   }
+  function parse(start) {
+    const r = R(), out = { tags: [], se: null, sprites: [], tasks: [], sounds: [] };
+    for (const p of walk(start)) {
+      const op = r.u8[p];
+      if (op === 0x00 && !out.tags.includes(r.r16(p + 1))) out.tags.push(r.r16(p + 1));
+      if (op === 0x19 && !out.se) out.se = [r.r16(p + 1), r.u8[p + 3]];
+      if (SOUND_OPS.has(op)) out.sounds.push({ at: p + 1, id: r.r16(p + 1) });
+      if (op === 0x1F && r.u8[p + 5] && r.r16(p + 6) >= 100) out.sounds.push({ at: p + 6, id: r.r16(p + 6) });       // sound tasks: the first argument (below 100: a cry)
+      if (op === 2 || op === 3) (op === 2 ? out.sprites : out.tasks).push({ at: r.ptr(p + 1), sub: r.u8[p + 5], args: Array.from({ length: r.u8[p + 6] }, (_, k) => r.s16(p + 7 + k * 2)) });
+    }
+    return out;
+  }
+  // a whole copy of a move's program, its jumps pointing inside the copy (commands that follow each other stay together)
+  function copyScript(m) {
+    const r = R(), list = walk(scriptOf(m)), at = new Map(); let n = 0;
+    for (const p of list) { at.set(p, n); n += lenAt(p); }
+    const out = new Uint8Array(n);
+    for (const p of list) out.set(r.u8.subarray(p, p + lenAt(p)), at.get(p));
+    const dv = new DataView(out.buffer), o = r.alloc(n);
+    for (const p of list) for (const k of JUMPS[r.u8[p]] || []) dv.setUint32(at.get(p) + k, (0x08000000 + o + at.get(r.ptr(p + k))) >>> 0, true);
+    r.write(o, out); r.wptr(table() + m * 4, o + at.get(scriptOf(m)));
+  }
+  const ownCopy = m => { if (scriptOf(m) === origScript(m)) copyScript(m); };
   const scriptOf = m => R().ptr(table() + m * 4);
   const picTable = () => R().ptr(PIC_REFS[0]);
   const palTable = () => R().r32(PAL_BIAS_REF) + TAG0 * 8 - 0x08000000;
@@ -87,7 +112,7 @@ const MoveAnim = (() => {
   }
   function writeOwn(s) {
     const r = R(), m = s.m, tag = CUSTOM + m, bytesPer = s.size * s.size / 2, n = s.frames.length;
-    const old = parse(origScript(m));
+    const cur = parse(scriptOf(m)), old = cur.se ? cur : parse(origScript(m));
     prepare();
     const all = new Uint8Array(bytesPer * n); s.frames.forEach((f, i) => all.set(Gfx.pixelsToTiles(f.px, s.size, s.size), i * bytesPer));
     const data = r.writeNew(all), imgs = new Uint8Array(n * 8), iv = new DataView(imgs.buffer), cmds = new Uint8Array(n * 4 + 4), cv = new DataView(cmds.buffer);
@@ -149,6 +174,77 @@ const MoveAnim = (() => {
     for (let i = 0; i < d.length; i += 4) { if (d[i + 3] < 128) continue; const v = (d[i] & 0xF8) << 16 | (d[i + 1] & 0xF8) << 8 | d[i + 2] & 0xF8; if (!seen.has(v)) { seen.add(v); uniq.push(v >> 16, (v >> 8) & 255, v & 255, 255); } }
     const pal = [0x7FFF, ...ImgTools.medianCut({ data: uniq }, 15)]; while (pal.length < 16) pal.push(0);
     return { pal, frames: small.map((c, i) => ({ px: ImgTools.quantize(ImgTools.data(c), pal, 1), dur: Math.max(1, Math.min(63, durs[i] || 4)) })) };
+  }
+
+  // ---------- sounds ----------
+  const SONG_REFS = [0x1DD18C, 0x1DD1C0, 0x1DD20C, 0x1DD260, 0x1DD294], OLD_SONGS = 0x4A332C, ROOM = 128, RATE = 13379, MAX_SECONDS = 6;
+  let audioCtx = null;
+  const actx = () => audioCtx || (audioCtx = new (window.AudioContext || window.webkitAudioContext)());
+  const songTable = () => M4A.songTable(R());
+  function playSong(id) {
+    const rr = R(), song = M4A.readSong(rr, id), tm = Synth.tempoMap(song), endSec = Math.min(tm.sec(M4A.songLength(song)), 6), n = Math.ceil(endSec * Synth.SR) + 1, L = new Float32Array(n), Rt = new Float32Array(n);
+    for (const tr of song.tracks) { const o = Synth.renderTrack(rr, song, tr, tm, endSec); for (let i = 0; i < n; i++) { L[i] += o.L[i] || 0; Rt[i] += o.R[i] || 0; } }
+    const c = actx(), b = c.createBuffer(2, n, Synth.SR); b.copyToChannel(L, 0); b.copyToChannel(Rt, 1);
+    const src = c.createBufferSource(); src.buffer = b; src.connect(c.destination); src.start();
+  }
+  // room in the song table, once: the entries are copied, the game's references follow
+  function songRoom() {
+    const r = R(); if (r.ptr(SONG_REFS[0]) !== OLD_SONGS) return;
+    const n = (M4A.songTable(r), r._songCount), t = new Uint8Array((n + ROOM) * 8);
+    t.set(r.u8.subarray(OLD_SONGS, OLD_SONGS + n * 8));
+    t.fill(0, n * 8);
+    const o = r.writeNew(t); for (const a of SONG_REFS) r.wptr(a, o);
+    r._songTable = undefined;
+  }
+  async function newSound(file, like) {
+    const audio = await actx().decodeAudioData(await file.arrayBuffer()), sec = Math.min(audio.duration, MAX_SECONDS), n = Math.floor(sec * RATE), pcm = new Int8Array(n);
+    const ch = [...Array(audio.numberOfChannels).keys()].map(k => audio.getChannelData(k)), step = audio.sampleRate / RATE; let peak = 0.001;
+    const mono = new Float32Array(n);
+    for (let i = 0; i < n; i++) {                                     // the mean of the source samples under each new one, so it does not alias
+      const a = Math.floor(i * step), b = Math.max(a + 1, Math.floor((i + 1) * step)); let v = 0;
+      for (const c of ch) { for (let k = a; k < b && k < c.length; k++) v += c[k]; }
+      mono[i] = v / (ch.length * (b - a)); peak = Math.max(peak, Math.abs(mono[i]));
+    }
+    for (let i = 0; i < n; i++) pcm[i] = Math.max(-127, Math.min(127, Math.round(mono[i] / peak * 120)));
+    songRoom();
+    const r = R(), base = M4A.readSong(r, like), t = songTable(), id = r._songCount;
+    if (r.ptr(t + id * 8) >= 0 || id >= 347 + ROOM) throw new Error(T('There is no room for more sounds'));
+    const e = new Uint8Array([0x00, 60, 0, 0, 0, 0, 0, 0, 0xFF, 0x00, 0xFF, 0x00]); e.sampleId = 'wav';
+    const vg = base.vg.map(x => new Uint8Array(x)); vg[0] = e;
+    const ticks = Math.ceil(sec * 60) + 2, length = ticks + 2;       // tempo 75 (the 150 of the game): a tick is a frame
+    const events = [{ t: 0, type: 'cmd', op: 0xBB, args: [75] }, { t: 0, type: 'cmd', op: 0xBD, args: [0] }, { t: 0, type: 'cmd', op: 0xBE, args: [127] }, { t: 0, type: 'cmd', op: 0xBF, args: [64] }, { t: 0, type: 'note', key: 60, vel: 127, dur: ticks }];
+    r.write(t + id * 8 + 4, r.u8.slice(M4A.songTable(r) + like * 8 + 4, M4A.songTable(r) + like * 8 + 8));   // the same music player as a game sound
+    M4A.writeSong(r, Object.assign({}, base, { index: id, tracks: [{ events, loopTick: null, endTick: length, offset: -1 }], vg, vgOffset: -1, samples: { wav: { pcm, rate: RATE, loopStart: 0, looped: false } } }));
+    r._songTable = undefined; M4A.songTable(r);
+    return id;
+  }
+  const FIRST_NEW = () => { const r = R(); return r.ptr(SONG_REFS[0]) === OLD_SONGS ? 1 << 30 : 347; };
+  // a name for a sound: the first move that plays it
+  function soundLabel(id, byMove) { const m = byMove.get(id), mv = App.getLists().moves; return id >= FIRST_NEW() ? Tf('Uploaded sound {n}', { n: id - 346 }) : m ? '#' + id + ' · ' + T('like') + ' ' + mv[m] : '#' + id; }
+  function soundsBox(m, rer) {
+    const r = R(), L0 = M4A.songList(r, App.game).filter(x => x.player !== 0 && x.index > 0), byMove = new Map();
+    for (let k = MOVES - 1; k >= 1; k--) for (const q of parse(origScript(k)).sounds) byMove.set(q.id, k);
+    const list = parse(scriptOf(m)).sounds, changed = list.length && scriptOf(m) !== origScript(m);
+    const set = (i, id) => { ownCopy(m); const q = parse(scriptOf(m)).sounds[i]; r.w16(q.at, id); r.dirty = true; usageVer = -1; rer(); };
+    const opts = cur => L0.map(x => h('option', { value: x.index, selected: x.index === cur }, soundLabel(x.index, byMove)));
+    const upload = cb => { const inp = h('input', { type: 'file', accept: 'audio/*,.wav,.mp3,.ogg', hidden: true, onchange: async e => {
+      const f = e.target.files[0]; if (!f) return; App.busy(T('Reading the file…'));
+      try { const like = list[0] ? list[0].id : (L0.find(x => byMove.has(x.index)) || L0[0]).index; cb(await newSound(f, like < 347 ? like : (L0.find(x => byMove.has(x.index)) || L0[0]).index)); toast(T('The sound was added')); }
+      catch (x) { toast(x.message, 'err'); } finally { App.busy(); } } }); return inp; };
+    const box = h('div', {}, h('p', { class: 'muted' }, T('The change is for this move only. An uploaded sound is mono, at 13 kHz, up to 6 seconds: each second takes about 13 KB of the ROM.')));
+    if (!list.length) box.append(h('p', { class: 'muted' }, T('This animation plays no sound of its own.')));
+    list.forEach((q, i) => {
+      const inp = upload(id => set(i, id));
+      box.append(h('div', { class: 'row wrap' }, h('b', {}, String(i + 1)),
+        h('button', { title: T('Listen'), onclick: () => { try { playSong(q.id); } catch (x) { toast(x.message, 'err'); } } }, '🔊'),
+        h('select', { style: { maxWidth: '260px' }, onchange: e => set(i, +e.target.value) }, ...opts(q.id)),
+        h('button', { onclick: () => inp.click() }, '🎵 ' + T('Upload a sound…')), inp));
+    });
+    const inp0 = upload(id => { ownCopy(m); const a = new Script.Asm(); a.b(0x19).h(id).b(0); a.b(0x13).ptr(scriptOf(m)); r.wptr(table() + m * 4, a.write().off); r.dirty = true; rer(); });
+    box.append(h('div', { class: 'row wrap', style: { marginTop: '6px' } },
+      h('button', { onclick: () => inp0.click() }, '+ ' + T('Add a sound at the start…')), inp0,
+      changed && !isCustom(m) ? h('button', { onclick: () => { r.wptr(table() + m * 4, origScript(m)); r.dirty = true; shots = null; toast(T('The original sounds are back')); rer(); } }, '↶ ' + T('Back to the original sounds')) : ''));
+    return box;
   }
 
   // ---------- the panel ----------
@@ -240,7 +336,8 @@ const MoveAnim = (() => {
     if (shots && shots.m === m) box.append(viewer());
     box.append(h('details', { class: 'hdr', open: !!(own && own.m === m) }, h('summary', {}, '🎞 ' + T('Own frames (GIF)')), ownBox(m, rer)));
     box.append(h('details', { class: 'hdr' }, h('summary', {}, '🎨 ' + T('The graphics of this animation')), sheetsBox(m, rer)));
+    box.append(h('details', { class: 'hdr', open: openSound, ontoggle: e => { openSound = e.target.open; } }, h('summary', {}, '🔊 ' + T('Sounds of this animation')), soundsBox(m, rer)));
     return box;
   }
-  return { panel, parse, scriptOf, readOwn, supported, _test: { decode, writeOwn, get own() { return own; } } };
+  return { panel, parse, scriptOf, readOwn, supported, _test: { decode, writeOwn, walk, copyScript, newSound, origScript, get own() { return own; } } };
 })();

@@ -162,4 +162,8 @@ Object.assign(I18N.dicts.he, {
   'This animation uses no sprite sheets of its own: it works with the Pokémon, the screen and sounds.': 'האנימציה הזאת לא משתמשת בגיליונות ספרייטים: היא עובדת עם הפוקימון, המסך והצלילים.',
   'Sheet {n}': 'גיליון {n}', '{n} moves use this sheet, and all of them will change:': '{n} התקפות משתמשות בגיליון הזה, וכולן ישתנו:', 'Save the sheet': 'שמירת הגיליון', 'Sheet saved': 'הגיליון נשמר', 'Editing move animations works on FireRed.': 'עריכת אנימציות של התקפות עובדת ב-FireRed.',
   'the move was not shown in the battle': 'ההתקפה לא הוצגה בקרב',
+  'Sounds of this animation': 'הקולות של האנימציה', 'Upload a sound…': 'העלאת קול…', 'Listen': 'האזנה', 'like': 'כמו', 'Uploaded sound {n}': 'קול שהועלה {n}', 'The sound was added': 'הקול נוסף',
+  'The change is for this move only. An uploaded sound is mono, at 13 kHz, up to 6 seconds: each second takes about 13 KB of the ROM.': 'השינוי הוא רק להתקפה הזאת. קול שמועלה הוא מונו, ב-13 קילו-הרץ, עד 6 שניות: כל שנייה תופסת בערך 13KB ב-ROM.',
+  'This animation plays no sound of its own.': 'האנימציה הזאת לא מנגנת קול משלה.', 'Add a sound at the start…': 'הוספת קול בהתחלה…', 'Back to the original sounds': 'חזרה לקולות המקוריים', 'The original sounds are back': 'הקולות המקוריים חזרו',
+  'There is no room for more sounds': 'אין מקום לעוד קולות',
 });

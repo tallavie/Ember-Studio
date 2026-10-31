@@ -86,6 +86,7 @@ const MovesTab = (() => {
         num(T('Chance of the extra effect %'), it.b + 5, it.chance, 0, 100),
         h('label', { class: 'field' }, T('Who it hits'), h('select', { onchange: e => { r.w8(it.b + 6, +e.target.value); rer(); } }, ...TARGETS.map(([v, l]) => h('option', { value: v, selected: v === it.target }, T(l)))))),
       h('details', { class: 'hdr' }, h('summary', {}, T('Advanced')), h('div', { class: 'tr-ai' }, ...FLAGS.map((l, k) => h('label', {}, h('input', { type: 'checkbox', checked: !!(it.flags & (1 << k)), onchange: e => { r.w8(it.b + 8, (it.flags & ~(1 << k)) | (e.target.checked ? 1 << k : 0)); rer(); } }), ' ' + T(l))))),
+      MoveAnim.panel(m, rer),
       h('div', { class: 'tr-sec' }, h('h4', {}, T('Description')), it.desc >= 0 ? Objects.textBubble(it.desc, { commit: (l, fn) => { try { fn(); return true; } catch (x) { toast(x.message, 'err'); return false; } }, refresh: rer }) : h('p', { class: 'muted' }, '—')),
       h('div', { class: 'tr-sec' }, h('h4', {}, T('Who learns it')),
         h('div', { class: 'muted' }, T('By level') + ' (' + lr.level.length + '):'), h('div', { class: 'mv-who' }, ...lr.level.map(([s, lv]) => h('button', { class: 'chip', onclick: () => { PokemonTab.select(s); App.show('pokemon'); } }, sp[s] + ' ' + T('lv') + ' ' + lv))),

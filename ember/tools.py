@@ -69,6 +69,48 @@ def screenshot(rom, frame=900, presses=(), mgba=None):
     return png
 
 
+MOVE_LUA = r'''
+local OUT, MOVE = %s, %d
+local K = C.GBA_KEY
+local ACTIVE, INDEX = 0x02037EE1, 0x02037F18                -- gAnimScriptActive, gAnimMoveIndex (FireRed 1.1)
+local n, rec, stop = 0, false, 0
+local function tap(key) emu:clearKeys(0x3FF) emu:addKey(key) end
+callbacks:add("frame", function()
+  local f = emu:currentFrame()
+  if f > 60 * 60 * 4 then os.exit(1) end
+  if f > 120 and f %% 20 == 0 then tap((f %% 300 == 140) and K.START or K.A) elseif f %% 20 == 3 then emu:clearKeys(0x3FF) end
+  local on = emu:read8(ACTIVE) == 1 and emu:read16(INDEX) == MOVE
+  if on then rec = true end
+  if rec then
+    if f %% 2 == 0 then n = n + 1 emu:screenshot(string.format("%%s/%%03d.png", OUT, n)) end
+    if not on then stop = stop + 1 end
+    if stop > 16 or n >= 400 then os.exit(0) end
+  end
+end)
+'''
+
+
+def move_frames(rom, move, mgba=None):
+    """a test ROM that starts a battle (js/moveanim.js) -> the screenshots of the move's animation, every second frame"""
+    exe = mgba
+    if not exe:
+        import server
+        exe = server.find_mgba()
+    if not exe: raise RuntimeError('mGBA not found')
+    d = os.path.join(temp_dir(), 'move_frames'); shutil_rm(d); os.makedirs(d)
+    lua = os.path.join(d, 'run.lua')
+    open(lua, 'w').write(MOVE_LUA % (json.dumps(d.replace(os.sep, '/')), int(move)))
+    run_mgba(exe, lua, rom, 90)
+    out = sorted(glob.glob(os.path.join(d, '*.png')))
+    if not out: raise RuntimeError('the move was not shown in the battle')
+    return out
+
+
+def shutil_rm(d):
+    import shutil
+    shutil.rmtree(d, ignore_errors=True)
+
+
 START_LUA = r'''
 local OUT = %s
 local TG, TN, TX, TY = %d, %d, %d, %d

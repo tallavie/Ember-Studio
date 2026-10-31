@@ -112,13 +112,13 @@ footer .wrap { display: flex; gap: 20px; justify-content: space-between; flex-wr
 
 <div class="hero"><div class="wrap">
   <h1>Make your own <span class="fire">Pokémon</span> game</h1>
-  <p class="lead">Ember Studio is a free editor for building your own game on top of Pokémon FireRed or Emerald: maps, story, animated scenes, Pokémon, trainers, items, text, graphics and music, with the game running right inside it.</p>
+  <p class="lead">Ember Studio is a free editor for building your own game on top of Pokémon FireRed or Emerald: maps, story, animated scenes, Pokémon, trainers, items, move animations, text, graphics and music, with the game running right inside it.</p>
   <div class="cta">
     <a class="btn primary big dl" href="https://github.com/tallavie/Ember-Studio/releases/latest">⬇ Download for Windows</a>
     <a class="btn big" href="app/" title="The editor in your browser: open your own ROM, it stays on your computer">▶ Try it in your browser</a>
     <a class="btn big" href="https://github.com/tallavie/Ember-Studio">View the source</a>
   </div>
-  <div class="meta"><span>Version <b id="ver">0.3.0</b></span><span>One file · nothing to install</span><span>Windows 10 / 11</span><span id="dlcount-line" hidden><b id="dlcount-small"></b> <span id="dlword">downloads</span></span></div>
+  <div class="meta"><span>Version <b id="ver">0.5.0</b></span><span>One file · nothing to install</span><span>Windows 10 / 11</span><span id="dlcount-line" hidden><b id="dlcount-small"></b> <span id="dlword">downloads</span></span></div>
   <div class="window"><div class="bar"><i></i><i></i><i></i></div><img src="img/world.jpg" alt="The world view of Ember Studio: all the connected maps of the game together" width="1400" height="875"></div>
 </div></div>
 
@@ -130,11 +130,13 @@ footer .wrap { display: flex; gap: 20px; justify-content: space-between; flex-wr
     <div class="panel feature"><div class="ic">🗺</div><h3>Maps and the world</h3><p>Paint maps and see all the connected maps together. Drag them around, resize them, make new ones, and follow doors into houses.</p></div>
     <div class="panel feature"><div class="ic">👤</div><h3>People, doors and signs</h3><p>Place characters and edit what they say right on the map. Every conversation can open as a chat, with YES / NO branches side by side.</p></div>
     <div class="panel feature"><div class="ic">📜</div><h3>Story</h3><p>The original story as a timeline, and your own story written with blocks instead of code. "The journey" shows the whole game on one line.</p></div>
+    <div class="panel feature"><div class="ic">🎞</div><h3>Animated scenes</h3><p>Build a story event like an animation: a row for each character, walking, emotes, text, music and battles, all on one timeline.</p></div>
     <div class="panel feature"><div class="ic">🐾</div><h3>Pokémon and legendaries</h3><p>Stats, types, moves, evolutions and wild Pokémon. Put legendaries anywhere in the world, or turn a battle picture into a sprite.</p></div>
-    <div class="panel feature"><div class="ic">⚔</div><h3>Trainers and moves</h3><p>Teams, levels, items and battle texts for every trainer, plus moves, TMs, HMs and tutors.</p></div>
-    <div class="panel feature"><div class="ic">🎒</div><h3>Items and shops</h3><p>What each item does in plain words, with fields to change it. Draw item icons pixel by pixel, add new items and stock every shop.</p></div>
+    <div class="panel feature"><div class="ic">⚔</div><h3>Trainers and moves</h3><p>Teams, levels, items and battle texts for every trainer, their battle pictures and map sprites, plus moves, TMs, HMs and tutors.</p></div>
+    <div class="panel feature"><div class="ic">🎬</div><h3>Move animations</h3><p>Open a FireRed move on a timeline, drag its layers in time, and add your own GIFs, backgrounds and sounds. Then watch it in a real battle with one click.</p></div>
+    <div class="panel feature"><div class="ic">🎒</div><h3>Items and shops</h3><p>What each item does in plain words, with fields to change it. Draw item icons or load a picture, change the gym badges, add new items and stock every shop.</p></div>
     <div class="panel feature"><div class="ic">💬</div><h3>Text and languages</h3><p>Every line of the game in one place, with a full Hebrew translation, right-to-left text and Hebrew letters in the game fonts.</p></div>
-    <div class="panel feature"><div class="ic">🎨</div><h3>Graphics and music</h3><p>Sprites, characters made from a picture, the title screen, and songs imported from MIDI.</p></div>
+    <div class="panel feature"><div class="ic">🎨</div><h3>Graphics and music</h3><p>Sprites, characters made from a picture, the title screen, and songs imported from MIDI or a recording.</p></div>
     <div class="panel feature"><div class="ic">🎮</div><h3>Play inside the editor</h3><p>Start the game from any spot on the map with the built-in mGBA emulator, without leaving the editor.</p></div>
     <div class="panel feature"><div class="ic">🧭</div><h3>Can the game be finished?</h3><p>The game check walks the whole world like a player would. It tells you whether the league can be reached and where a player would get stuck.</p></div>
     <div class="panel feature"><div class="ic">🔍</div><h3>Search everything</h3><p>Press Ctrl+K to find any map, Pokémon, trainer, item, move or line of dialogue.</p></div>
@@ -151,6 +153,20 @@ footer .wrap { display: flex; gap: 20px; justify-content: space-between; flex-wr
       <figcaption><b>Make a new map</b><span>Drag a rectangle on the empty area, give it a name and press Create. It connects to the map it touches.</span></figcaption></figure>
     <figure><img src="img/world-connect.gif" alt="Disconnecting and connecting maps in the world view" loading="lazy" width="960" height="690">
       <figcaption><b>Disconnect and connect</b><span>Grab a map by its name and drag it away to cut the connection. Drag it back until it touches to join it again.</span></figcaption></figure>
+  </div>
+</div></section>
+
+<section id="moves"><div class="wrap">
+  <div class="kicker">New in 0.5.0</div>
+  <h2>Move animations, on a timeline</h2>
+  <p class="sub">Every part of a move gets a layer. The times are measured in a real battle, and one button shows the result in the game. FireRed only for now.</p>
+  <div class="gifs">
+    <figure><img src="img/move-timeline.gif" alt="Mega Punch on the timeline" loading="lazy" width="880" height="550">
+      <figcaption><b>Drag it in time</b><span>Scrub through the real frames of a move, and drag sprites, effects, backgrounds and sounds to change when they happen.</span></figcaption></figure>
+    <figure><img src="img/move-gif-layer.gif" alt="Adding a GIF and a background to a move" loading="lazy" width="880" height="550">
+      <figcaption><b>Add your own layers</b><span>A GIF, a picture as a new background, a sound, a shake or a flash. Each GIF frame has its own pixel editor and its own time.</span></figcaption></figure>
+    <figure><img src="img/move-in-battle.gif" alt="The new animation in the game" loading="lazy" width="720" height="480">
+      <figcaption><b>In the real game</b><span>The same animation running in a battle.</span></figcaption></figure>
   </div>
 </div></section>
 

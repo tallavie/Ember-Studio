@@ -146,4 +146,8 @@ Object.assign(I18N.dicts.he, {
   '{n} trainers use this picture; all of them will change.': '{n} מאמנים משתמשים בתמונה הזאת; כולם ישתנו.',
   '{n} frames of {w}×{h} pixels side by side: facing down, up, left, then the steps (the game mirrors left for right). Every person with this sprite changes. The colours are palette {t}, shared with other people.': '{n} פריימים של {w}×{h} פיקסלים זה לצד זה: פונה למטה, למעלה, שמאלה, ואחר כך הצעדים (המשחק הופך את שמאל לימין). כל מי שמשתמש בדמות הזאת ישתנה. הצבעים הם פלטה {t}, משותפת לדמויות אחרות.',
   'with the item, males only': 'עם החפץ, רק זכרים', 'with the item, females only': 'עם החפץ, רק נקבות',
+  'Gym badges': 'תגי המכונים', 'Save badge': 'שמירת התג', 'Badge saved': 'התג נשמר', 'Back to the saved badge': 'חזרה לתג השמור',
+  'Picture imported: check it, then press Save badge': 'התמונה נטענה: בדקו אותה ולחצו על שמירת התג',
+  'The pictures of the badges on the trainer card, in the order the gyms give them.': 'הציורים של התגים בכרטיס המאמן, לפי הסדר שהמכונים נותנים אותם.',
+  'Colour 0 is transparent. All eight badges share these 16 colours, so changing a colour changes it in every badge that uses it. A picture is fitted into 16×16 and takes the colours the other badges do not use.': 'צבע 0 שקוף. שמונת התגים חולקים את 16 הצבעים האלה, ולכן שינוי צבע משנה אותו בכל תג שמשתמש בו. תמונה מותאמת ל-16×16 ומקבלת את הצבעים שהתגים האחרים לא משתמשים בהם.',
 });

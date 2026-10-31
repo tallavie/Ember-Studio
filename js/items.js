@@ -1,11 +1,12 @@
-// Items & shops tab: every item (icon, name, price, description, where it is found and sold) and every shop of the
-// game (the Poké Marts and other sellers found in the maps' scripts) with its list of items.
+// Items & shops tab: every item (icon, name, price, description, where it is found and sold), every shop of the
+// game (the Poké Marts and other sellers found in the maps' scripts) with its list of items, and the pictures of the
+// gym badges on the trainer card.
 'use strict';
 
 const ItemsTab = (() => {
   const R = () => App.rom, G = () => App.game, O = () => App.game.offsets, L = () => App.getLists();
   const POCKETS = ['', 'Items', 'Key items', 'Poké Balls', 'TMs & HMs', 'Berries'];
-  let view = 'items', sel = 13, selShop = 0, query = '', pocket = 0, root = null, openIcon = false;
+  let view = 'items', sel = 13, selShop = 0, query = '', pocket = 0, root = null, openIcon = true, badge = 0;
 
   const base = i => O().items + i * 44;
   function info(i) {
@@ -72,8 +73,9 @@ const ItemsTab = (() => {
     root = el; el.innerHTML = '';
     if (O().items < 0) { el.append(h('div', { class: 'panel err' }, T('The item table was not found in this ROM.'))); return; }
     el.append(h('div', { class: 'tabs' }, h('button', { class: view === 'items' ? 'sel' : '', onclick: () => { view = 'items'; render(root); } }, '🎒 ' + T('Items')),
-      h('button', { class: view === 'shops' ? 'sel' : '', onclick: () => { view = 'shops'; render(root); } }, '🛒 ' + T('Shops'))));
-    if (view === 'items') renderItems(el); else renderShops(el);
+      h('button', { class: view === 'shops' ? 'sel' : '', onclick: () => { view = 'shops'; render(root); } }, '🛒 ' + T('Shops')),
+      badgeSheet() ? h('button', { class: view === 'badges' ? 'sel' : '', onclick: () => { view = 'badges'; render(root); } }, '🏅 ' + T('Gym badges')) : ''));
+    if (view === 'badges' && badgeSheet()) renderBadges(el); else if (view === 'shops') renderShops(el); else renderItems(el);
   }
   function renderItems(el) {
     const n = G().itemsCount, listEl = h('div', { class: 'tr-list' });
@@ -94,6 +96,51 @@ const ItemsTab = (() => {
       ItemFx.FR11() ? h('select', { class: 'it-new', onchange: e => { const t = +e.target.value; e.target.value = ''; if (t) newItem(t); } },
         h('option', { value: '' }, '➕ ' + T('New item…')), ...TEMPLATES.map(([t, l]) => h('option', { value: t }, T(l)))) : '', listEl);
     el.append(h('div', { class: 'cols it-cols' }, left, itemCard(sel)));
+  }
+  // ---------- the gym badges (FireRed 1.1): the trainer card loads one LZ77 sheet of 128x16, a badge of 16x16 each, with
+  // one palette kept twice. The badges use 5 of its colours; the rest of the card uses none of the 16 (checked in mGBA).
+  const BADGE_GFX = 0x89544, BADGE_PALS = [0x3CD330, 0x3CD350];
+  function badgeSheet() {
+    if (G().isEmerald) return null;
+    const r = R(), p = r.ptr(BADGE_GFX); if (p < 0) return null;
+    const d = LZ.decompress(r.u8, p); if (!d || d.data.length !== 0x400) return null;
+    return { px: Gfx.tilesToPixels(d.data, 128, 16), pal: Gfx.readPal(r.u8, BADGE_PALS[1]) };
+  }
+  const badgePx = (sheet, i) => { const o = new Uint8Array(256); for (let y = 0; y < 16; y++) o.set(sheet.subarray(y * 128 + i * 16, y * 128 + i * 16 + 16), y * 16); return o; };
+  function saveBadge(i, px, pal) {
+    const r = R(), s = badgeSheet();
+    for (let y = 0; y < 16; y++) s.px.set(px.subarray(y * 16, y * 16 + 16), y * 128 + i * 16);
+    r.wptr(BADGE_GFX, r.writeNew(LZ.compress(Gfx.pixelsToTiles(s.px, 128, 16))));
+    for (const a of BADGE_PALS) r.write(a, Gfx.palBytes(pal));
+  }
+  function renderBadges(el) {
+    const s = badgeSheet(), ed = PixelEditor({ w: 16, h: 16, px: badgePx(s.px, badge), pal: s.pal, zoom: 20, transparent: true, name: 'badge_' + (badge + 1) });
+    const row = h('div', { class: 'row wrap' }, ...Array.from({ length: 8 }, (_, k) => {
+      const c = h('canvas', { class: 'pixel', width: 16, height: 16 }); c.getContext('2d').putImageData(Gfx.toImageData(badgePx(s.px, k), 16, 16, s.pal, true), 0, 0); c.style.width = '48px';
+      return h('button', { class: k === badge ? 'sel' : '', title: Tf('Badge {n}', { n: k + 1 }), onclick: () => { badge = k; render(root); } }, c, h('div', {}, String(k + 1)));
+    }));
+    // a picture takes the colours no other badge uses, so the others keep theirs
+    const importPic = async () => {
+      const f = await ImgTools.pick(); if (!f) return;
+      try {
+        const cur = badgeSheet(), id = ImgTools.data(ImgTools.fit(ImgTools.removeBackground(await ImgTools.load(f)), 16, 16));
+        const others = new Set(); for (let k = 0; k < 8; k++) if (k !== badge) for (const v of badgePx(cur.px, k)) others.add(v);
+        const free = []; for (let k = 1; k < 16; k++) if (!others.has(k)) free.push(k);
+        const pal = ed.pal.slice(), cols = free.length ? ImgTools.medianCut(id, free.length) : [];
+        free.forEach((k, n) => { if (cols[n] != null) pal[k] = cols[n]; });
+        ed.px.set(ImgTools.quantize(id, pal, 1)); ed.setPal(pal);
+        toast(T('Picture imported: check it, then press Save badge'));
+      } catch (x) { toast(x.message, 'err'); }
+    };
+    el.append(h('div', { class: 'panel' }, h('h3', {}, '🏅 ' + T('Gym badges')),
+      h('p', { class: 'muted' }, T('The pictures of the badges on the trainer card, in the order the gyms give them.')), row,
+      h('h4', {}, Tf('Badge {n}', { n: badge + 1 }) + ' · 16×16 ' + T('pixels')),
+      h('div', { class: 'row wrap', style: { margin: '4px 0' } },
+        h('button', { class: 'primary', onclick: () => { saveBadge(badge, ed.px, ed.pal); toast(T('Badge saved')); render(root); } }, '💾 ' + T('Save badge')),
+        h('button', { onclick: () => { const o = badgeSheet(); ed.px.set(badgePx(o.px, badge)); ed.setPal(o.pal); } }, '↶ ' + T('Back to the saved badge')),
+        h('button', { onclick: importPic }, '🖼 ' + T('Import a picture…'))),
+      ed.el,
+      h('p', { class: 'muted' }, T('Colour 0 is transparent. All eight badges share these 16 colours, so changing a colour changes it in every badge that uses it. A picture is fitted into 16×16 and takes the colours the other badges do not use.'))));
   }
   // ---------- the item's icon: 24x24, 16 colours of its own (both LZ77) ----------
   function iconData(i) {
@@ -252,8 +299,8 @@ const ItemsTab = (() => {
           h('label', { class: 'field' }, T('Name'), nameIn),
           h('label', { class: 'field' }, T('Price in shops'), h('input', { type: 'number', min: 0, max: 65535, value: it.price, style: { width: '90px' }, onchange: e => { r.w16(it.b + 16, Math.max(0, Math.min(65535, +e.target.value))); rer(); } })),
           h('div', { class: 'muted' }, T('Players sell it back for half the price.')))),
-      h('div', { class: 'tr-sec' }, h('h4', {}, '✨ ' + T('What it does')), effectSection(i, it, rer)),
       h('details', { class: 'hdr tr-sec', open: openIcon, ontoggle: e => { openIcon = e.target.open; } }, h('summary', {}, '🎨 ' + T('How it looks (icon)')), iconSection(i)),
+      h('div', { class: 'tr-sec' }, h('h4', {}, '✨ ' + T('What it does')), effectSection(i, it, rer)),
       h('div', { class: 'tr-sec' }, h('h4', {}, T('Description (in the bag)')), it.desc >= 0 ? Objects.textBubble(it.desc, { commit: (l, fn) => { try { fn(); return true; } catch (x) { toast(x.message, 'err'); return false; } }, refresh: rer }) : h('p', { class: 'muted' }, '—')),
       h('div', { class: 'tr-sec' }, h('h4', {}, T('Sold in')), sold.length ? h('div', {}, ...sold.map(s => h('div', { class: 'row' }, h('span', { dir: 'auto' }, s.where.map(w => mapLabel(w.g, w.n)).join(', ')),
         h('button', { onclick: () => { view = 'shops'; selShop = shops().indexOf(s); render(root); } }, T('Open shop'))))) : h('p', { class: 'muted' }, T('Not sold in any shop.'))),

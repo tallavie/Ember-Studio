@@ -167,7 +167,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 return self.reply({'png': T.screenshot(a['rom'], a.get('frame', 900), a.get('presses', []), find_mgba())})
             if path == '/api/tools/moveframes':               # a move's animation in a real battle, frame by frame
                 a = self.json_in()
-                return self.reply({'frames': T.move_frames(a['rom'], a['move'], find_mgba())})
+                return self.reply(T.move_frames(a['rom'], a['move'], find_mgba()))
             if path == '/api/tools/startstate':               # "play from here": intro at full speed -> save state at the spot
                 a = self.json_in()
                 return self.reply({'state': T.startstate(a['rom'], a['g'], a['n'], a['x'], a['y'], find_mgba(), a.get('ram'))})

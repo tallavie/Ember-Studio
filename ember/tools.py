@@ -73,18 +73,20 @@ MOVE_LUA = r'''
 local OUT, MOVE = %s, %d
 local K = C.GBA_KEY
 local ACTIVE, INDEX = 0x02037EE1, 0x02037F18                -- gAnimScriptActive, gAnimMoveIndex (FireRed 1.1)
-local n, rec, stop = 0, false, 0
+local n, rec, stop, f0, last = 0, false, 0, 0, 0
+local LOG = io.open(OUT .. "/log.txt", "w")
 local function tap(key) emu:clearKeys(0x3FF) emu:addKey(key) end
 callbacks:add("frame", function()
   local f = emu:currentFrame()
   if f > 60 * 60 * 4 then os.exit(1) end
   if f > 120 and f %% 20 == 0 then tap((f %% 300 == 140) and K.START or K.A) elseif f %% 20 == 3 then emu:clearKeys(0x3FF) end
   local on = emu:read8(ACTIVE) == 1 and emu:read16(INDEX) == MOVE
-  if on then rec = true end
+  if on and not rec then rec = true f0 = f end
+  if on then local p = emu:read32(0x02037ED4) if p ~= last then LOG:write(string.format("%%d %%d\n", f - f0, p - 0x08000000)) last = p end end     -- sBattleAnimScriptPtr
   if rec then
     if f %% 2 == 0 then n = n + 1 emu:screenshot(string.format("%%s/%%03d.png", OUT, n)) end
     if not on then stop = stop + 1 end
-    if stop > 16 or n >= 400 then os.exit(0) end
+    if stop > 16 or n >= 400 then LOG:close() os.exit(0) end
   end
 end)
 '''
@@ -108,7 +110,8 @@ def move_frames(rom, move, mgba=None):
     run_mgba(exe, lua, rom, 90)
     out = sorted(glob.glob(os.path.join(d, '*.png')))
     if not out: raise RuntimeError('the move was not shown in the battle')
-    return out
+    log = [[int(v) for v in l.split()] for l in open(os.path.join(d, 'log.txt')) if l.strip()]
+    return {'frames': out, 'log': log}
 
 
 def shutil_rm(d):

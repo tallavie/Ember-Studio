@@ -1,19 +1,13 @@
 // Moves → Animation (FireRed 1.1). A move's animation is a small program (createsprite, tasks, sounds), not a list of
-// pictures, so there are three parts here:
-//   - watch it: the move runs in a real battle in mGBA and every second frame is photographed; a slider walks them;
-//   - its graphics: the sprite sheets the program loads (shared with other moves that use them);
-//   - own frames: a GIF (or a picture) becomes frames of 32x32 or 64x64 with one palette, edited one by one with a time for
-//     each. They are stored uncompressed: the game copies each frame into one sprite as it comes (tileTag 0xFFFF +
-//     an images list, as Pokémon pictures do), so the length is limited by the ROM and not by video memory.
-// The move's new script: loadspritegfx (a small empty sheet + the palette), the first sound of the old animation,
-// createsprite, optionally the target's shake, waitforvisualfinish, end. Tools: tools/move_anim_hook.py (HOOK).
-// Steps: the program as a list (Mega Punch: the screen darkens, a big fist turns on the target, the background changes,
-// a hit, a shake, sounds): waits, values, backgrounds and sounds are edited there, for this move only.
-// Backgrounds: gBattleAnimBackgroundTable, a picture of up to 640 tiles + a 32x32 tilemap + one palette. A new one is
-// added to the table (moved once to a place with room), so the game's own stay as they are.
-// Sounds: the sound commands of the program, each replaced by another game sound or an uploaded one. Parts of the
-// programs are shared between moves, so the first change gives the move a whole copy of its own program. An uploaded
-// sound is a new entry of the song table (moved once to a place with room): one sample, played once.
+// pictures. Here: watching it (the move runs in a real battle in mGBA, every second frame is photographed and the
+// script pointer is logged, which gives the real time of each command), its sprite sheets (shared with other moves)
+// and its sounds. The layers on a timeline are in js/moveanimtl.js, which uses what this module exports.
+// Own frames: a GIF becomes frames with one palette, stored uncompressed: the game copies each frame into one sprite as
+// it comes (tileTag 0xFFFF + an images list, as Pokémon pictures do), so the length is limited by the ROM and not by video
+// memory. Backgrounds: gBattleAnimBackgroundTable, a picture of up to 640 tiles + a 32x32 tilemap + one palette; a new
+// one is added to the table (moved once to a place with room). Sounds: the first change gives the move a whole copy
+// of its program (parts are shared between moves); an uploaded sound is a new entry of the song table (moved once
+// too): one sample, played once. Tools: tools/move_anim_hook.py (HOOK).
 'use strict';
 
 const MoveAnim = (() => {
@@ -22,12 +16,11 @@ const MoveAnim = (() => {
   const PIC_BIAS_REF = 0x728CC, PAL_BIAS_REF = 0x728D0;              // the tables minus 10000 * 8 (loadspritegfx)
   const PIC_REFS = [0x72928, 0x72C0C];                               // gBattleAnimPicTable (unloadspritegfx and the end of a script)
   const OLD_PIC = 0x3ACC78, OLD_PAL = 0x3AD580, OLD_N = 289, TAG0 = 10000, MOVES = 355;
-  const CUSTOM = TAG0 + OLD_N;                                       // own tag of a move: CUSTOM + move
-  const TASK_SHAKE = 0x08098A0D, SHAKE_ARGS = [1, 3, 0, 6, 1];       // AnimTask_ShakeMon, as Pound
+  const CUSTOM = TAG0 + OLD_N;                                       // tags above this one are own frames
   const HOOK = '10b5041c0b4b0421595e002901d10a4b00e00a4b201c012100f00af8201c0849084b00f005f80848e06110bc01bc0047184700bf027f03027551070829510708552707087d4a0708814f0708';
   const DUMMY_AFFINE = 0x083E7C68;
   const MAX_FRAMES = 60, RUN = Date.now().toString(36);              // several open editors share the temp folder
-  let shots = null, own = null, sheetSel = null, usage = null, usageVer = -1, openSound = false, openSteps = true;
+  let shots = null, sheetSel = null, usage = null, usageVer = -1, openSound = false;
 
   const supported = () => !App.game.isEmerald && R().ptr(TABLE_REF) >= 0;
   const table = () => R().ptr(TABLE_REF);
@@ -104,41 +97,40 @@ const MoveAnim = (() => {
   }
   const hookAt = () => R().ptr(picTable() + (OLD_N + MOVES) * 8);
 
-  // ---------- own frames <-> the ROM ----------
-  function readOwn(m) {
-    const r = R(), p = parse(scriptOf(m)), tag = p.tags.find(t => t > CUSTOM), sp = p.sprites[0]; if (!tag || !sp) return null;
-    const t = sp.at, anims = r.ptr(r.ptr(t + 8)), imgs = r.ptr(t + 12), size = r.u8[r.ptr(t + 4) + 3] >> 6 === 3 ? 64 : 32, frames = [];
+  // ---------- own frames <-> the ROM: a sprite template and its tag ----------
+  function readSprite(t) {
+    const r = R(), tag = r.r16(t + 2), anims = r.ptr(r.ptr(t + 8)), imgs = r.ptr(t + 12), oam = r.ptr(t + 4), size = r.u8[oam + 3] >> 6 === 3 ? 64 : 32, frames = [];
     for (let i = 0; i < MAX_FRAMES + 40 && r.r16(anims + i * 4) !== 0xFFFF; i++) {
       const v = r.r16(anims + i * 4), dur = r.u8[anims + i * 4 + 2] & 63, d = r.ptr(imgs + v * 8);
       frames.push({ px: Gfx.tilesToPixels(r.u8.subarray(d, d + size * size / 2), size, size).slice(), dur });
     }
-    const pd = LZ.decompress(r.u8, r.ptr(palTable() + (tag - TAG0) * 8));
-    const out = { m, size, frames, pal: Gfx.readPal(pd.data, 0), onTarget: !!sp.args[2], x: sp.args[0], y: sp.args[1], shake: p.tasks.length > 0, cur: 0, bg: p.bgs.length ? p.bgs[0].id : -1, spin: 0, from: 100, to: 100 };
-    if (r.u8[r.ptr(t + 4) + 1] & 1) {                                 // turning or growing: start size, then a step each frame
+    const pd = LZ.decompress(r.u8, r.ptr(palTable() + (tag - TAG0) * 8)), out = { tag, size, frames, pal: Gfx.readPal(pd.data, 0), spin: 0, from: 100, to: 100 };
+    if (r.u8[oam + 1] & 1) {                                          // turning or growing: start size, then a step each frame
       const c = r.ptr(r.ptr(t + 16)), x0 = r.s16(c), dx = r.s16(c + 8), n2 = r.u8[c + 13];
       out.spin = (r.u8[c + 12] << 24) >> 24; out.from = Math.round(x0 * 100 / 256); out.to = Math.round((x0 + dx * n2) * 100 / 256);
     }
     return out;
   }
-  function writeOwn(s) {
-    const r = R(), m = s.m, tag = CUSTOM + m, bytesPer = s.size * s.size / 2, n = s.frames.length;
-    const cur = parse(scriptOf(m)), old = cur.se ? cur : parse(origScript(m));
+  function freeTag() { const r = R(), pic = picTable(); for (let i = OLD_N + 1; i < OLD_N + MOVES; i++) if (r.ptr(pic + i * 8) < 0) return TAG0 + i; throw new Error(T('There is no room for more own layers')); }
+  // l: { tag?, size, frames: [{px, dur}], pal, spin, from, to } -> the offset of a new sprite template
+  function writeSprite(l) {
     prepare();
-    const all = new Uint8Array(bytesPer * n); s.frames.forEach((f, i) => all.set(Gfx.pixelsToTiles(f.px, s.size, s.size), i * bytesPer));
+    const r = R(), tag = l.tag || freeTag(), bytesPer = l.size * l.size / 2, n = l.frames.length;
+    const all = new Uint8Array(bytesPer * n); l.frames.forEach((f, i) => all.set(Gfx.pixelsToTiles(f.px, l.size, l.size), i * bytesPer));
     const data = r.writeNew(all), imgs = new Uint8Array(n * 8), iv = new DataView(imgs.buffer), cmds = new Uint8Array(n * 4 + 4), cv = new DataView(cmds.buffer);
-    s.frames.forEach((f, i) => { iv.setUint32(i * 8, (0x08000000 + data + i * bytesPer) >>> 0, true); iv.setUint16(i * 8 + 4, bytesPer, true); cv.setUint32(i * 4, (i | (Math.max(1, Math.min(63, f.dur)) << 16)) >>> 0, true); });
+    l.frames.forEach((f, i) => { iv.setUint32(i * 8, (0x08000000 + data + i * bytesPer) >>> 0, true); iv.setUint16(i * 8 + 4, bytesPer, true); cv.setUint32(i * 4, (i | (Math.max(1, Math.min(63, f.dur)) << 16)) >>> 0, true); });
     cv.setUint32(n * 4, 0xFFFF, true);
     const anims = new Uint8Array(4); new DataView(anims.buffer).setUint32(0, (0x08000000 + r.writeNew(cmds)) >>> 0, true);
     // non-affine, normal, square; the size in the top bits of attr 1, priority 1 in attr 2
-    const oam = new Uint8Array(8), turn = !!s.spin || s.from !== 100 || s.to !== 100;
-    new DataView(oam.buffer).setUint16(2, s.size === 64 ? 0xC000 : 0x8000, true); new DataView(oam.buffer).setUint16(4, 0x0400, true);
+    const oam = new Uint8Array(8), turn = !!l.spin || l.from !== 100 || l.to !== 100;
+    new DataView(oam.buffer).setUint16(2, l.size === 64 ? 0xC000 : 0x8000, true); new DataView(oam.buffer).setUint16(4, 0x0400, true);
     let affine = DUMMY_AFFINE;
     if (turn) {                                                       // affine, double size, so that a turning picture is not cut
       oam[1] = 3;
-      const T0 = Math.max(1, Math.min(255, s.frames.reduce((a, f) => a + f.dur, 0))), x0 = Math.round(s.from * 256 / 100), dx = Math.round((s.to - s.from) * 256 / 100 / T0);
+      const T0 = Math.max(1, Math.min(255, l.frames.reduce((a, f) => a + f.dur, 0))), x0 = Math.round(l.from * 256 / 100), dx = Math.round((l.to - l.from) * 256 / 100 / T0);
       const c = new Uint8Array(24), v = new DataView(c.buffer);
       v.setInt16(0, x0, true); v.setInt16(2, x0, true);               // AFFINEANIMCMD_FRAME(x0, x0, 0, 0): the start size
-      v.setInt16(8, dx, true); v.setInt16(10, dx, true); c[12] = s.spin & 255; c[13] = T0;
+      v.setInt16(8, dx, true); v.setInt16(10, dx, true); c[12] = l.spin & 255; c[13] = T0;
       v.setInt16(16, 0x7FFF, true);                                   // AFFINEANIMCMD_END
       const tb = new Uint8Array(4); new DataView(tb.buffer).setUint32(0, (0x08000000 + r.writeNew(c)) >>> 0, true);
       affine = (0x08000000 + r.writeNew(tb)) >>> 0;
@@ -148,24 +140,11 @@ const MoveAnim = (() => {
     tv.setUint16(0, 0xFFFF, true); tv.setUint16(2, tag, true);
     tv.setUint32(4, (0x08000000 + r.writeNew(oam)) >>> 0, true); tv.setUint32(8, (0x08000000 + r.writeNew(anims)) >>> 0, true);
     tv.setUint32(12, (0x08000000 + r.writeNew(imgs)) >>> 0, true); tv.setUint32(16, affine, true); tv.setUint32(20, (0x08000000 + hookAt() + 1) >>> 0, true);
-    return finish(s, tag, r.writeNew(tmpl), old);
-  }
-  // the tables' entries and the script
-  function finish(s, tag, tmpl, old) {
-    const r = R(), i = tag - TAG0, pic = picTable(), pal = palTable();
+    const i = tag - TAG0, pic = picTable(), pal = palTable();
     r.wptr(pic + i * 8, r.writeNew(LZ.compress(new Uint8Array(32)))); r.w16(pic + i * 8 + 4, 32); r.w16(pic + i * 8 + 6, tag);
-    r.wptr(pal + i * 8, r.writeNew(LZ.compress(Gfx.palBytes(s.pal)))); r.w16(pal + i * 8 + 4, tag);
-    const a = new Script.Asm();
-    a.b(0x00).h(tag);
-    if (s.bg >= 0) a.b(0x14, s.bg, 0x16, 0x17);                       // fadetobg, waitbgfadeout, waitbgfadein
-    if (old.se) a.b(0x19).h(old.se[0]).b(old.se[1]);
-    a.b(0x02).ptr(tmpl).b(2, 4).h(s.x & 0xFFFF).h(s.y & 0xFFFF).h(s.onTarget ? 1 : 0).h(0);
-    if (s.shake) { a.b(0x03).w(TASK_SHAKE).b(2, SHAKE_ARGS.length); for (const v of SHAKE_ARGS) a.h(v); }
-    a.b(0x05);
-    if (s.bg >= 0) a.b(0x15, 0x17);                                   // restorebg, waitbgfadein
-    a.b(0x08);
-    r.wptr(table() + s.m * 4, a.write().off);
+    r.wptr(pal + i * 8, r.writeNew(LZ.compress(Gfx.palBytes(l.pal)))); r.w16(pal + i * 8 + 4, tag);
     r.dirty = true; usageVer = -1;
+    return { tmpl: r.writeNew(tmpl), tag };
   }
   // the move's animation in the base game (the stage of a project)
   function origScript(m) {
@@ -246,38 +225,10 @@ const MoveAnim = (() => {
   const bgSelect = (cur, on) => h('select', { onchange: e => on(+e.target.value) }, ...Array.from({ length: bgCount() }, (_, k) => h('option', { value: k, selected: k === cur }, bgName(k))));
   const small = (cv, w) => { cv.style.width = w + 'px'; cv.style.imageRendering = 'pixelated'; cv.style.display = 'block'; return cv; };
 
-  // ---------- the steps of the program ----------
-  const EFFECTS = { 0x08098A0C: 'The Pokémon shakes', 0x08098B30: 'The Pokémon shakes', 0x080BA80C: 'A flash of colour on the Pokémon' }, COLOUR_CB = new Set([0x080B99E8, 0x080B9A90]);
   function sheetThumb(tag) {
-    const r = R(), i = tag - TAG0, g = LZ.decompress(r.u8, r.ptr(picTable() + i * 8)), p = LZ.decompress(r.u8, r.ptr(palTable() + i * 8)); if (!g || !p) return '';
+    const r = R(), i = tag - TAG0, g = LZ.decompress(r.u8, r.ptr(picTable() + i * 8)), p = LZ.decompress(r.u8, r.ptr(palTable() + i * 8)); if (!g || !p) return null;
     const W = g.data.length >= 0x800 ? 64 : g.data.length >= 0x80 ? 32 : 16, H = Math.max(8, Math.floor(g.data.length / 32 / (W / 8)) * 8), cv = h('canvas', { class: 'pixel', width: W, height: Math.min(H, 64) });
-    cv.getContext('2d').putImageData(Gfx.toImageData(Gfx.tilesToPixels(g.data, W, H).subarray(0, W * Math.min(H, 64)), W, Math.min(H, 64), Gfx.readPal(p.data, 0), true), 0, 0); return small(cv, 48);
-  }
-  function stepsBox(m, rer) {
-    const r = R(), list = walk(scriptOf(m)), rows = [];
-    const edit = (i, fn) => { ownCopy(m); fn(walk(scriptOf(m))[i]); r.dirty = true; shots = null; usageVer = -1; rer(); };
-    const num = (v, min, max, on) => h('input', { type: 'number', value: v, min, max, style: { width: '64px' }, onchange: e => on(Math.max(min, Math.min(max, +e.target.value || 0))) });
-    const argsOf = (p, i) => h('details', { class: 'hdr' }, h('summary', {}, T('Values')), h('div', { class: 'row wrap' }, ...Array.from({ length: r.u8[p + 6] }, (_, k) => num(r.s16(p + 7 + k * 2), -32768, 32767, v => edit(i, q => r.w16(q + 7 + k * 2, v & 0xFFFF))))));
-    list.forEach((p, i) => {
-      const op = r.u8[p]; let row = null;
-      if (op === 4) row = [h('b', {}, '⏱'), T('Wait'), num(r.u8[p + 1], 0, 255, v => edit(i, q => r.w8(q + 1, v))), T('game frames (60 = a second)')];
-      else if (op === 0x14 || op === 0x18) row = ['🌄 ' + T(op === 0x14 ? 'The background fades to' : 'The background changes to'), bgSelect(r.u8[p + 1], v => edit(i, q => r.w8(q + 1, v))), small(bgCanvas(r.u8[p + 1]), 96)];
-      else if (op === 0x15) row = ['🌄 ' + T('The background goes back to the battle')];
-      else if (SOUND_OPS.has(op)) row = ['🔊 ' + T('A sound'), '#' + r.r16(p + 1)];
-      else if (op === 2) {
-        const t = r.ptr(p + 1), tag = r.r16(t), cb = r.r32(t + 20) & ~1, turn = r.ptr(t + 16) >= 0 && (r.u8[r.ptr(t + 4) + 1] & 1);
-        row = tag >= TAG0 && tag < CUSTOM ? ['✨ ' + T(turn ? 'A sprite that turns or changes size' : 'A sprite'), sheetThumb(tag), argsOf(p, i)]
-          : tag > CUSTOM ? ['🎞 ' + T('Your frames')] : ['🎨 ' + T(COLOUR_CB.has(cb) ? 'The screen changes colour' : 'A special effect'), argsOf(p, i)];
-      } else if (op === 3 && (r.u8[p + 6] || EFFECTS[r.r32(p + 1) & ~1])) row = ['💥 ' + T(EFFECTS[r.r32(p + 1) & ~1] || 'A special effect'), argsOf(p, i)];
-      if (row) rows.push(h('div', { class: 'row wrap', style: { borderBottom: '1px solid rgba(128,128,128,.2)', padding: '3px 0' } }, ...row));
-    });
-    const bgs = parse(scriptOf(m)).bgs, pick = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: async e => {
-      const f = e.target.files[0]; if (!f) return; App.busy(T('Reading the file…'));
-      try { const id = await newBg(f); ownCopy(m); for (const b of parse(scriptOf(m)).bgs) r.w8(b.at, id); r.dirty = true; shots = null; toast(T('The new background was added')); rer(); }
-      catch (x) { toast(x.message, 'err'); } finally { App.busy(); } } });
-    return h('div', {}, h('p', { class: 'muted' }, T('What the animation does, in order. A move can have parts for each side of the battle, so the same kind of step may appear more than once. Changes here are for this move only.')), ...rows,
-      bgs.length ? h('div', { class: 'row wrap', style: { marginTop: '6px' } }, h('button', { onclick: () => pick.click() }, '🌄 ' + T('Upload a background…')), pick, h('span', { class: 'muted' }, T('It replaces all the backgrounds of this move: 240×160, 15 colours.'))) : '',
-      scriptOf(m) !== origScript(m) && !isCustom(m) ? h('button', { style: { marginTop: '6px' }, onclick: () => { r.wptr(table() + m * 4, origScript(m)); r.dirty = true; shots = null; toast(T('The original animation is back')); rer(); } }, '↶ ' + T('Back to the original animation')) : '');
+    cv.getContext('2d').putImageData(Gfx.toImageData(Gfx.tilesToPixels(g.data, W, H).subarray(0, W * Math.min(H, 64)), W, Math.min(H, 64), Gfx.readPal(p.data, 0), true), 0, 0); return cv;
   }
 
   // ---------- sounds ----------
@@ -325,9 +276,10 @@ const MoveAnim = (() => {
   const FIRST_NEW = () => { const r = R(); return r.ptr(SONG_REFS[0]) === OLD_SONGS ? 1 << 30 : 347; };
   // a name for a sound: the first move that plays it
   function soundLabel(id, byMove) { const m = byMove.get(id), mv = App.getLists().moves; return id >= FIRST_NEW() ? Tf('Uploaded sound {n}', { n: id - 346 }) : m ? '#' + id + ' · ' + T('like') + ' ' + mv[m] : '#' + id; }
+  const soundIds = () => M4A.songList(R(), App.game).filter(x => x.player !== 0 && x.index > 0).map(x => x.index);
+  function soundMap() { const byMove = new Map(); for (let k = MOVES - 1; k >= 1; k--) for (const q of parse(origScript(k)).sounds) byMove.set(q.id, k); return byMove; }
   function soundsBox(m, rer) {
-    const r = R(), L0 = M4A.songList(r, App.game).filter(x => x.player !== 0 && x.index > 0), byMove = new Map();
-    for (let k = MOVES - 1; k >= 1; k--) for (const q of parse(origScript(k)).sounds) byMove.set(q.id, k);
+    const r = R(), L0 = M4A.songList(r, App.game).filter(x => x.player !== 0 && x.index > 0), byMove = soundMap();
     const list = parse(scriptOf(m)).sounds, changed = list.length && scriptOf(m) !== origScript(m);
     const set = (i, id) => { ownCopy(m); const q = parse(scriptOf(m)).sounds[i]; r.w16(q.at, id); r.dirty = true; usageVer = -1; rer(); };
     const opts = cur => L0.map(x => h('option', { value: x.index, selected: x.index === cur }, soundLabel(x.index, byMove)));
@@ -352,8 +304,8 @@ const MoveAnim = (() => {
   }
 
   // ---------- the panel ----------
-  async function capture(m, rer) {
-    if (!Host.ok) { toast(T('Showing the animation needs Ember Studio (the EXE or ember/server.py)'), 'err'); return; }
+  async function capture(m, rer) {          // -> shots: { urls, log: [[frame, script offset], ...] }
+    if (!Host.ok) { toast(T('Showing the animation needs Ember Studio (the EXE or ember/server.py)'), 'err'); return null; }
     App.busy(T('Running the move in a battle…'));
     try {
       const V = 0x40FC, rom = Emu.testRom({ g: 3, n: 19, x: 12, y: 20, team: [{ sp: 6, lvl: 100 }], moves: [0, 1, 2, 3].map(k => [0, k, m]), flags: [0, 1, 2, 3, 4, 5, 6, 7].map(k => App.game.badgeFlag + k), prepare: rr => {
@@ -367,9 +319,10 @@ const MoveAnim = (() => {
       if (res.error) throw new Error(res.error);
       const urls = []; for (const f of res.frames) urls.push(URL.createObjectURL(new Blob([await Host.readFile(f)], { type: 'image/png' })));
       if (shots) shots.urls.forEach(u => URL.revokeObjectURL(u));
-      shots = { m, urls, cur: 0 };
-      rer();
-    } catch (x) { toast(T(x.message), 'err'); } finally { App.busy(); }
+      shots = { m, urls, cur: 0, log: res.log || [] };
+      if (rer) rer();
+      return shots;
+    } catch (x) { toast(T(x.message), 'err'); return null; } finally { App.busy(); }
   }
   function viewer() {
     const img = h('img', { class: 'pixel', src: shots.urls[shots.cur], style: { width: '360px', imageRendering: 'pixelated', display: 'block' } });
@@ -398,57 +351,15 @@ const MoveAnim = (() => {
         r.dirty = true; toast(T('Sheet saved')); rer();
       } }, '💾 ' + T('Save the sheet')), ed.el, h('div', { class: 'muted' }, W + '×' + H + ' ' + T('pixels') + ' · ' + size + ' B'));
   }
-  function ownBox(m, rer) {
-    if (!own || own.m !== m) own = isCustom(m) ? readOwn(m) : null;
-    const pick = h('input', { type: 'file', accept: 'image/gif,image/png,image/jpeg', hidden: true, onchange: async e => {
-      const f = e.target.files[0]; if (!f) return;
-      App.busy(T('Reading the file…'));
-      try {
-        const size = own ? own.size : +sizeSel.value, d = await decode(f, size, cutBox.checked);
-        own = { m, size, frames: d.frames, pal: d.pal, onTarget: own ? own.onTarget : true, x: 0, y: 0, shake: own ? own.shake : MovesTab.info(m).power > 0, cur: 0, bg: own ? own.bg : -1, spin: own ? own.spin : 0, from: own ? own.from : 100, to: own ? own.to : 100 };
-        toast(Tf('{n} frames were read: check them, then press Save', { n: d.frames.length })); rer();
-      } catch (x) { toast(x.message, 'err'); } finally { App.busy(); }
-    } });
-    const sizeSel = h('select', {}, h('option', { value: 64 }, '64×64'), h('option', { value: 32 }, '32×32')), cutBox = h('input', { type: 'checkbox', checked: true });
-    const up = h('div', { class: 'row wrap' }, h('button', { class: 'primary', onclick: () => pick.click() }, '🖼 ' + T('Upload a GIF or a picture…')), pick,
-      own ? '' : h('label', {}, T('Size') + ' ', sizeSel), h('label', {}, cutBox, ' ' + T('Remove the background')));
-    if (!own) return h('div', {}, h('p', { class: 'muted' }, T('The GIF replaces the whole animation: its frames play on the Pokémon you choose, in one palette of 15 colours.')), up);
-    const s = own, f = s.frames[s.cur], ed = PixelEditor({ w: s.size, h: s.size, px: f.px, pal: s.pal, transparent: true, zoom: s.size === 64 ? 6 : 12, name: 'move_' + m + '_' + (s.cur + 1) });
-    const keepPal = () => { s.pal = ed.pal.slice(); }, go = i => { keepPal(); s.cur = Math.max(0, Math.min(s.frames.length - 1, i)); rer(); };
-    const total = s.frames.reduce((a, x) => a + x.dur, 0);
-    return h('div', {}, up,
-      h('div', { class: 'row wrap', style: { marginTop: '6px' } }, h('input', { type: 'range', min: 0, max: s.frames.length - 1, value: s.cur, style: { width: '260px' }, onchange: e => go(+e.target.value) }),
-        h('b', {}, Tf('Frame {n} of {t}', { n: s.cur + 1, t: s.frames.length })), h('button', { onclick: () => go(s.cur - 1) }, '◀'), h('button', { onclick: () => go(s.cur + 1) }, '▶')),
-      h('div', { class: 'row wrap' },
-        h('label', {}, T('Time of this frame') + ' ', h('input', { type: 'number', min: 1, max: 63, value: f.dur, style: { width: '60px' }, onchange: e => { f.dur = Math.max(1, Math.min(63, +e.target.value || 1)); keepPal(); rer(); } }), ' ' + T('game frames (60 = a second)')),
-        h('button', { onclick: () => { s.frames.splice(s.cur + 1, 0, { px: f.px.slice(), dur: f.dur }); go(s.cur + 1); } }, T('Copy this frame')),
-        s.frames.length > 1 ? h('button', { class: 'mu-x', onclick: () => { s.frames.splice(s.cur, 1); go(s.cur); } }, T('Delete this frame')) : ''),
-      ed.el,
-      h('div', { class: 'row wrap' },
-        h('label', {}, T('Shown on') + ' ', h('select', { onchange: e => { s.onTarget = e.target.value === '1'; } }, h('option', { value: 1, selected: s.onTarget }, T('the target')), h('option', { value: 0, selected: !s.onTarget }, T('the attacker')))),
-        h('label', {}, h('input', { type: 'checkbox', checked: s.shake, onchange: e => { s.shake = e.target.checked; } }), ' ' + T('The target shakes')),
-        h('span', { class: 'muted' }, Tf('{f} frames · {s} seconds', { f: s.frames.length, s: (total / 60).toFixed(1) }))),
-      h('div', { class: 'row wrap' },
-        h('label', {}, T('Background') + ' ', h('select', { onchange: e => { s.bg = +e.target.value; keepPal(); rer(); } }, h('option', { value: -1, selected: s.bg < 0 }, T('No change')), ...Array.from({ length: bgCount() }, (_, k) => h('option', { value: k, selected: k === s.bg }, bgName(k))))),
-        s.bg >= 0 ? small(bgCanvas(s.bg), 96) : '',
-        h('label', {}, T('Turning') + ' ', h('select', { onchange: e => { s.spin = +e.target.value; } }, ...[[0, 'None'], [4, 'Slow'], [10, 'Fast'], [-4, 'Slow, the other way'], [-10, 'Fast, the other way']].map(([v, l]) => h('option', { value: v, selected: v === s.spin }, T(l))))),
-        h('label', {}, T('Size at the start') + ' ', h('input', { type: 'number', min: 25, max: 300, step: 25, value: s.from, style: { width: '64px' }, onchange: e => { s.from = Math.max(25, Math.min(300, +e.target.value || 100)); } }), ' %'),
-        h('label', {}, T('Size at the end') + ' ', h('input', { type: 'number', min: 25, max: 300, step: 25, value: s.to, style: { width: '64px' }, onchange: e => { s.to = Math.max(25, Math.min(300, +e.target.value || 100)); } }), ' %')),
-      h('div', { class: 'row wrap', style: { marginTop: '6px' } },
-        h('button', { class: 'primary', onclick: () => { keepPal(); try { writeOwn(s); shots = null; toast(T('The animation was saved')); rer(); } catch (x) { toast(x.message, 'err'); } } }, '💾 ' + T('Save the animation')),
-        isCustom(m) ? h('button', { onclick: async () => { if (!(await ask(T('Go back to the original animation of this move?')))) return; R().wptr(table() + m * 4, origScript(m)); R().dirty = true; own = null; shots = null; usageVer = -1; toast(T('The original animation is back')); rer(); } }, '↶ ' + T('Back to the original animation')) : ''));
-  }
   function panel(m, rer) {
     const box = h('div', { class: 'tr-sec' }, h('h4', {}, '🎬 ' + T('Animation')));
     if (!supported()) { box.append(h('p', { class: 'muted' }, T('Editing move animations works on FireRed.'))); return box; }
-    box.append(h('div', { class: 'row wrap' }, h('button', { onclick: () => capture(m, rer) }, '▶ ' + T('Show it in a real battle')),
+    box.append(h('div', { class: 'row wrap' }, h('button', { class: 'primary', onclick: () => MoveTimeline.open(m, rer) }, '🎬 ' + T('Open on the timeline')), h('button', { onclick: () => capture(m, rer) }, '▶ ' + T('Show it in a real battle')),
       h('span', { class: 'muted' }, T('The move runs in the game and every second frame is photographed (a few seconds).'))));
     if (shots && shots.m === m) box.append(viewer());
-    box.append(h('details', { class: 'hdr', open: openSteps, ontoggle: e => { openSteps = e.target.open; } }, h('summary', {}, '📋 ' + T('The steps of the animation')), stepsBox(m, rer)));
-    box.append(h('details', { class: 'hdr', open: !!(own && own.m === m) }, h('summary', {}, '🎞 ' + T('Own frames (GIF)')), ownBox(m, rer)));
     box.append(h('details', { class: 'hdr' }, h('summary', {}, '🎨 ' + T('The graphics of this animation')), sheetsBox(m, rer)));
     box.append(h('details', { class: 'hdr', open: openSound, ontoggle: e => { openSound = e.target.open; } }, h('summary', {}, '🔊 ' + T('Sounds of this animation')), soundsBox(m, rer)));
     return box;
   }
-  return { panel, parse, scriptOf, readOwn, supported, _test: { decode, writeOwn, walk, copyScript, newSound, newBg, bgCount, origScript, get own() { return own; } } };
+  return { panel, parse, walk, lenAt, scriptOf, origScript, isCustom, capture, readSprite, writeSprite, decode, sheetThumb, bgCanvas, bgCount, bgName, newBg, newSound, playSong, soundLabelFor: id => soundLabel(id, soundMap()), soundIds, supported, table, TAG0, CUSTOM, get shots() { return shots; }, set shots(v) { shots = v; }, touched: () => { usageVer = -1; } };
 })();

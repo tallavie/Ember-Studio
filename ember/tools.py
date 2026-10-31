@@ -90,6 +90,9 @@ end)
 '''
 
 
+_move_dir = None
+
+
 def move_frames(rom, move, mgba=None):
     """a test ROM that starts a battle (js/moveanim.js) -> the screenshots of the move's animation, every second frame"""
     exe = mgba
@@ -97,7 +100,9 @@ def move_frames(rom, move, mgba=None):
         import server
         exe = server.find_mgba()
     if not exe: raise RuntimeError('mGBA not found')
-    d = os.path.join(temp_dir(), 'move_frames'); shutil_rm(d); os.makedirs(d)
+    global _move_dir
+    if _move_dir: shutil_rm(_move_dir)                               # the last run's pictures; another open editor has its own folder
+    d = _move_dir = tempfile.mkdtemp(prefix='move_frames_', dir=temp_dir())
     lua = os.path.join(d, 'run.lua')
     open(lua, 'w').write(MOVE_LUA % (json.dumps(d.replace(os.sep, '/')), int(move)))
     run_mgba(exe, lua, rom, 90)

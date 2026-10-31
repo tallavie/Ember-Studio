@@ -41,7 +41,7 @@ Ember Studio does **not** include any Nintendo game. You need your own copy of *
 
 ## Installing
 
-Ember Studio is a single file, for example **`EmberStudio-0.4.0.exe`** (the version is in the name), so there is nothing to install. Download it from the project's *Releases* page on GitHub and put it in any folder, for example `Documents\Ember Studio`. Then double-click it.
+Ember Studio is a single file, for example **`EmberStudio-0.5.0.exe`** (the version is in the name), so there is nothing to install. Download it from the project's *Releases* page on GitHub and put it in any folder, for example `Documents\Ember Studio`. Then double-click it.
 
 ### The "Windows protected your PC" message
 
@@ -734,6 +734,10 @@ Open **How it looks (icon)** to draw the 24×24 icon:
 
 New Poké Balls and new berries are not possible: the game recognises them by their number.
 
+## 🏅 Gym badges
+
+The **Gym badges** tab holds the pictures of the eight badges on the trainer card, 16×16 each (FireRed). Draw on them or import a picture. The badges share one palette of 16 colours and use only five of them, so there is room for colour: an imported picture takes colours no other badge uses, and the others stay as they are.
+
 ## Shops
 
 ![Shops](img/en/shops.png)
@@ -752,6 +756,23 @@ For each move:
 - **Type**, **power**, **accuracy** and **PP**.
 - **Category**: physical or special (as in FireRed, decided by the type).
 - **Effect** and its chance, plus **priority**.
+
+## 🎬 Animation
+
+An animation in the game is a small program of sprites, effects and sounds, not a list of pictures. The **Animation** part of a move's card lets you work with it:
+
+- **▶ Show it in a real battle**: the move runs in the game and every second frame is photographed. A slider walks through them. (Needs the program on your computer, not the online version.)
+- **🎬 Open on the timeline**: a window built like the scene editor, with a stage above and layers below. The times are measured in a real battle.
+  - **Drag a clip** to move it in time. Drag the end of a background to change how long it stays. **Ctrl+Z** undoes.
+  - **Add a layer**: a GIF or a picture, a background, a sound, a shake or a flash.
+  - **Click a clip** to change it. A GIF layer has a pixel editor for each frame with a time for each, turning, size at the start and at the end, and where it is shown. You can drag it on the stage too.
+  - **💾 Save and show in a real battle** writes the animation and runs it right away. Until then the stage is a sketch: the game's own sprites appear only as small pictures.
+  - A two-turn move such as Fly has a timeline for each turn. 21 moves branch in ways that cannot be laid on one line: their timeline starts empty and replaces the animation.
+  - **↶ Back to the original animation** undoes it all.
+- **The graphics of this animation**: the sprite sheets it uses. Many moves share a sheet (114 share the hit star), and the card tells you how many.
+- **Sounds of this animation**: listen to each sound, replace it with another game sound or upload your own (WAV, MP3, OGG: mono, 13 kHz, up to 6 seconds). The change is for this move only.
+
+Good to know: a GIF has one palette of 15 colours for all its frames, up to 60 frames, and each frame of 64×64 takes 2 KB of the ROM. An uploaded background is 240×160 with 15 colours. The game loads eight sheets at most in one animation, and it waits for a sound to end before the battle goes on.
 
 ## TMs, HMs and move tutors
 

@@ -27,7 +27,7 @@ blockquote { margin: 10px 0; padding: 6px 12px; background: #fff7e6; border-inli
 .tocpage li li { padding-inline-start: 18px; font-size: 9.5pt; font-weight: 400; margin: 1px 0; }
 .tocpage a { color: #1d2230; text-decoration: none; }
 </style></head><body>
-<div class="cover"><img src="../../ember/icon.png"><h1>Ember Studio</h1><div class="sub">User Guide</div><div class="ver">Version 0.4.0</div></div>
+<div class="cover"><img src="../../ember/icon.png"><h1>Ember Studio</h1><div class="sub">User Guide</div><div class="ver">Version 0.5.0</div></div>
 <div class="tocpage"><h1>Contents</h1><div class="toc">
 <ul>
 <li><a href="#welcome">Welcome</a><ul>
@@ -128,10 +128,12 @@ blockquote { margin: 10px 0; padding: 6px 12px; background: #fff7e6; border-inli
 <li><a href="#what-it-does">✨ What it does</a></li>
 <li><a href="#how-it-looks">🎨 How it looks</a></li>
 <li><a href="#new-items">➕ New items</a></li>
+<li><a href="#gym-badges">🏅 Gym badges</a></li>
 <li><a href="#shops">Shops</a></li>
 </ul>
 </li>
 <li><a href="#moves">Moves</a><ul>
+<li><a href="#animation">🎬 Animation</a></li>
 <li><a href="#tms-hms-and-move-tutors">TMs, HMs and move tutors</a></li>
 </ul>
 </li>
@@ -208,7 +210,7 @@ blockquote { margin: 10px 0; padding: 6px 12px; background: #fff7e6; border-inli
 <li>About 200 MB of free disk space.</li>
 </ul>
 <h2 id="installing">Installing</h2>
-<p>Ember Studio is a single file, for example <strong><code>EmberStudio-0.4.0.exe</code></strong> (the version is in the name), so there is nothing to install. Download it from the project's <em>Releases</em> page on GitHub and put it in any folder, for example <code>Documents\Ember Studio</code>. Then double-click it.</p>
+<p>Ember Studio is a single file, for example <strong><code>EmberStudio-0.5.0.exe</code></strong> (the version is in the name), so there is nothing to install. Download it from the project's <em>Releases</em> page on GitHub and put it in any folder, for example <code>Documents\Ember Studio</code>. Then double-click it.</p>
 <h3 id="the-windows-protected-your-pc-message">The "Windows protected your PC" message</h3>
 <p>The first time you run it, Windows SmartScreen may show a blue window saying the app is not recognised. This happens with new programs from small open-source projects, not because something is wrong.</p>
 <ol>
@@ -974,6 +976,8 @@ python editor/ember/app.py         # the same window as the EXE (pip install pyw
 <h2 id="new-items">➕ New items</h2>
 <p><strong>➕ New item…</strong> at the top of the list makes a new item in one of the game's unused slots (named <em>????????</em>). Choose what it is like: heals HP (like Potion), cures status, revives, restores PP, raises a stat for good, raises a stat in battle, an evolution stone, a held item, a repel, or something to sell. The new item copies that item's behaviour, effect and icon. Then give it a name, an icon and a description, and put it in a shop or on a map.</p>
 <p>New Poké Balls and new berries are not possible: the game recognises them by their number.</p>
+<h2 id="gym-badges">🏅 Gym badges</h2>
+<p>The <strong>Gym badges</strong> tab holds the pictures of the eight badges on the trainer card, 16×16 each (FireRed). Draw on them or import a picture. The badges share one palette of 16 colours and use only five of them, so there is room for colour: an imported picture takes colours no other badge uses, and the others stay as they are.</p>
 <h2 id="shops">Shops</h2>
 <figure><img src="img/en/shops.png" alt="Shops"><figcaption>Shops</figcaption></figure>
 <p>The <strong>Shops</strong> view lists every shop in the game: each Poké Mart counter and each special shop. Choose one to change what it sells, add or remove items, and change the order.</p>
@@ -987,6 +991,23 @@ python editor/ember/app.py         # the same window as the EXE (pip install pyw
 <li><strong>Category</strong>: physical or special (as in FireRed, decided by the type).</li>
 <li><strong>Effect</strong> and its chance, plus <strong>priority</strong>.</li>
 </ul>
+<h2 id="animation">🎬 Animation</h2>
+<p>An animation in the game is a small program of sprites, effects and sounds, not a list of pictures. The <strong>Animation</strong> part of a move's card lets you work with it:</p>
+<ul>
+<li><strong>▶ Show it in a real battle</strong>: the move runs in the game and every second frame is photographed. A slider walks through them. (Needs the program on your computer, not the online version.)</li>
+<li><strong>🎬 Open on the timeline</strong>: a window built like the scene editor, with a stage above and layers below. The times are measured in a real battle.<ul>
+<li><strong>Drag a clip</strong> to move it in time. Drag the end of a background to change how long it stays. <strong>Ctrl+Z</strong> undoes.</li>
+<li><strong>Add a layer</strong>: a GIF or a picture, a background, a sound, a shake or a flash.</li>
+<li><strong>Click a clip</strong> to change it. A GIF layer has a pixel editor for each frame with a time for each, turning, size at the start and at the end, and where it is shown. You can drag it on the stage too.</li>
+<li><strong>💾 Save and show in a real battle</strong> writes the animation and runs it right away. Until then the stage is a sketch: the game's own sprites appear only as small pictures.</li>
+<li>A two-turn move such as Fly has a timeline for each turn. 21 moves branch in ways that cannot be laid on one line: their timeline starts empty and replaces the animation.</li>
+<li><strong>↶ Back to the original animation</strong> undoes it all.</li>
+</ul>
+</li>
+<li><strong>The graphics of this animation</strong>: the sprite sheets it uses. Many moves share a sheet (114 share the hit star), and the card tells you how many.</li>
+<li><strong>Sounds of this animation</strong>: listen to each sound, replace it with another game sound or upload your own (WAV, MP3, OGG: mono, 13 kHz, up to 6 seconds). The change is for this move only.</li>
+</ul>
+<p>Good to know: a GIF has one palette of 15 colours for all its frames, up to 60 frames, and each frame of 64×64 takes 2 KB of the ROM. An uploaded background is 240×160 with 15 colours. The game loads eight sheets at most in one animation, and it waits for a sound to end before the battle goes on.</p>
 <h2 id="tms-hms-and-move-tutors">TMs, HMs and move tutors</h2>
 <figure><img src="img/en/tms.png" alt="TMs and tutors"><figcaption>TMs and tutors</figcaption></figure>
 <ul>

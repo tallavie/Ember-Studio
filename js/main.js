@@ -19,17 +19,49 @@ const App = {
     graphics: ['Graphics', root => Graphics.render(root)],
     music: ['Music', root => MusicTab.render(root)],
     doctor: ['🩺 Game check', root => Doctor.render(root)],
+    hackreport: ['🔎 ROM report', root => HackScan.render(root)],
   },
   navGroups: [[null, ['home']], ['World', ['maps']], ['Story & text', ['story', 'text']], ['Characters', ['pokemon', 'trainers']], ['Things', ['items', 'moves']],
-    ['Look & sound', ['graphics', 'music', 'hebrew']], ['Check', ['doctor']]],
-  navIcons: { home: '🏠', maps: '🗺', story: '📖', text: '💬', pokemon: '🐾', trainers: '🧢', items: '🎒', moves: '⚔', graphics: '🎨', music: '🎵', hebrew: 'א', doctor: '🩺' },
+    ['Look & sound', ['graphics', 'music', 'hebrew']], ['Check', ['doctor', 'hackreport']]],
+  navIcons: { home: '🏠', maps: '🗺', story: '📖', text: '💬', pokemon: '🐾', trainers: '🧢', items: '🎒', moves: '⚔', graphics: '🎨', music: '🎵', hebrew: 'א', doctor: '🩺', hackreport: '🔎' },
   show(tab) {
     this.tab = tab;
     $$('#nav button').forEach(b => b.classList.toggle('sel', b.dataset.tab === tab));
     const root = $('#main');
     if (!this.rom && tab !== 'home') tab = 'home';
+    const lock = this.rom && this.locked(tab);
+    if (lock) {
+      if (this.game.access === 'view' && typeof ExpView !== 'undefined' && ExpView.has(tab)) { ExpView.render(tab, root); return; }   // expansion: read only
+      root.innerHTML = ''; root.append(lock); return;
+    }
     try { this.tabs[tab][1](root); }
     catch (e) { console.error(e); root.innerHTML = ''; root.append(h('div', { class: 'panel err' }, 'Error: ' + e.message)); }
+  },
+
+  // a ROM open for viewing only (js/hackscan.js): a tab whose tables were not found safely shows why, not wrong data
+  NEEDS: { pokemon: ['baseStats', 'speciesNames'], moves: ['moveData', 'moveNames'], items: ['items'], trainers: ['trainers', 'speciesNames'],
+    maps: ['mapGroups'], story: ['mapGroups'], doctor: ['mapGroups'], graphics: ['frontPics'], hebrew: [null] },
+  // the tables each tab can change (an editable ROM whose code for one of them was replaced locks that tab)
+  EDITS: { pokemon: ['baseStats', 'speciesNames', 'learnsets', 'evolutions', 'tmCompat', 'tmMoves', 'tutors', 'dexEntries', 'frontPics', 'backPics', 'pals', 'shinyPals', 'iconTable'],
+    trainers: ['trainers', 'trainerPics', 'trainerPals'], items: ['items', 'itemEffects', 'itemIcons'], moves: ['moveData', 'moveNames', 'moveDescs'], maps: ['mapGroups', 'wild'], story: ['mapGroups'],
+    graphics: ['frontPics', 'backPics', 'pals', 'shinyPals'] },
+  locked(tab) {
+    const g = this.game, need = this.NEEDS[tab];
+    if (!g || !need) return null;
+    if (g.access !== 'view') {
+      const repl = (this.EDITS[tab] || need).filter(k => k && g.replacedReaders && g.replacedReaders.has(k));
+      if (!repl.length) return null;
+      return h('div', { class: 'panel' }, h('h2', {}, '🔒 ' + T(this.tabs[tab][0].replace(/^\p{Extended_Pictographic}\S* /u, ''))),
+        h('p', {}, T('The hack replaced the code of the game that reads these tables with its own code, so their layout may be new. This part of the editor stays off until it knows that layout.')),
+        h('p', { class: 'muted' }, repl.join(', ')), h('button', { class: 'btn', onclick: () => this.show('hackreport') }, '🔎 ' + T('ROM report')));
+    }
+    const miss = need.filter(k => !k || !(g.offsets[k] >= 0));
+    if (!miss.length) return null;
+    return h('div', { class: 'panel' }, h('h2', {}, '🔒 ' + T(this.tabs[tab][0].replace(/^\p{Extended_Pictographic}\S* /u, ''))),
+      h('p', {}, tab === 'hebrew' ? T('The Hebrew patch is made for the original game, and the code of this ROM was changed: the patch would not fit it.')
+        : T('This part of the editor is off for this ROM: the tables it needs were not found in a way the editor can trust.')),
+      miss.filter(Boolean).length ? h('p', { class: 'muted' }, T('Missing') + ': ' + miss.filter(Boolean).join(', ')) : null,
+      h('button', { class: 'btn', onclick: () => this.show('hackreport') }, '🔎 ' + T('ROM report')));
   },
 
   romVersion: 0,
@@ -41,19 +73,20 @@ const App = {
     if (!opts.project && typeof Project !== 'undefined' && Project.cur) { Project.close(); this.projectUI(); }
     this.rom = rom;
     this.game = Game.detect(rom);
+    rom.readOnly = this.game.access === 'view';
     this.lists = null;
     if (this.game.rtl && Font.rtlStatus() === 'on') { this.settings.rtl = 'engine'; this.saveSettings(); }
     TextTab.reset(); MapsTab.reset(!!opts.fromDisk); Graphics.reset(); MusicTab.reset(); if (typeof Project !== 'undefined') Project.resetData();
     this.romVersion++;
     rom.onChange(() => { this.romVersion++; this.dirtyUI(); this.scheduleAutosave(); });
-    $('#romname').textContent = (opts.project ? '' : name + ' — ') + this.game.name;
+    $('#romname').textContent = (opts.project ? '' : name + ' — ') + this.game.name + (rom.readOnly ? ' — 🔒 ' + T('view only') : '');
     $$('.needrom').forEach(b => b.disabled = false);
     this.show(this.tab === 'home' ? 'home' : this.tab);
   },
   dirtyUI() { $('#dirty').textContent = '● unsaved changes (autosaved in browser)'; },
   scheduleAutosave() {
     clearTimeout(this._as);
-    this._as = setTimeout(() => DB.put('last', { name: this.rom.name, data: this.rom.u8.buffer.slice(0), original: this.rom.original.buffer.slice(0), time: Date.now(), stamp: FileLink.stamp }).catch(e => console.warn(e)), 2000);
+    this._as = setTimeout(() => DB.put(DB.LAST, { name: this.rom.name, data: this.rom.u8.buffer.slice(0), original: this.rom.original.buffer.slice(0), time: Date.now(), stamp: FileLink.stamp }).catch(e => console.warn(e)), 2000);
   },
   download() {
     const name = this.rom.name.replace(/\.gba$/i, '') + (/_he$/i.test(this.rom.name.replace(/\.gba$/i, '')) ? '' : '_he') + '.gba';
@@ -110,9 +143,11 @@ const App = {
       card('✨', 'New game', 'A wizard asks a few questions and creates a project', guard(() => Wizard.open()), true),
       card('📂', 'Open project', 'Continue a game you are making', guard(() => Project.openDialog())),
       card('📥', 'Turn a ROM into a project', 'An existing hack or translation becomes a project you can keep building', guard(() => Project.importRom())));
+    cards.append(card('🧩', 'Open a hack from a patch', 'An IPS, UPS, BPS or xdelta patch + your clean ROM: see what kind of hack it is and what it changed', () => $('#patchfile').click()));
     cards.append(card('🎮', 'Open a ROM file', 'Edit a .gba file directly (advanced: no project, no rebuilds)', () => FileLink.supported ? FileLink.pick() : $('#romfile').click()));
     const fileIn = h('input', { id: 'romfile', type: 'file', accept: '.gba,.bin', hidden: true, onchange: e => e.target.files[0] && App.openFile(e.target.files[0]) });
-    root.append(hero, cards, fileIn);
+    const patchIn = h('input', { id: 'patchfile', type: 'file', accept: '.ips,.ups,.bps,.xdelta,.vcdiff,.delta', hidden: true, onchange: e => e.target.files[0] && HackScan.openPatch(e.target.files[0]) });
+    root.append(hero, cards, fileIn, patchIn);
     // without the backend: the online version (or a plain static server). The ROM stays in the browser.
     if (!Host.ok) root.append(h('div', { class: 'panel home-web' }, h('h3', {}, '🌐 ' + T('The online version')),
       h('p', {}, T('Open your own FireRed (US) v1.1 or Emerald (US) ROM above. It stays on your computer: nothing is uploaded. Edit it here, then save the game with "Download ROM" or as an IPS patch.')),
@@ -129,7 +164,7 @@ const App = {
       root.append(rec);
     }
     const last = h('div');
-    DB.get('last').then(r => { if (r) last.append(h('div', { class: 'panel' }, h('b', {}, 'Continue where you left off (browser autosave): '), r.name + ' (' + new Date(r.time).toLocaleString() + ') ',
+    DB.get(DB.LAST).then(r => { if (r) last.append(h('div', { class: 'panel' }, h('b', {}, 'Continue where you left off (browser autosave): '), r.name + ' (' + new Date(r.time).toLocaleString() + ') ',
       h('button', { class: 'primary', onclick: async () => {
         await App.load(r.data, r.name, r.original);
         const a = new Uint8Array(r.data), b = new Uint8Array(r.original); let diff = a.length !== b.length;
@@ -138,7 +173,7 @@ const App = {
         const hd = await DB.get('handle').catch(() => null);
         if (hd && hd.name === r.name && (await hd.requestPermission({ mode: 'read' })) === 'granted') { await FileLink.attach(hd, null, r.stamp); FileLink.check(); }
       } }, 'Restore'),
-      h('button', { onclick: () => DB.del('last').then(() => last.innerHTML = '') }, 'Forget'))); }).catch(() => {});
+      h('button', { onclick: () => DB.del(DB.LAST).then(() => last.innerHTML = '') }, 'Forget'))); }).catch(() => {});
     root.append(last);
     if (this.rom) {
       const g = this.game, o = g.offsets;
@@ -160,13 +195,16 @@ const App = {
 App.dropFile = async function (e) {
   const it = e.dataTransfer.items && e.dataTransfer.items[0], file = e.dataTransfer.files[0];
   if (!file) return;
+  if (HackScan.isPatchName(file.name) || PatchFmt.detect(new Uint8Array(await file.slice(0, 8).arrayBuffer()))) return HackScan.openPatch(file);
   let handle = null;
   try { if (it && it.getAsFileSystemHandle) handle = await it.getAsFileSystemHandle(); } catch (x) { handle = null; }
   App.openFile(file, handle && handle.kind === 'file' ? handle : null);
 };
 
 // ---------- tiny IndexedDB wrapper ----------
+// the online beta (site/beta/) shares the browser storage with the stable version in site/app/: its own autosave
 const DB = {
+  LAST: /\/beta\//.test(location.pathname) ? 'last-beta' : 'last',
   open() { return this._db || (this._db = new Promise((res, rej) => { const r = indexedDB.open('gba-hebrew-editor', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); })); },
   async tx(mode, fn) { const db = await this.open(); return new Promise((res, rej) => { const t = db.transaction('kv', mode), s = t.objectStore('kv'), r = fn(s); t.oncomplete = () => res(r && r.result); t.onerror = () => rej(t.error); }); },
   get(k) { return this.tx('readonly', s => s.get(k)); },

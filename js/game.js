@@ -24,6 +24,18 @@ const Game = (() => {
     const g = { code: rom.code, title: rom.title, isEmerald: rom.code === 'BPEE', isFRLG: /BPR|BPG/.test(rom.code) };
     g.name = g.isEmerald ? 'Pokémon Emerald (US)' : rom.code.startsWith('BPR') ? 'Pokémon FireRed' : rom.code.startsWith('BPG') ? 'Pokémon LeafGreen' : 'Unknown Gen 3 ROM (' + rom.code + ')';
     const o = g.offsets = {};
+    // FireRed / LeafGreen (US), any revision: the editor's FireRed (US) 1.1 addresses, moved the way the pret symbol
+    // files say this version is laid out (js/symbols_gen3.js). Every address is still checked before it is used.
+    const verKey = rom.code + rom.u8[0xBC], SY = typeof Gen3Symbols !== 'undefined' ? Gen3Symbols : null;
+    const frlg = /^BP[RG]E$/.test(rom.code) && !!(SY && SY[verKey]);
+    const tr = a => {
+      if (verKey === 'BPRE1') return a;
+      const sh = frlg && SY._shift[verKey]; if (!sh) return -1;
+      let lo = 0, hi = sh.length - 1, d = null;
+      while (lo <= hi) { const m = (lo + hi) >> 1; if (sh[m][0] <= a) { d = sh[m][1]; lo = m + 1; } else hi = m - 1; }
+      return d === null ? -1 : a + d;
+    };
+    g.from11 = tr; g.verKey = verKey;
     g.speciesCount = 412; g.movesCount = 355; g.abilitiesCount = 78; g.typesCount = 18;
     g.itemsCount = g.isEmerald ? 377 : 375;
     g.primaryTiles = g.isEmerald ? 512 : 640; g.primaryMetatiles = g.isEmerald ? 512 : 640; g.primaryPals = g.isEmerald ? 6 : 7;
@@ -85,7 +97,7 @@ const Game = (() => {
       const viridian = Uint8Array.from([...encAscii('VIRIDIAN CITY'), 0xFF]);
       for (const p of rom.findAll(Uint8Array.from([...encAscii('PALLET TOWN'), 0xFF]), 10))
         for (const ref of rom.findPointers(p, true)) { const q = rom.ptr(ref + 4); if (q >= 0 && viridian.every((b, i) => rom.u8[q + i] === b)) o.regionMapEntries = ref; }
-      if (o.regionMapEntries < 0 && rom.code === 'BPRE' && rom.u8[0xBC] === 1 && rom.ptr(0x3F1D1C) >= 0) o.regionMapEntries = 0x3F1D1C;
+      if (o.regionMapEntries < 0 && frlg && rom.ptr(tr(0x3F1D1C)) >= 0) o.regionMapEntries = tr(0x3F1D1C);
       g.mapsecBase = 0x58; g.mapsecStride = 4; g.mapsecNameOff = 0;
     }
 
@@ -103,10 +115,9 @@ const Game = (() => {
 
     // FireRed (US) v1.1: fixed addresses for tables a translated ROM no longer lets us find by their English text,
     // and the data the Pokémon editor needs (TM/HM, moves, Pokédex, icons). -1 = not available on this ROM.
-    const fr11 = rom.code === 'BPRE' && rom.u8[0xBC] === 1;
     const fixed = { speciesNames: 0x245F50, moveNames: 0x247104, abilityNames: 0x24FCB0, typeNames: 0x24F210, items: 0x3DB098, trainers: 0x23EB38 };
-    if (fr11) for (const [k, v] of Object.entries(fixed)) if (o[k] < 0) o[k] = v;
-    const fr = (v, check) => fr11 && check(v) ? v : -1;
+    if (frlg) for (const [k, v] of Object.entries(fixed)) if (o[k] < 0 && tr(v) >= 0) o[k] = tr(v);
+    const fr = (v, check) => { const a = frlg ? tr(v) : -1; return a >= 0 && check(a) ? a : -1; };
     o.tmCompat = fr(0x252C38, v => rom.r32(v) === 0 && rom.r32(v + 8) !== 0);              // 8 bytes (TM01-50, HM01-08 bits) per species
     o.tmMoves = fr(0x45A604, v => rom.r16(v) === 264 && rom.r16(v + 2) === 337);           // the move of each TM / HM (58 x u16)
     o.moveData = fr(0x250C74, v => rom.u8[v + 12 + 1] === 40);                              // 12 bytes per move (Pound power 40)
@@ -156,8 +167,25 @@ const Game = (() => {
       owGfx: [0x39FE20, 0x505620, v => rom.ptr(v) >= 0 && rom.r16(rom.ptr(v)) === 0xFFFF],          // overworld sprite infos
       owPalRef: [0x5F5DC, 0x8E8BC, v => rom.ptr(v) >= 0],                                            // a pointer to the overworld palettes
       classRef: [0xD80B4, 0x183B4, v => rom.ptr(v) >= 0],                                            // a pointer to the trainer class names
+      // a Pokémon's place in battle: {size (tiles wide << 4 | high), how far its lowest row is above the bottom} per species,
+      // how high the enemy one floats, its footprint, its cry (ToneData, normal + reversed: species - 1 up to Celebi) and
+      // the cry number of the species after the "?" slots (gCryTable index of species 277+; 252-276 always use Unown's)
+      frontCoords: [0x234A3C, 0x300D38, v => rom.u8[v] === 0x88 && rom.r16(v + 2) === 0 && rom.r16(v + 6) === 0 && (rom.u8[v + 4] >> 4) <= 8],
+      backCoords: [0x235EDC, 0x3021D8, v => rom.u8[v] === 0x88 && rom.r16(v + 2) === 0 && rom.r16(v + 6) === 0 && (rom.u8[v + 4] >> 4) <= 8],
+      elevation: [0x23A074, 0x305DCC, v => rom.u8[v] === 0 && rom.u8.subarray(v, v + 412).every(x => x < 64) && rom.u8.subarray(v, v + 412).some(x => x)],
+      footprints: [0x43FB20, 0x56E694, v => rom.ptr(v) >= 0 && rom.ptr(v + 8) >= 0],
+      cries: [0x48C974, 0x69DCF4, v => rom.u8[v] === 0x20 && rom.ptr(v + 4) >= 0 && rom.u8[v + 12] === 0x20],
+      criesReverse: [0x48DBA4, 0x69EF24, v => rom.u8[v] === 0x30 && rom.ptr(v + 4) >= 0 && rom.u8[v + 12] === 0x30],
+      cryIds: [0x253A44, 0x31F61C, v => rom.r16(v) < 400 && rom.r16(v + 2) < 400 && rom.r16(v + 268) < 400],
+      // Emerald: a one-frame copy of each front picture (the Pokémon Jump minigame shows it)
+      stillFronts: [-1, 0x301418, v => g.isEmerald && rom.ptr(v + 8) >= 0 && rom.r16(v + 12) === 0x800],
+      // IsNationalPokedexEnabled (as the game has it: push {lr}, or already "return TRUE"). Without the National Pokédex
+      // FireRed cancels an evolution into a species after Mew and hides those Pokédex pages; Emerald hides the pages of
+      // species outside the Hoenn Pokédex (its Hoenn number per species - 1: 203+ = not in it)
+      nationalDexFn: [0x6E270, 0x9D42C, v => (rom.r16(v) === 0xB500 && rom.r16(v + 2) === 0x480A) || (rom.r16(v) === 0x2001 && rom.r16(v + 2) === 0x4770)],
+      hoennDexNums: [-1, 0x31D94C, v => g.isEmerald && rom.r16(v) === 203 && rom.r16(v + 24 * 2) === 156],
     };
-    for (const [k, [f, e, ok]] of Object.entries(TABLES)) { const v = fr11 ? f : g.isEmerald ? e : -1; o[k] = v >= 0 && ok(v) ? v : -1; }
+    for (const [k, [f, e, ok]] of Object.entries(TABLES)) { const v = frlg ? tr(f) : g.isEmerald ? e : -1; o[k] = v >= 0 && ok(v) ? v : -1; }
     // Emerald: how Pokémon move in battle (pointers in the code that uses each table)
     const viaCode = (lit, ok) => { const v = g.isEmerald ? rom.ptr(lit) : -1; return v >= 0 && ok(v) ? v : -1; };
     o.frontAnims = viaCode(0x5E7BC, v => rom.ptr(rom.ptr(v + 4)) >= 0);                // gMonFrontAnimsPtrTable: per species {stand still, the animation}
@@ -167,6 +195,72 @@ const Game = (() => {
     g.tutorCount = g.isEmerald ? 30 : 15;
     g.trainerPicCount = g.isEmerald ? 93 : 148;
     g.classCount = g.isEmerald ? 66 : 107;
+
+    // The ROM report (js/hackscan.js): what kind of ROM this is, and where its own code says each table is. A table the
+    // code points at (all its pointers agree) wins over one found by its English text or at the official address; in a
+    // game rebuilt from the decompiled source, a table whose place or layout is not known is switched off, not guessed.
+    // (a version with no symbol file, e.g. a European one, is read the old way: by the tables' own shape and text)
+    if (typeof HackScan !== 'undefined' && SY && SY[verKey]) {
+      const sc = g.scan = HackScan.scan(rom, o), fam = sc.family.kind, rebuilt = !/^(clean|binary|binary-engine)$/.test(fam);
+      const USE = { speciesNames: 'speciesNames', moveNames: 'moveNames', abilityNames: 'abilityNames', typeNames: 'typeNames', items: 'items',
+        baseStats: 'speciesInfo', learnsets: 'learnsets', evolutions: 'evolutions', trainers: 'trainers', frontPics: 'frontPics', backPics: 'backPics',
+        pals: 'pals', shinyPals: 'shinyPals', mapGroups: 'mapGroups', wild: 'wild', moveData: 'moves', iconTable: 'icons', iconPalIdx: 'iconPalIds',
+        itemEffects: 'itemEffects', itemIcons: 'itemIcons', dexNums: 'dexNums' };
+      const groupsWas = o.mapGroups, engine = fam === 'binary-engine';
+      for (const [k, sk] of Object.entries(USE)) {
+        const t = sc.tabs[sk];
+        const good = t && t.off >= 0 && t.layout !== 'changed' && (t.conf === 'high' || ((rebuilt || engine) && t.conf === 'medium'));
+        // an engine upgrade moved these tables: the official address holds the old game's data, so it is not used either
+        if (good) o[k] = t.off; else if (rebuilt || engine) o[k] = -1;
+      }
+      if (engine) {
+        // the tables it moved and the code reads at their new place; and as many Pokémon, moves, items as its tables hold
+        const MORE = { dexEntries: 'pokedex', moveDescs: 'moveDescriptions', trainerPics: 'trainerPics', trainerPals: 'trainerPals', owGfx: 'objectGfx' };
+        for (const [k, sk] of Object.entries(MORE)) { const t = sc.tabs[sk]; if (t && t.conf === 'high' && t.layout !== 'changed' && t.off >= 0) o[k] = t.off; }
+        const n = (sk, min, cap) => { const t = sc.tabs[sk]; return t && t.conf === 'high' && t.count > min ? Math.min(t.count, cap || 5000) : min; };
+        const picsN = Math.min(...['frontPics', 'backPics', 'icons', 'pals'].map(k => sc.tabs[k] && sc.tabs[k].conf === 'high' && sc.tabs[k].count > 412 ? sc.tabs[k].count : 5000));
+        g.speciesCount = n('speciesNames', 412, picsN); g.movesCount = n('moveNames', 355, n('moves', 355)); g.abilitiesCount = n('abilityNames', 78);
+        g.itemsCount = n('items', g.itemsCount); g.typesCount = n('typeNames', 18, 32);
+      }
+      if (rebuilt) {
+        // the official addresses mean nothing in a rebuilt game: more tables only when the code's pointers agree on them,
+        // the rest off (the naming-screen keyboard was found by its letters, so it stays)
+        const MORE = { regionMapEntries: 'regionMapEntries', dexEntries: 'pokedex', moveDescs: 'moveDescriptions', tutors: 'tutorMoves',
+          trainerPics: 'trainerPics', trainerPals: 'trainerPals', owGfx: 'objectGfx', tmMoves: 'tmMoves' };
+        for (const k of Object.keys(o)) {
+          if (USE[k] || k === 'keyboard' || k === 'keyboardRows' || k === 'wildOriginal') continue;
+          const t = MORE[k] && sc.tabs[MORE[k]];
+          o[k] = t && t.conf === 'high' && t.layout !== 'changed' && t.off >= 0 ? t.off : -1;
+        }
+      }
+      o.wildOriginal = o.wild;
+      // the ROM as it was before (an autosave, or the clean game a patch was applied to): its wild table is where its own
+      // code pointed, which is not always where the current code points (the Wild editor moves the table to add areas)
+      const orig = rom.original;
+      if (orig && orig !== rom.u8 && o.wild >= 0) {
+        const refs = (SY[verKey].tables.wild || [0, 0, []])[2], votes = new Map();
+        const rd = a => (orig[a] | (orig[a + 1] << 8) | (orig[a + 2] << 16) | (orig[a + 3] << 24)) >>> 0;
+        for (const r of refs) if (r + 4 <= orig.length) { const v = rd(r); votes.set(v, (votes.get(v) || 0) + 1); }
+        const top = [...votes].sort((a, b) => b[1] - a[1])[0];
+        o.wildOriginal = top && top[1] * 2 >= refs.length && (top[0] >>> 24) === 8 && (top[0] & 0x1FFFFFF) < orig.length ? top[0] & 0x1FFFFFF
+          : g.isEmerald ? 0x552D48 : findWild(new Rom(orig.slice().buffer, 'original'));
+      }
+      if (o.mapGroups !== groupsWas) g.mapGroups = readMapGroups(rom, o.mapGroups);
+      // an engine upgrade (CFRU, DPE) keeps the tables in place but changes how some are laid out (4-byte level-up moves,
+      // more evolutions per Pokémon, more TMs): those are off, and the ROM is open for viewing only until the editor knows them
+      if (engine) for (const k of ['learnsets', 'evolutions', 'tmCompat', 'tmMoves', 'tutors']) o[k] = -1;
+      // ...but the Pokémon tab can still show the level-up moves and evolutions, read with the engine's own layout
+      g.engineLayout = engine && HackScan.engineLayout ? HackScan.engineLayout(rom, sc.tabs, g.speciesCount, g.movesCount) : null;
+      g.access = rebuilt || engine ? 'view' : 'edit';
+      if (rebuilt || engine) { g.patchKey = null; g.rtl = null; g.fonts = []; }   // the Hebrew patch and the fonts sit at the original game's addresses
+      g.familyLabel = sc.family.label;
+      // pokeemerald-expansion: its own data, read with the layout of its version (js/expansion.js), view only
+      g.exp = typeof Expansion !== 'undefined' ? Expansion.profile(rom, sc) : null;
+      // tables whose reading code the hack replaced with its own: their layout may be new, so the tabs that edit them lock
+      const ALL = Object.assign({}, USE, { tmCompat: 'tmCompat', tmMoves: 'tmMoves', dexEntries: 'pokedex', moveDescs: 'moveDescriptions', tutors: 'tutorMoves',
+        trainerPics: 'trainerPics', trainerPals: 'trainerPals', owGfx: 'objectGfx', regionMapEntries: 'regionMapEntries' });
+      g.replacedReaders = new Set(Object.entries(ALL).filter(([, sk]) => sc.tabs[sk] && (sc.tabs[sk].replaced || []).length).map(([k]) => k));
+    } else g.access = 'edit';
 
     // Free space: largest run of 0xFF
     let best = [0, 0], start = -1;
@@ -258,6 +352,10 @@ const Game = (() => {
   }
   function lists(rom, g) {
     const o = g.offsets;
+    if (g.exp) {                                   // pokeemerald-expansion: the real counts, from its own data
+      const x = Expansion.lists(rom, g.exp);
+      return { species: x.species, moves: x.moves, abilities: x.abilities, items: x.items, types: g.exp.typesOk && typeof ExpView !== 'undefined' ? ExpView.TYPES.slice() : [] };
+    }
     return {
       species: names(rom, o.speciesNames, 11, g.speciesCount),
       moves: names(rom, o.moveNames, 13, g.movesCount),

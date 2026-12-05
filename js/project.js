@@ -9,7 +9,7 @@ const Project = (() => {
   // project data files (data/<name>.json): story, block scripts… kept in memory, written on save.
   // Without a project they live in the browser (localStorage), per ROM name.
   const data = new Map(), dirtyData = new Set();
-  const DATA_FILES = ['story', 'scripts', 'playtest', 'townmap', 'progress'];
+  const DATA_FILES = ['story', 'scripts', 'playtest', 'townmap', 'progress', 'monwizard'];
   function getData(name, def) {
     if (!data.has(name)) {
       let v = null;
@@ -146,6 +146,9 @@ const Project = (() => {
     const romPath = await Host.dialog('open', T('Choose the ROM to turn into a project'), { filters: [['GBA ROM', ['*.gba']]] });
     if (!romPath) return;
     const romBytes = await Host.readFile(romPath);
+    if (Game.detect(new Rom(romBytes.slice().buffer, 'check.gba')).access === 'view') {
+      toast(T('This ROM can only be viewed for now (open it and see the ROM report), so it cannot become a project.'), 'err'); return;
+    }
     let base = await Host.findRom(FR_US_11);
     if (!base) {
       toast(T('Now choose your original Pokémon FireRed (US) v1.1 ROM: the project stores only the changes against it'));

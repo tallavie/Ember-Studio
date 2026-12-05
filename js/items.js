@@ -244,7 +244,7 @@ const ItemsTab = (() => {
   // Pokémon that evolve with this item (evolution method 7 = "with the item")
   function stoneSection(i) {
     const r = R(), L0 = L(), ev = O().evolutions, N = G().speciesCount, rows = [];
-    for (let s = 1; s < N; s++) for (let k = 0; k < 5; k++) { const e = ev + s * 40 + k * 8; if (r.r16(e) === 7 && r.r16(e + 2) === i) rows.push({ s, k, t: r.r16(e + 4), e }); }
+    if (ev >= 0) for (let s = 1; s < N; s++) for (let k = 0; k < 5; k++) { const e = ev + s * 40 + k * 8; if (r.r16(e) === 7 && r.r16(e + 2) === i) rows.push({ s, k, t: r.r16(e + 4), e }); }
     const spSel = () => h('select', {}, ...Array.from({ length: N - 1 }, (_, k) => k + 1).map(k => h('option', { value: k }, L0.species[k] || k)));
     const from = spSel(), to = spSel();
     const remove = x => { const b = new Uint8Array(40); for (let k = 0, j = 0; k < 5; k++) if (k !== x.k) { b.set(r.u8.slice(ev + x.s * 40 + k * 8, ev + x.s * 40 + k * 8 + 8), j * 8); j++; } r.write(ev + x.s * 40, b); render(root); };

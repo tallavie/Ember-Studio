@@ -7,12 +7,12 @@ const WorldTab = (() => {
   const S = {
     zoom: 0.35, panX: -200, panY: -200, mode: 'manage', active: null, selBlock: 1, root: '3.0',
     floating: new Map(), lastPos: new Map(), touched: new Set(), undo: [], log: [], showEvents: true, showNames: true, fitted: false, pending: null,
-    tab: 'blocks', trail: [], brush: null, selColl: 0, selElev: 3, hover: null, space: false, addKind: null, selEv: null,
+    tab: 'blocks', trail: [], brush: null, doorMode: 'copy', stampEmpty: false, stampFit: true, selColl: 0, selElev: 3, hover: null, space: false, addKind: null, selEv: null,
   };
   const cache = new Map();              // map key -> { cv, m }
   const LIMIT = 0x2800;                 // the game's map buffer: (width + 15) * (height + 14) blocks
   const MODES = [['manage', '🧭 General map management'], ['paint', '🖌 Paint'], ['coll', '⛔ Collision'], ['events', '👤 People & doors'], ['resize', '↔ Resize'], ['connect', '🔗 Connections']];
-  const MODE_TAB = { paint: 'blocks', coll: 'coll', events: 'objects' }, TAB_MODE = { blocks: 'paint', coll: 'coll', objects: 'events' };
+  const MODE_TAB = { paint: 'blocks', coll: 'coll', events: 'objects' }, TAB_MODE = { blocks: 'paint', stamps: 'paint', coll: 'coll', objects: 'events' };
   const DIR_NAME = { 1: 'south', 2: 'north', 3: 'west', 4: 'east' };
   const rom = () => App.rom, game = () => App.game;
   const key = (g, n) => g + '.' + n;
@@ -916,6 +916,7 @@ const WorldTab = (() => {
       if (S.mode === 'manage' || S.mode === 'move') return startMove(p, e, r, wx0, wy0);
       if (p.k !== S.active && S.mode !== 'events' && S.mode !== 'resize') { activate(p.k); draw(); if (S.mode !== 'move') return; }
       const lx = bx - p.x, ly = by - p.y;
+      if (S.mode === 'paint' && S.brush && S.brush.doors && S.brush.doors.length) { stampWithDoors(p.k, lx, ly); return; }
       if (S.mode === 'paint' || S.mode === 'coll') {
         const r2 = rom(), ent = entry(p.k), rec = [], cellsLog = [];
         const set = (x, y, nb) => {
@@ -933,7 +934,7 @@ const WorldTab = (() => {
           if (!B) { if (x >= 0 && y >= 0 && x < p.w && y < p.h) set(x, y, (cell(x, y) & ~0x3FF) | S.selBlock); return; }
           for (let j = 0; j < B.h; j++) for (let i = 0; i < B.w; i++) {
             const tx = x + i, ty = y + j; if (tx < 0 || ty < 0 || tx >= p.w || ty >= p.h) continue;
-            const v = B.cells[j][i]; set(tx, ty, B.full ? v : (cell(tx, ty) & ~0x3FF) | v);
+            const v = B.cells[j][i]; if (v == null) continue; set(tx, ty, B.full ? v : (cell(tx, ty) & ~0x3FF) | v);
           }
         };
         stamp(lx, ly); draw();
@@ -988,17 +989,24 @@ const WorldTab = (() => {
       if (!moved) { draw(); mapMenu(p, lx, ly, e.clientX, e.clientY); return; }     // a right click: the map's menu
       const x0 = Math.min(d.x0, d.x1), y0 = Math.min(d.y0, d.y1), w = Math.abs(d.x1 - d.x0) + 1, h = Math.abs(d.y1 - d.y0) + 1;
       const cells = Array.from({ length: h }, (_, j) => Array.from({ length: w }, (_, i) => at(x0 + i, y0 + j)));
-      S.brush = makeBrush(cells, true, p.k);
+      const doors = (events(p.k).warp || []).map(wv => { const [dx, dy] = MapsTab.api.evXY(wv), t = doorTarget(wv); return { x: dx - x0, y: dy - y0, elev: rom().u8[wv.off + 4], g: t.g, n: t.n, w: t.w, idx: wv.i }; })
+        .filter(d => d.x >= 0 && d.y >= 0 && d.x < w && d.y < h);
+      S.brush = makeBrush(cells, true, p.k, doors, x0, y0);
       if (!S.active) activate(p.k);
       S.mode = 'paint'; S.tab = 'blocks';
       toast('Copied ' + w + '×' + h + ' blocks from ' + nameOf(p.k) + ' (with collision): click on the selected map to stamp them');
       render(S.root_el);
     });
   }
-  function makeBrush(cells, full, src) {
-    const h0 = cells.length, w0 = cells[0].length, m = entry(src).m, cv = h('canvas', { width: w0 * 16, height: h0 * 16 }), c = cv.getContext('2d');
-    cells.forEach((row, j) => row.forEach((v, i) => c.drawImage(MapsTab.api.metatileCanvas(m, v & 0x3FF), i * 16, j * 16)));
-    return { w: w0, h: h0, cells, full, src, cv, sec: m.sec.off };
+  // a brush: cells (null = left out, nothing is painted there), the map whose tilesets draw it, the doors inside it
+  function makeBrush(cells, full, src, doors, sx, sy, name) {
+    const h0 = cells.length, w0 = cells[0].length, m = entry(src).m, cv = h('canvas', { width: w0 * 16, height: h0 * 16 });
+    const B = { w: w0, h: h0, cells, orig: cells.map(r => r.slice()), full, src, cv, sec: m.sec.off, doors: doors || [], sx: sx || 0, sy: sy || 0, name: name || '' };
+    drawBrush(B); return B;
+  }
+  function drawBrush(B) {
+    const m = entry(B.src).m, c = B.cv.getContext('2d'); c.clearRect(0, 0, B.cv.width, B.cv.height);
+    B.cells.forEach((row, j) => row.forEach((v, i) => { if (v != null) c.drawImage(MapsTab.api.metatileCanvas(m, v & 0x3FF), i * 16, j * 16); }));
   }
   function allConns(k) {
     const [g, n] = parse(k), own = conns(hdrOf(k)).filter(c => c.dir >= 1 && c.dir <= 4);
@@ -1422,6 +1430,7 @@ const WorldTab = (() => {
         case 'townmap': ok = op('town map', () => {}, o, true); break;
         case 'multi': ok = op('fix', () => o.ops.forEach(applyOp), o, true); break;
         case 'addobj': ok = op('add', () => { const [g, n] = parse(o.k); Objects.add(g, n, o.tpl, o.x, o.y); }, o); break;
+        case 'stamp': ok = op('stamp', () => placeStamp(o.k, o.x, o.y, o), o); break;
         case 'evbyte': ok = op('object', () => {
           const e = events(o.k)[o.kind][o.i], a = e.off + o.at;
           if (o.size === 'raw') o.v.forEach((v, j) => rom().w8(a + j, v)); else if (o.size === 1) rom().w8(a, o.v); else if (o.size === 2) rom().w16(a, o.v); else rom().w32(a, o.v);
@@ -1516,7 +1525,7 @@ const WorldTab = (() => {
         h('button', { onclick: () => { const [g, n] = parse(k); MapsTab.api.open(g, n); } }, 'Open in map editor'),
         h('button', { onclick: () => { S.root = k; S.rootChosen = true; S.lastPos.clear(); S.floating.clear(); S.fitted = false; draw(); } }, 'Build the world from this map')),
       h('div', { class: 'muted' }, T('Connections:') + ' ' + (conns(h0).filter(c => c.dir >= 1 && c.dir <= 4).map(c => T(DIR_NAME[c.dir]) + ' → ' + nameOf(key(c.g, c.n)) + ' (' + c.off + ')').join(' · ') || 'none')));
-    const tabs = [['blocks', '🖌 Blocks'], ['coll', '⛔ Collision'], ['objects', '👤 Objects'], ['header', '⚙ Header'], ['wild', '🌿 Wild']];
+    const tabs = [['blocks', '🖌 Blocks'], ['stamps', '🏠 Stamps'], ['coll', '⛔ Collision'], ['objects', '👤 Objects'], ['header', '⚙ Header'], ['wild', '🌿 Wild']];
     el.append(h('div', { class: 'tabs small', style: { marginTop: '8px' } }, ...tabs.map(([t, l]) => h('button', { class: S.tab === t ? 'sel' : '', onclick: () => {
       S.tab = t; if (TAB_MODE[t]) S.mode = TAB_MODE[t]; S.addKind = null; render(S.root_el); } }, l))));
     const [g, n] = parse(k);
@@ -1528,6 +1537,7 @@ const WorldTab = (() => {
       el.append(h('p', { class: 'warn', style: { marginTop: '6px' } }, help));
     }
     if (S.tab === 'blocks') el.append(blocksTab(k));
+    else if (S.tab === 'stamps') el.append(stampsTab(k));
     else if (S.tab === 'coll') {
       el.append(h('div', { class: 'fields', style: { marginTop: '6px' } },
         h('label', { class: 'field' }, 'Collision', makeSelect(['0 walkable', '1 blocked', '2', '3'], S.selColl, v => S.selColl = v)),
@@ -1553,7 +1563,7 @@ const WorldTab = (() => {
       } else el.append(h('p', { class: 'muted' }, 'Click a person, sign or door on the selected map (or pick it in the list) to see who it is and edit it. Hover over any object for a quick description.'));
     } else if (S.tab === 'header') el.append(MapsTab.api.headerPanelFor(g, n));
     else if (S.tab === 'wild') el.append(h('h4', {}, 'Wild Pokémon'), Wild.panel(g, n, () => { if (S.highlight) highlight(S.highlight.sp); draw(); }));
-    if (S.tab !== 'blocks') el.append(paletteSection(k));
+    if (S.tab !== 'blocks' && S.tab !== 'stamps') el.append(paletteSection(k));
     el.append(seamPanel(k));
     addMapBox(el);
     if (TownMap.supported()) el.append(townPanel());
@@ -1584,21 +1594,173 @@ const WorldTab = (() => {
         S.mode = 'paint'; S.tab = 'blocks'; S.pending = null; render(S.root_el);
       });
     };
-    const B = S.brush;
-    if (B) {
-      const prev = h('canvas', { class: 'pixel', width: B.w * 16, height: B.h * 16, style: { maxWidth: '100%', width: Math.min(260, B.w * 32) + 'px', border: '1px solid var(--line)' } });
-      prev.getContext('2d').drawImage(B.cv, 0, 0);
-      const otherTs = B.src !== k && B.sec !== m.sec.off;
-      wrap.append(h('div', { style: { marginTop: '8px' } }, h('b', {}, 'Brush ' + B.w + '×' + B.h + (B.full ? ' (blocks + collision, from ' + nameOf(B.src) + ')' : ' (blocks)')), ' ',
-        h('button', { onclick: () => { S.brush = null; render(S.root_el); } }, 'Single block')),
-        prev, otherTs ? h('div', { class: 'warn' }, 'Copied from a map with a different tileset: city-specific blocks may look different here (shared blocks such as trees, grass and buildings stay the same).') : '');
-    } else {
+    if (S.brush) wrap.append(brushBox(k));
+    else {
       const big = h('canvas', { class: 'pixel', width: 16, height: 16, style: { width: '32px' } }); big.getContext('2d').drawImage(MapsTab.api.metatileCanvas(m, S.selBlock), 0, 0);
       wrap.append(h('div', { class: 'row', style: { marginTop: '8px' } }, h('b', {}, 'Block ' + hex(S.selBlock, 3)), big));
     }
     wrap.append(h('p', { class: 'muted' }, 'Left drag paints on the selected map. Palette: click = one block, drag = several. On the world: right-drag over any map (a neighbour too) copies that area with its collision; right click picks one block. Space + drag or the middle button pans.'),
       h('div', { class: 'palscroll' }, cv));
     return wrap;
+  }
+  // ---------- stamps (js/prefabs.js): the current brush, saved / chosen stamps, a door that leads to a copied inside ----------
+  // the brush: its picture (a click on a cell leaves it out of the stamp or puts it back), its doors, save as a stamp
+  function brushBox(k) {
+    const B = S.brush, m = entry(k).m, z = Math.max(1, Math.min(2, Math.floor(260 / (B.w * 16))));
+    const prev = h('canvas', { class: 'pixel', width: B.w * 16, height: B.h * 16, title: T('Click a square to leave it out of the stamp (or to put it back)'),
+      style: { maxWidth: '100%', width: B.w * 16 * z + 'px', border: '1px solid var(--line)', cursor: B.full ? 'pointer' : 'default',
+        background: 'repeating-conic-gradient(#8884 0 25%, #0000 0 50%) 0 0 / 16px 16px' } });
+    const paint = () => { const c = prev.getContext('2d'); c.clearRect(0, 0, prev.width, prev.height); c.drawImage(B.cv, 0, 0);
+      c.fillStyle = '#ffcc00'; for (const d of B.doors) { c.globalAlpha = 0.45; c.fillRect(d.x * 16, d.y * 16, 16, 16); c.globalAlpha = 1; c.fillText('🚪', d.x * 16 + 2, d.y * 16 + 12); } };
+    paint();
+    if (B.full) prev.onclick = e => {
+      const rr = prev.getBoundingClientRect(), i = Math.floor((e.clientX - rr.left) / rr.width * B.w), j = Math.floor((e.clientY - rr.top) / rr.height * B.h);
+      if (i < 0 || j < 0 || i >= B.w || j >= B.h) return;
+      B.cells[j][i] = B.cells[j][i] == null ? B.orig[j][i] : null; drawBrush(B); paint();
+    };
+    const otherTs = !B.stampId && B.src !== k && B.sec !== m.sec.off;
+    const name = h('input', { type: 'text', placeholder: T('Name of the stamp'), value: B.name || '', style: { width: '150px' } });
+    const save = () => {
+      if (!B.cells.some(r => r.some(v => v != null))) { toast(T('The stamp is empty'), 'err'); return; }
+      const st = Prefabs.save(name.value.trim(), B.cells.map(r => r.slice()), B.doors.filter(d => B.cells[d.y][d.x] != null), B.src, B.sx, B.sy);
+      toast(Tf('Saved "{name}" in My stamps', { name: st.name })); B.name = st.name; S.tab = 'stamps'; side();
+    };
+    return h('div', { style: { marginTop: '8px' } },
+      h('div', {}, h('b', {}, T('Brush') + ' ' + B.w + '×' + B.h + (B.name ? ' · ' + B.name : '') + (B.full ? '' : ' (' + T('blocks') + ')')), ' ',
+        h('button', { onclick: () => { S.brush = null; render(S.root_el); } }, 'Single block')),
+      prev,
+      B.doors.length ? h('div', { class: 'muted' }, '🚪 ' + Tf('{n} door(s): placing it adds the door, see "When a stamp has a door" in 🏠 Stamps', { n: B.doors.length })) : '',
+      otherTs ? h('div', { class: 'warn' }, 'Copied from a map with a different tileset: city-specific blocks may look different here (shared blocks such as trees, grass and buildings stay the same).') : '',
+      B.full ? h('div', { class: 'row wrap', style: { marginTop: '4px' } }, name, h('button', { onclick: save }, '💾 ' + T('Save as a stamp'))) : '',
+      B.full ? h('div', { class: 'muted', style: { fontSize: '12px' } }, T('Click squares on the picture to leave them out: they are not painted, so what is under them stays.')) : '');
+  }
+  // the stamps tab: my stamps and the buildings of the game, the ones that fit the selected map first
+  function stampsTab(k) {
+    const m = entry(k).m, wrap = h('div', { style: { marginTop: '6px' } });
+    if (rom().readOnly) { wrap.append(h('p', { class: 'warn' }, T('This ROM is open for viewing only.'))); return wrap; }
+    wrap.append(h('p', { class: 'muted' }, T('A stamp is a whole piece of a map - a house with its door, a Pokémon Center, a fountain. Pick one and click on the selected map. To make your own: right-drag over any map to copy an area, then "Save as a stamp".')));
+    if (S.brush) wrap.append(brushBox(k));
+    const mode = h('select', { onchange: e => { S.doorMode = e.target.value; } },
+      ...[['copy', 'Copy the inside: a new house of its own'], ['link', 'Lead into the same inside as the original'], ['none', 'No door: only how it looks']].map(([v, l]) => h('option', { value: v, selected: S.doorMode === v }, T(l))));
+    wrap.append(h('details', { class: 'hdr', open: true }, h('summary', {}, T('When a stamp has a door')), mode,
+      h('label', { style: { display: 'block' } }, h('input', { type: 'checkbox', checked: S.stampEmpty, onchange: e => { S.stampEmpty = e.target.checked; } }), ' ' + T('The copied inside without its people')),
+      h('div', { class: 'muted', style: { fontSize: '12px' } }, T('A copied inside gets the name of this map. Insides with trainers or story triggers are not copied: their door leads into the original.'))));
+    wrap.append(h('label', {}, h('input', { type: 'checkbox', checked: S.stampFit, onchange: e => { S.stampFit = e.target.checked; side(); } }), ' ' + T('Only stamps that look right on this map')));
+    const card = (st, mine) => {
+      const v = Prefabs.forMap(st, m), bad = v.bad;
+      if (S.stampFit && bad) return null;
+      const pic = Prefabs.thumb(v, m, 1); pic.style.maxWidth = '112px'; pic.style.maxHeight = '96px'; pic.style.width = 'auto';
+      const sel = S.brush && S.brush.stampId === st.id;
+      return h('div', { class: 'item' + (sel ? ' sel' : ''), title: st.name + (bad ? ' · ' + Tf('{n} blocks look different on this map', { n: bad }) : ''),
+        style: { display: 'inline-flex', flexDirection: 'column', alignItems: 'center', gap: '2px', width: '120px', padding: '4px', margin: '2px', cursor: 'pointer', border: '1px solid var(--line)', borderRadius: '6px', verticalAlign: 'top', opacity: bad ? 0.6 : 1 },
+        onclick: () => pick(st) },
+        pic, h('span', { style: { fontSize: '11px', textAlign: 'center' } }, st.name + (st.count > 1 ? ' ×' + st.count : '')),
+        h('span', { class: 'muted', style: { fontSize: '10px' } }, st.w + '×' + st.h + (st.doors.length ? ' · 🚪' : '') + (bad ? ' · ⚠' : '')),
+        mine ? h('span', {}, h('button', { class: 'mu-x', title: T('Rename'), onclick: async e => { e.stopPropagation(); const nm = await askName(st.name); if (nm) { Prefabs.rename(st.id, nm); side(); } } }, '✎'),
+          h('button', { class: 'mu-x', title: T('Delete'), onclick: async e => { e.stopPropagation(); if (await ask(Tf('Delete the stamp "{name}"?', { name: st.name }), { danger: true })) { Prefabs.remove(st.id); side(); } } }, '✕')) : '');
+    };
+    const pick = st => {
+      const v = Prefabs.forMap(st, m), src = v.src && hdrOf(v.src.k) ? v.src.k : k;
+      S.brush = makeBrush(v.cells.map(r => r.slice()), true, src, v.doors, v.src ? v.src.x : 0, v.src ? v.src.y : 0, st.name);
+      S.brush.stampId = st.id; S.brush.kind = st.kind;
+      S.mode = 'paint'; S.tab = 'stamps'; render(S.root_el);
+      toast(v.bad ? Tf('{n} blocks of this stamp look different on this map', { n: v.bad }) : T('Click on the selected map to place it'), v.bad ? 'err' : 'ok');
+    };
+    const my = Prefabs.mine(), myCards = my.map(st => card(st, true)).filter(Boolean);
+    wrap.append(h('h4', {}, T('My stamps') + ' (' + my.length + ')'),
+      myCards.length ? h('div', {}, ...myCards) : h('p', { class: 'muted' }, my.length ? T('None of them fits this map.') : T('None yet.')),
+      h('div', { class: 'row wrap' },
+        my.length ? h('button', { onclick: () => Prefabs.exportFile(my) }, '📤 ' + T('Save my stamps to a file')) : '',
+        h('label', { class: 'btn' }, '📥 ' + T('Add stamps from a file'), h('input', { type: 'file', accept: '.json', hidden: true, onchange: async e => {
+          const f = e.target.files[0]; if (!f) return;
+          try { toast(Tf('{n} stamps added', { n: await Prefabs.importFile(f) })); side(); } catch (x) { toast(x.message, 'err'); } } }))));
+    let game;
+    try { game = Prefabs.harvest(); } catch (x) { console.error(x); game = []; }
+    const gameCards = game.map(st => card(st, false)).filter(Boolean);
+    wrap.append(h('h4', {}, T('Buildings of the game') + ' (' + gameCards.length + (S.stampFit ? ' / ' + game.length : '') + ')'),
+      gameCards.length ? h('div', { style: { maxHeight: '50vh', overflow: 'auto' } }, ...gameCards) : h('p', { class: 'muted' }, T('None of them fits this map.')));
+    return wrap;
+  }
+  // a name, asked in the page
+  function askName(cur) {
+    return new Promise(res => {
+      const inp = h('input', { type: 'text', value: cur || '', style: { width: '220px' } });
+      const done = v => { back.remove(); res(v); };
+      const back = h('div', { class: 'modal-back ask-back', onclick: e => { if (e.target === back) done(null); } },
+        h('div', { class: 'panel modal ask' }, h('p', {}, T('Name of the stamp')), inp,
+          h('div', { class: 'row ask-btns' }, h('button', { class: 'primary', onclick: () => done(inp.value.trim() || null) }, T('Save')), h('button', { onclick: () => done(null) }, T('Cancel')))));
+      inp.onkeydown = e => { if (e.key === 'Enter') done(inp.value.trim() || null); if (e.key === 'Escape') done(null); };
+      document.body.append(back); inp.focus(); inp.select();
+    });
+  }
+  // the maps inside a door: the map it leads to and the maps reached from there (upstairs...) in the same group,
+  // without going back outside. null when it is too big to copy or holds trainers / story triggers
+  function insidePlan(tg, tn, srcG, srcN) {
+    const r = rom(), set = [tn];
+    if (!hdrOf(key(tg, tn)) || isOutdoor(key(tg, tn))) return null;
+    for (let i = 0; i < set.length; i++) {
+      const ev = events(key(tg, set[i]));
+      if (ev.coord.length) return null;
+      if (ev.obj.some(o => r.r16(o.off + 12))) return null;                            // a trainer
+      for (const w of ev.warp) {
+        const t = doorTarget(w);
+        if (t.g !== tg || (t.g === srcG && t.n === srcN) || set.includes(t.n) || !hdrOf(key(t.g, t.n)) || isOutdoor(key(t.g, t.n))) continue;
+        set.push(t.n); if (set.length > 4) return null;
+      }
+    }
+    return set;
+  }
+  // place a stamp with its doors on map k at (x, y): o = { cells, doors, src, sx, sy, mode, empty }; mode 'copy' may
+  // become 'link' (the inside cannot be copied) or 'none' (the door leads to a map this ROM does not have): o.mode is
+  // set to what was done, so a replay does the same
+  function placeStamp(k, x, y, o) {
+    const r = rom(), g0 = game(), [kg, kn] = parse(k), m = entry(k).m, notes = [];
+    o.cells.forEach((row, j) => row.forEach((v, i) => { if (v == null) return; const X = x + i, Y = y + j; if (X < 0 || Y < 0 || X >= m.w || Y >= m.h) return; r.w16(m.blocks + (Y * m.w + X) * 2, v); }));
+    const doors = o.doors.filter(d => x + d.x >= 0 && y + d.y >= 0 && x + d.x < m.w && y + d.y < m.h && o.cells[d.y][d.x] != null);
+    if (o.mode === 'none' || !doors.length) return notes;
+    const [sg, sn] = o.src ? parse(o.src) : [-1, -1];
+    if (doors.some(d => !hdrOf(key(d.g, d.n)))) { o.mode = 'none'; notes.push(T('The door leads to a map this game does not have: only the look was placed')); return notes; }
+    // the new doors (targets are set below)
+    const made = doors.map(d => ({ d, e: MapsTab.api.addEvent(kg, kn, 'warp', x + d.x, y + d.y) }));
+    const idxMap = new Map(made.map(({ d, e }) => [d.idx, e.i]));
+    const target = new Map();                                       // 'g.n' of an original inside -> its new number
+    if (o.mode === 'copy') {
+      const tgts = [...new Set(doors.map(d => key(d.g, d.n)))], plans = tgts.map(t => { const [tg, tn] = parse(t); return { tg, tn, set: insidePlan(tg, tn, sg, sn) }; });
+      if (plans.some(p => !p.set)) { o.mode = 'link'; notes.push(T('This inside has trainers or story triggers (or is too big): the door leads into the original')); }
+      else {
+        const sec = r.u8[hdrOf(k) + 20];
+        for (const p of plans) {
+          const base = g0.mapGroups[p.tg].length, num = new Map(p.set.map((n, i) => [n, base + i]));
+          p.set.forEach((n, i) => {
+            const nn = cloneMap(p.tg, n, w => {
+              if (w.group === sg && w.num === sn) return Object.assign(w, { group: kg, num: kn, warp: idxMap.has(w.warp) ? idxMap.get(w.warp) : made[0].e.i });
+              if (w.group === p.tg && num.has(w.num)) return Object.assign(w, { num: num.get(w.num) });
+              return w;
+            }, null);
+            if (nn !== base + i) throw new Error('inside number mismatch');
+            const hd = g0.mapGroups[p.tg][nn]; r.w8(hd + 20, sec);
+            if (o.empty) r.w8(r.ptr(hd + 4), 0);
+          });
+          target.set(key(p.tg, p.tn), num.get(p.tn));
+          if (o.kind === 'pc') notes.push(T('A copied Pokémon Center still sets the respawn point of the original town (after a loss the player wakes up there)'));
+        }
+      }
+    }
+    const warps = events(k).warp;                                  // each new door moved the list: read it again
+    for (const { d, e } of made) {
+      const nn = o.mode === 'copy' ? target.get(key(d.g, d.n)) : d.n, off = warps[e.i].off;
+      r.w8(off + 4, d.elev); r.w8(off + 5, d.w); r.w8(off + 6, nn); r.w8(off + 7, d.g);
+    }
+    return notes;
+  }
+  function stampWithDoors(k, x, y) {
+    const B = S.brush, log = { t: 'stamp', k, x, y, cells: B.cells.map(r => r.slice()), doors: B.doors, src: B.src, mode: S.doorMode, empty: S.stampEmpty, kind: B.kind };
+    let notes = [];
+    if (op(T('place a stamp') + ' ' + nameOf(k), () => { notes = placeStamp(k, x, y, log); S.touched.add(k); }, log)) {
+      cache.clear();
+      toast((B.name || T('Stamp')) + ': ' + (log.mode === 'copy' && B.doors.length ? T('placed, with a door into a copy of the inside') : log.mode === 'link' ? T('placed, its door leads into the original inside') : T('placed')) + (notes.length ? ' · ' + notes.join(' · ') : ''), notes.length ? 'err' : 'ok');
+    }
+    draw(); side();
   }
   // the tileset blocks of the selected map, always at hand: picking one switches to painting
   function paletteSection(k) {
@@ -1666,7 +1828,16 @@ const WorldTab = (() => {
       window.addEventListener('keydown', e => { if (e.key === 'Escape' && S.cv && S.cv.isConnected && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { if (S.menu) closeMenu(); else if (S.pickPlay) { S.pickPlay = false; playBtn(); } else if (S.active) deselect(); } });
     }
   }
-  return { render, exportEdits, ops: () => S.log.slice(), replayOps: ops => { const e = replay(ops); cache.clear(); return e; }, highlight: sp => { highlight(sp); S.fitted = false; }, reset: keep => { cache.clear(); S.floating.clear(); S.lastPos.clear(); S.touched.clear(); S.undo = []; S.log = []; S.pending = null; S.layoutTable = null; S.brush = null; S.selEv = null;
+  // place a stamp (js/prefabs.js) without the mouse: the same edit, one undo step (tests, scripts)
+  function stampApi(k, x, y, st, opts = {}) {
+    const v = Prefabs.forMap(st, entry(k).m);
+    const log = { t: 'stamp', k, x, y, cells: v.cells.map(r => r.slice()), doors: v.doors, src: v.src && v.src.k, mode: opts.mode || 'copy', empty: !!opts.empty, kind: st.kind };
+    let notes = [];
+    const ok = op(T('place a stamp'), () => { notes = placeStamp(k, x, y, log); S.touched.add(k); }, log);
+    cache.clear();
+    return { ok, notes, mode: log.mode };
+  }
+  return { render, exportEdits, stamp: stampApi, undo: () => { try { undo(true); } catch (e) { /* no world view on screen: the bytes are back already */ } }, ops: () => S.log.slice(), replayOps: ops => { const e = replay(ops); cache.clear(); return e; }, highlight: sp => { highlight(sp); S.fitted = false; }, reset: keep => { cache.clear(); S.floating.clear(); S.lastPos.clear(); S.touched.clear(); S.undo = []; S.log = []; S.pending = null; S.layoutTable = null; S.brush = null; S.selEv = null;
       if (!keep) { S.active = null; S.fitted = false; S.rootChosen = false; } },
     _test: { S, exportData, createMap, updateTownMap, freeSections, replay, crc32, placed, resizeMap, moveMap, connect, disconnect, conns, op, undo, layoutTable, dims, checkSeams, applySeamFix, seamDialog, seamList, seamSide } };
 })();

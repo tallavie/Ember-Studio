@@ -17,10 +17,17 @@ class Rom {
   r16(o) { return this.u8[o] | (this.u8[o + 1] << 8); }
   r32(o) { return (this.u8[o] | (this.u8[o + 1] << 8) | (this.u8[o + 2] << 16) | (this.u8[o + 3] << 24)) >>> 0; }
   s16(o) { const v = this.r16(o); return v & 0x8000 ? v - 0x10000 : v; }
-  w8(o, v) { this.u8[o] = v & 0xFF; this.changed(); }
-  w16(o, v) { this.u8[o] = v & 0xFF; this.u8[o + 1] = (v >> 8) & 0xFF; this.changed(); }
-  w32(o, v) { for (let i = 0; i < 4; i++) this.u8[o + i] = (v >>> (8 * i)) & 0xFF; this.changed(); }
-  write(o, arr) { this.u8.set(arr, o); this.changed(); }
+  // readOnly: a ROM the editor can show but not safely change (rebuilt from the decompiled source, see js/hackscan.js)
+  guard() {
+    if (!this.readOnly) return;
+    const msg = typeof T === 'function' ? T('This ROM is open for viewing only: the editor does not know its layout well enough to change it safely.') : 'read-only ROM';
+    if (typeof toast === 'function') toast(msg, 'err');
+    throw new Error(msg);
+  }
+  w8(o, v) { this.guard(); this.u8[o] = v & 0xFF; this.changed(); }
+  w16(o, v) { this.guard(); this.u8[o] = v & 0xFF; this.u8[o + 1] = (v >> 8) & 0xFF; this.changed(); }
+  w32(o, v) { this.guard(); for (let i = 0; i < 4; i++) this.u8[o + i] = (v >>> (8 * i)) & 0xFF; this.changed(); }
+  write(o, arr) { this.guard(); this.u8.set(arr, o); this.changed(); }
   bytes(o, n) { return this.u8.subarray(o, o + n); }
 
   isPtrVal(v) { const hi = v >>> 24; return (hi === 8 || hi === 9) && (v & 0x1FFFFFF) < this.size; }
@@ -91,7 +98,7 @@ class Rom {
     return n;
   }
   onChange(fn) { this.listeners.push(fn); }
-  changed() { this.dirty = true; for (const f of this.listeners) f(); }
+  changed() { this.guard(); this.dirty = true; for (const f of this.listeners) f(); }
 
   // IPS patch of all differences vs. the originally loaded ROM (only for ROMs <= 16MB).
   makeIPS() {

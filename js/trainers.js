@@ -44,7 +44,8 @@ const TrainersTab = (() => {
   }
   // the 4 last level-up moves at that level (what the game gives when the team has no moves of its own)
   function movesAt(sp, lvl) {
-    const r = R(), p = r.ptr(O().learnsets + sp * 4), out = [];
+    const r = R(), p = O().learnsets >= 0 ? r.ptr(O().learnsets + sp * 4) : -1, out = [];
+    if (O().learnsets < 0) for (const e of PokemonTab.learnset(sp)) { if (e.lvl <= lvl && !out.includes(e.move)) out.push(e.move); }   // an engine upgrade's own layout
     for (let i = 0; p >= 0 && i < 64; i++) { const v = r.r16(p + i * 2); if (v === 0xFFFF) break; if ((v >> 9) <= lvl) { const mv = v & 0x1FF; if (!out.includes(mv)) out.push(mv); } }
     const last = out.slice(-4); while (last.length < 4) last.push(0); return last;
   }

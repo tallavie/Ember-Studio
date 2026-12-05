@@ -19,6 +19,7 @@ const TestSuite = (() => {
   new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.classList && n.classList.contains('err')) errors.push('toast: ' + n.textContent); })
     .observe(document.getElementById('toasts'), { childList: true });
   window.ask = async () => true;                         // no questions while testing
+  if (typeof HackScan !== 'undefined') HackScan.cache.on = false;   // every test reads the ROM again, never a kept result
 
   async function test(name, fn) {
     const t0 = performance.now(); errors.length = 0;
@@ -32,6 +33,39 @@ const TestSuite = (() => {
   const assert = (c, m) => { if (!c) throw new Error(m); };
   const R = () => App.rom, G = () => App.game;
   const crc = u8 => Project.crc32(u8).toString(16).toUpperCase().padStart(8, '0');
+
+  // ---------- tiny patch writers, to test the readers in js/patchfmt.js ----------
+  function beatNum(out, v) { for (;;) { const x = v % 128; v = Math.floor(v / 128); if (v === 0) { out.push(0x80 | x); break; } out.push(x); v--; } }
+  function push32(out, v) { out.push(v & 255, (v >>> 8) & 255, (v >>> 16) & 255, v >>> 24); }
+  function encUPS(a, b) {
+    const o = [0x55, 0x50, 0x53, 0x31]; beatNum(o, a.length); beatNum(o, b.length); let last = 0;
+    for (let i = 0; i < b.length; i++) {
+      if (((a[i] || 0) ^ b[i]) === 0) continue;
+      beatNum(o, i - last); while (i < b.length && ((a[i] || 0) ^ b[i])) { o.push((a[i] || 0) ^ b[i]); i++; } o.push(0); last = i + 1;
+    }
+    push32(o, PatchFmt.crc32(a)); push32(o, PatchFmt.crc32(b)); push32(o, PatchFmt.crc32(Uint8Array.from(o))); return Uint8Array.from(o);
+  }
+  function encBPS(a, b) {
+    const o = [0x42, 0x50, 0x53, 0x31]; beatNum(o, a.length); beatNum(o, b.length); beatNum(o, 0);
+    for (let i = 0; i < b.length;) {
+      const same = j => j < a.length && a[j] === b[j]; let j = i; const s = same(i);
+      while (j < b.length && same(j) === s) j++;
+      beatNum(o, (j - i - 1) * 4 + (s ? 0 : 1)); if (!s) for (let k = i; k < j; k++) o.push(b[k]); i = j;
+    }
+    push32(o, PatchFmt.crc32(a)); push32(o, PatchFmt.crc32(b)); push32(o, PatchFmt.crc32(Uint8Array.from(o))); return Uint8Array.from(o);
+  }
+  function encVCD(a, b) {                                // one window: COPY from the base where equal, ADD where not
+    const vn = v => { const r = [v & 0x7F]; v = Math.floor(v / 128); while (v) { r.unshift(0x80 | (v & 0x7F)); v = Math.floor(v / 128); } return r; };
+    const data = [], inst = [], addr = [];
+    for (let i = 0; i < b.length;) {
+      const same = j => j < a.length && a[j] === b[j]; let j = i; const s = same(i);
+      while (j < b.length && same(j) === s) j++;
+      if (s) { inst.push(19, ...vn(j - i)); addr.push(...vn(i)); } else { inst.push(1, ...vn(j - i)); for (let k = i; k < j; k++) data.push(b[k]); }
+      i = j;
+    }
+    const body = [...vn(b.length), 0, ...vn(data.length), ...vn(inst.length), ...vn(addr.length), ...data, ...inst, ...addr];
+    return Uint8Array.from([0xD6, 0xC3, 0xC4, 0, 0, 1, ...vn(a.length), ...vn(0), ...vn(body.length), ...body]);
+  }
 
   // ---------- map helpers ----------
   const events = (g, n) => MapsTab.api.readEvents(R().ptr(G().mapGroups[g][n] + 4));
@@ -97,6 +131,108 @@ const TestSuite = (() => {
       await App.load(b.buffer.slice(0), 'base.gba', b.buffer.slice(0));
       assert(/fire/i.test(G().name), 'not FireRed: ' + G().name);
       return G().name;
+    });
+    await test('ROM report: the clean game, every table found twice', async () => {
+      const r = HackScan.scan(R());
+      assert(r.id.clean && r.family.kind === 'clean', 'not seen as the clean game: ' + r.id.crc + ' ' + r.family.kind);
+      const weak = Object.values(r.tabs).filter(t => t.conf !== 'high').map(t => t.key);
+      assert(!weak.length, 'not sure about: ' + weak.join(', '));
+      assert(r.tabs.speciesNames.count === 412 && r.tabs.items.count === 375 && r.tabs.trainers.count === 743, 'wrong counts');
+      // a binary hack that moved a table: the code's pointers lead to the new place
+      const rom = new Rom(R().u8.slice().buffer, 'hack.gba'), w = r.tabs.wild, n = 20 * (w.count + 1), to = 0xF00000;
+      rom.write(to, R().u8.subarray(w.off, w.off + n));
+      for (const ref of Gen3Symbols.BPRE1.tables.wild[2]) rom.wptr(ref, to);
+      const h2 = HackScan.scan(rom);
+      assert(h2.family.kind === 'binary' && h2.tabs.wild.off === to && h2.tabs.wild.conf === 'high' && h2.tabs.wild.moved, 'moved table not followed');
+      return Object.keys(r.tabs).length + ' tables';
+    });
+    await test("the game's code: functions found, a table moved, a function replaced", async () => {
+      const c = CodeScan.run(R(), 'BPRE1');
+      assert(c && c.summary.same === c.summary.total && c.summary.total > 200, 'the clean game: not every function in its place');
+      // a binary hack moves the items: every function that reads them now points at the new place
+      const sigs = CodeSigs.BPRE1, to = 0xF00000, it = Gen3Symbols.BPRE1.tables.items;
+      const rom = new Rom(R().u8.slice().buffer, 'moved.gba'); rom.write(to, R().u8.subarray(it[0], it[0] + it[1]));
+      for (const s of sigs) for (const [slot, tk, add] of s[8]) if (tk === 'items') rom.wptr(s[1] + slot, to + add);
+      const t = HackScan.scan(rom).tabs.items;
+      assert(t.off === to && t.conf === 'high' && t.src.includes('reader') && t.reader.n === t.reader.of, 'moved items not followed: ' + t.off.toString(16));
+      // a hack replaces the function that reads the level-up moves with a jump to its own code
+      const hk = new Rom(R().u8.slice().buffer, 'hooked.gba'), at = 0x43DE8;
+      hk.w16(at, 0x4800); hk.w16(at + 2, 0x4700); hk.w32(at + 4, 0x08F00001);
+      const c2 = CodeScan.run(hk, 'BPRE1'), f = c2.funcs.find(x => x.name === 'GetLevelUpMovesBySpecies');
+      assert(f.status === 'replaced' && f.target === 0xF00000, 'the jump was not seen: ' + f.status);
+      const keep = App.game; App.game = Game.detect(hk);
+      try { assert(App.game.access === 'edit' && App.locked('pokemon') && !App.locked('items'), 'the Pokémon tab should lock, items not'); }
+      finally { App.game = keep; }
+      // the same for the TM/HM compatibility (a table the tab reads at its official address)
+      const tm = new Rom(R().u8.slice().buffer, 'hooked2.gba'), at2 = CodeSigs.BPRE1.find(s => s[0] === 'CanMonLearnTMHM')[1];
+      tm.w16(at2, 0x4800); tm.w16(at2 + 2, 0x4700); tm.w32(at2 + 4, 0x08F00001);
+      App.game = Game.detect(tm);
+      try { assert(App.game.replacedReaders.has('tmCompat') && App.locked('pokemon') && !App.locked('moves'), 'TM/HM: the Pokémon tab should lock'); }
+      finally { App.game = keep; }
+      // the expansion's own header
+      const x = new Uint8Array(0x400); x.set([0x52, 0x48, 0x48, 0x45, 0x58, 0x50, 1, 16, 3, 1, 0x59, 3, 0x28, 6, 0x4D, 1, 0x6C, 0xBB, 0xD7, 8, 0x85, 3, 20, 0], 0x204);
+      const rh = HackScan.rhh(new Rom(x.buffer, 'x.gba'));
+      assert(rh && rh.version === '1.16.3' && rh.species === 1576 && rh.moves === 857 && rh.abilities === 333 && rh.items === 901 && rh.itemNameLen === 20, 'RHH header');
+      return c.summary.total + ' functions, ' + c.ms + ' ms';
+    });
+    await test('pokeemerald-expansion: read with the layout of its version', async () => {
+      const files = [['D:/GBA/HACKS/gen3evolved-v1.0.26.gba', '1.16.3', 1576], ['D:/GBA/HACKS/tagteamtrialsv2.0.3.gba', '1.17.0', 1573]];
+      let n = 0;
+      for (const [p, v, count] of files) {
+        let b = null; try { b = await Host.readFile(p); } catch (e) { /* not on this computer */ }
+        if (!b || !b.length) continue;
+        const rom = new Rom(b.slice().buffer, 'exp.gba'), g = Game.detect(rom), e = g.exp;
+        assert(g.access === 'view' && e && e.version === v && e.species && e.moves && e.items && e.abilities, v + ': a part did not check');
+        const L = Game.lists(rom, g), m = Expansion.mon(rom, e, 1), mv = Expansion.move(rom, e, 85);
+        assert(L.species.length === count && L.species[25] === 'Pikachu' && L.moves[85] === 'Thunderbolt' && L.abilities[1] === 'Stench', v + ': names');
+        assert(m.stats.join() === '45,49,49,65,65,45' && m.evolutions[0].target === 2 && mv.power === 90 && mv.type === 14, v + ': Bulbasaur / Thunderbolt');
+        n++;
+      }
+      return n ? n + ' games' : 'no expansion game on this computer (skipped)';
+    });
+    await test('an engine upgrade (CFRU): its moved pictures, its counts, its own layouts', async () => {
+      let b = null; try { b = await Host.readFile('D:/GBA/HACKS/MINAMON_ WanWan Version (1.8.12).gba'); } catch (e) { /* not on this computer */ }
+      if (!b || !b.length) return 'MINAMON not on this computer (skipped)';
+      const rom = new Rom(b.slice().buffer, 'cfru.gba'), g = Game.detect(rom), o = g.offsets, X = g.engineLayout;
+      assert(g.access === 'view' && g.scan.family.kind === 'binary-engine', 'family');
+      // the picture tables have a copied entry and 27 old Unown slots out of tag order: still found, not the official address
+      assert(o.frontPics === 0x19B3070 && o.pals === 0x19C70A0 && g.scan.tabs.frontPics.count === 1268, 'pictures ' + o.frontPics.toString(16));
+      assert(g.speciesCount === 1268 && g.movesCount === 905 && g.typesCount === 24, 'counts ' + [g.speciesCount, g.movesCount, g.typesCount]);
+      assert(o.learnsets === -1 && o.evolutions === -1 && X && X.learnsetWidth === 3 && X.evoSlots === 16, 'engine layouts');
+      const p = rom.ptr(X.learnsets + 1000 * 4), ev = X.evolutions + 1 * 128;
+      assert(rom.r16(p + 3) === 327 && rom.r16(ev + 4) === 2 && rom.r16(ev + 2) === 15, 'Hakamo-o / species 1');
+      return '1268 Pokémon, 3-byte level-up moves, 16 evolutions each';
+    });
+    await test('every FireRed / LeafGreen version, and view-only ROMs', async () => {
+      const g = Game.detect(R());
+      assert(g.access === 'edit' && g.from11(0x245F50) === 0x245F50, 'the clean game is not editable as itself');
+      // FireRed 1.0: the editor's 1.1 addresses moved the way the pret symbol files say
+      const u = R().u8.slice(); u[0xBC] = 0; const g0 = Game.detect(new Rom(u.buffer, 'rev0.gba')), S = Gen3Symbols.BPRE0.tables;
+      assert(g0.from11(0x245F50) === S.speciesNames[0] && g0.from11(0x23EB38) === S.trainers[0] && g0.from11(0x3DB098) === S.items[0], 'FireRed 1.0 addresses');
+      // a ROM open for viewing only: nothing is written, and a tab whose table is missing says so
+      const ro = new Rom(R().u8.slice(0, 0x1000).buffer, 'ro.gba'); ro.readOnly = true; let threw = false;
+      const keepToast = window.toast; window.toast = () => {};          // the "view only" message is expected here
+      try { ro.w8(0x200, 0x55); } catch (e) { threw = true; } finally { window.toast = keepToast; }
+      assert(threw && ro.u8[0x200] === R().u8[0x200] && !ro.dirty, 'a view-only ROM was changed');
+      const keep = App.game; App.game = Object.assign({}, keep, { access: 'view', offsets: Object.assign({}, keep.offsets, { items: -1 }) });
+      try { assert(App.locked('items') && !App.locked('maps') && App.locked('hebrew'), 'tab locks'); } finally { App.game = keep; }
+      return '1.0: ' + Gen3Symbols._shift.BPRE0.length + ' shifts';
+    });
+    await test('patch files: IPS, UPS, BPS and xdelta give back the same ROM', async () => {
+      const a = R().u8.slice(0, 0x40000), b = a.slice();
+      for (let i = 0x1000; i < 0x1100; i++) b[i] ^= 0x5A;
+      b.fill(7, 0x20000, 0x20400); const big = new Uint8Array(0x40800); big.set(b); big.fill(9, 0x40000); 
+      const enc = { ups: encUPS, bps: encBPS, vcdiff: encVCD };
+      for (const [f, fn] of Object.entries(enc)) {
+        const p = fn(a, big), r = PatchFmt.apply(a, p);
+        assert(PatchFmt.detect(p) === f, f + ': not detected');
+        assert(r.data.length === big.length && r.data.every((x, i) => x === big[i]), f + ': different bytes');
+        if (f !== 'vcdiff') { assert(r.srcOk && r.dstOk, f + ': checksums'); assert(PatchFmt.needs(p).srcCrc === PatchFmt.hex8(PatchFmt.crc32(a)), f + ': base CRC'); }
+      }
+      const rom = new Rom(a.slice().buffer, 'x.gba'); rom.write(0x3000, Uint8Array.from([1, 2, 3])); rom.u8.fill(4, 0x8000, 0x8100);
+      const ips = rom.makeIPS(), r = PatchFmt.apply(a, ips);
+      assert(PatchFmt.detect(ips) === 'ips' && r.data.every((x, i) => x === rom.u8[i]), 'ips: different bytes');
+      return 'ok';
     });
     for (const k of Object.keys(App.tabs)) await test('tab: ' + k, async () => { App.show(k); await wait(k === 'music' || k === 'doctor' ? 1500 : 400); });
     await test('maps: editor, collision, events, world, tiles', async () => {
@@ -164,6 +300,119 @@ const TestSuite = (() => {
       Project.resetData();
       return res.steps + ' steps';
     });
+    // stamps (js/prefabs.js): the buildings of the game are found by their doors; a Pokémon Center placed in a town gets
+    // a door into a copy of its inside (both floors), the way out leads back to that door, and undo takes it all back
+    const stampCheck = (town, x, y) => {
+      const list = Prefabs.harvest(), pc = list.find(s => s.kind === 'pc'), mart = list.find(s => s.kind === 'mart');
+      assert(list.length >= 30 && pc && mart && pc.count >= 6 && mart.count >= 6, 'buildings ' + list.length + ', centers ' + (pc && pc.count) + ', marts ' + (mart && mart.count));
+      const r = R(), k = town.join('.'), keep = r.u8.slice(), groups = G().mapGroups.map(l => l.length);
+      const warps = (g, n) => events(g, n).warp.map(w => { const [wx, wy] = MapsTab.api.evXY(w); return { x: wx, y: wy, w: r.u8[w.off + 5], n: r.u8[w.off + 6], g: r.u8[w.off + 7] }; });
+      const before = warps(...town).length, res = WorldTab.stamp(k, x, y, pc, { mode: 'copy' });
+      assert(res.ok && res.mode === 'copy', 'placed: ' + JSON.stringify(res));
+      const ws = warps(...town), d = ws[ws.length - 1], door = pc.doors[pc.doors.length - 1];
+      assert(ws.length === before + pc.doors.length && d.x === x + door.x && d.y === y + door.y, 'the door');
+      assert(d.n === groups[d.g] && G().mapGroups[d.g].length >= groups[d.g] + 2, 'a copy of the inside (and its upstairs)');
+      const back = warps(d.g, d.n).filter(w => w.g === town[0] && w.n === town[1]);
+      assert(back.length && back.every(w => w.w >= before && w.w < ws.length), 'the way out leads back to the new door');
+      assert(r.u8[G().mapGroups[d.g][d.n] + 20] === r.u8[G().mapGroups[town[0]][town[1]] + 20], 'the inside has the name of the town');
+      WorldTab.undo();
+      assert(crc(r.u8) === crc(keep) && G().mapGroups[d.g].length === groups[d.g], 'undo');
+      return list.length + ' buildings (' + pc.count + ' Pokémon Centers)';
+    };
+    await test('stamps: the buildings of FireRed, a Pokémon Center with its door into a copied inside', () => stampCheck([3, 0], 2, 12));
+    await test('stamps: the same in Emerald', async () => {
+      let b = null; try { b = await Host.readFile('D:/GBA/Pokemon - Emerald Version (USA, Europe).gba'); } catch (e) { /* not on this computer */ }
+      if (!b || !b.length) return 'Emerald not on this computer (skipped)';
+      const keep = R().u8.slice().buffer;
+      await App.load(b.slice().buffer, 'em.gba');
+      try { return stampCheck([0, 9], 1, 1); } finally { await App.load(keep, 'base.gba'); }
+    });
+    // the new-Pokémon wizard (js/monwizard.js): a picture with two shapes = front + back; a free slot becomes the new
+    // Pokémon with everything the game reads for it; undo gives back the ROM as it was
+    const monCheck = () => {
+      const W = MonWizard.api, r = R(), keep = crc(r.u8);
+      const cv = h('canvas', { width: 400, height: 200 }), c = cv.getContext('2d');
+      c.fillStyle = '#fff'; c.fillRect(0, 0, 400, 200);
+      for (const [x, col] of [[100, '#d04040'], [300, '#4060d0']]) { c.fillStyle = '#202020'; c.beginPath(); c.arc(x, 110, 72, 0, 7); c.fill(); c.fillStyle = col; c.beginPath(); c.arc(x, 110, 66, 0, 7); c.fill(); }
+      c.fillStyle = '#fff'; c.fillRect(80, 90, 12, 12); c.fillRect(110, 90, 12, 12);
+      const pic = W.pictures(cv, 'medium');
+      assert(!pic.backMade && pic.front.some(v => v) && pic.back.some(v => v), 'front + back from one picture');
+      const list = W.slots(), slot = list.find(s => s.free) || list.find(s => s.light);
+      assert(slot, 'no free slot');
+      const D = W.newDraft(); D.sp = slot.sp; D.pic = pic; D.name = 'NEWMON'; D.types = [10, 10]; W.refresh(D, 'types'); D.stage = 'first3'; W.refresh(D, 'stats');
+      D.float = true; D.text = 'A test Pokémon made by the test suite. It is red and round, and it floats.';
+      const sp = W.create(D), m = W.read(sp), o = G().offsets;
+      assert(m.name === 'NEWMON' && m.types.join() === '10,10' && m.stats.reduce((a, b) => a + b, 0) === W.targetTotal('first3'), 'name, types, stats: ' + JSON.stringify(m));
+      assert(m.learnset.length && m.learnset[0].lvl === 1, 'moves');
+      assert(m.front && m.front[1] === 0 && m.elevation === 8, 'place in battle');
+      if (!G().isEmerald && o.nationalDexFn >= 0 && sp > 151) assert(r.r16(o.nationalDexFn) === 0x2001, 'FireRed: the National Pokédex from the start (or it cannot evolve / show its page)');
+      assert(!W.canCry(sp) || m.cry === W.cryBytes(D.cry), 'cry');
+      assert(m.dex && m.dex.text.replace(/\\n|\n/g, ' ').replace(/\s+/g, ' ').startsWith('A test Pokémon made by the test suite.'), 'Pokédex text: ' + (m.dex && m.dex.text));
+      const pc = PokemonTab._api.picture(sp, 'front', false);
+      assert(pc && [...pc.px.subarray(0, 4096)].join() === [...pic.front].join(), 'the front picture');
+      if (o.iconTable >= 0) assert(PokemonTab._api.icon(sp).px.subarray(0, 1024).some(v => v), 'the icon');
+      W.undo();
+      assert(crc(r.u8) === keep, 'undo');
+      return slot.sp + ' (' + slot.name + ') -> NEWMON, like ' + App.getLists().species[D.tpl];
+    };
+    await test('pixel editor: pen, shapes, flip, turn, select, copy and paste, remove background, undo and redo', async () => {
+      const W = 16, px = new Uint8Array(W * W), pal = Array.from({ length: 16 }, (_, i) => (i * 0x0842) & 0x7FFF);
+      const ed = PixelEditor({ px, w: W, h: W, pal, transparent: true, zoom: 8 }); document.body.append(ed.el);
+      let commits = 0; ed.onDraw(() => commits++);
+      const count = v => px.filter(x => x === v).length;
+      // the mouse: pointer events on the canvas
+      const cv = ed.el.querySelector('canvas.editor-canvas');
+      const ev = (type, x, y) => { const r = cv.getBoundingClientRect(); cv.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, buttons: 1, pointerId: 7, clientX: r.left + (x + .5) * 8, clientY: r.top + (y + .5) * 8 })); };
+      const drag = (pts) => { ev('pointerdown', ...pts[0]); for (const p of pts.slice(1)) ev('pointermove', ...p); ev('pointerup', ...pts[pts.length - 1]); };
+      try {
+        // the pen leaves no gaps: one jump from (0,0) to (10,5) draws the 11 pixels of the line
+        ed.setTool('pen'); ed.color = 3; drag([[0, 0], [10, 5]]);
+        assert(count(3) === 11, 'pen line has ' + count(3) + ' pixels, expected 11');
+        assert(ed.px === px, 'the editor replaced its pixel array');
+        ed.undo(); assert(count(3) === 0, 'undo did not clear the stroke');
+        ed.redo(); assert(px[5 * W + 10] === 3 && count(3) === 11, 'redo did not bring it back');
+        ed.undo();
+        // clean lines: right then down by hand leaves the diagonal, not an L
+        drag([[0, 0], [1, 0], [1, 1]]); assert(count(3) === 2 && px[1] === 0, 'clean line left the corner: ' + count(3));
+        ed.undo();
+        // a rectangle 4x3: 10 pixels, filled 12
+        ed.color = 5; ed.shape('rect', 2, 8, 5, 10); assert(count(5) === 10, 'rectangle ' + count(5));
+        ed.shape('rect', 2, 8, 5, 10, true); assert(count(5) === 12, 'filled rectangle ' + count(5));
+        ed.color = 3; ed.stroke([[0, 0], [10, 5]]);
+        // flip twice and turn four times give back the same picture
+        const before = px.slice();
+        ed.flip('h'); assert(px.some((v, i) => v !== before[i]), 'flip changed nothing');
+        ed.flip('h'); assert(px.every((v, i) => v === before[i]), 'flipping twice is not the same');
+        for (let k = 0; k < 4; k++) ed.rotate();
+        assert(px.every((v, i) => v === before[i]), 'four turns are not the same');
+        // select and move one pixel right
+        ed.select({ x: 2, y: 8, w: 4, h: 3 }); ed.nudge(1, 0); ed.drop();
+        assert(px[8 * W + 2] === 0 && px[8 * W + 6] === 5 && count(5) === 12, 'the selection did not move');
+        // copy, delete, paste back
+        ed.copy(); ed.del(); assert(count(5) === 0, 'delete left pixels');
+        ed.paste(); ed.drop(); assert(count(5) === 12 && px[8 * W + 6] === 5, 'paste did not bring the part back');
+        // drag the selection with the mouse
+        ed.select({ x: 3, y: 8, w: 4, h: 3 }); drag([[4, 9], [4, 12]]); ed.drop();
+        assert(px[11 * W + 3] === 5 && px[8 * W + 3] === 0, 'dragging the selection did not move it');
+        ed.select(null); ed.setTool('pen');
+        // replace a colour everywhere
+        ed.setTool('replace'); ed.color = 9; drag([[0, 0]]); assert(count(3) === 0 && count(9) === 11, 'replace left ' + count(3));
+        // remove background: the colour around the picture becomes transparent, the inside stays
+        px.fill(7); px[8 * W + 8] = 2; ed.redraw(); ed.removeBackground();
+        assert(px[0] === 0 && px[8 * W + 8] === 2 && count(7) === 0, 'the background was not removed');
+        ed.undo(); assert(count(7) === W * W - 1, 'undo of remove background');
+        assert(commits > 10, 'onDraw fired only ' + commits + ' times');
+        return commits + ' changes';
+      } finally { ed.el.remove(); }
+    });
+    await test('new Pokémon wizard: a free slot becomes a new Pokémon (FireRed)', () => monCheck());
+    await test('new Pokémon wizard: the same in Emerald', async () => {
+      let b = null; try { b = await Host.readFile('D:/GBA/Pokemon - Emerald Version (USA, Europe).gba'); } catch (e) { /* not on this computer */ }
+      if (!b || !b.length) return 'Emerald not on this computer (skipped)';
+      const keep = R().u8.slice().buffer;
+      await App.load(b.slice().buffer, 'em.gba');
+      try { return monCheck(); } finally { await App.load(keep, 'base.gba'); }
+    });
   }
 
   // chapter 1 of the test game (the same one the guide shows) + the first gym leader
@@ -207,6 +456,15 @@ const TestSuite = (() => {
       const want = crc(R().u8); await Project.save(true);
       R().dirty = false; await Project.open(dir);
       assert(crc(R().u8) === want, 'reopened ' + crc(R().u8) + ', saved ' + want);
+    });
+    await test('project: a new Pokémon survives save and reopen', async () => {
+      const W = MonWizard.api, cv = h('canvas', { width: 120, height: 120 }), c = cv.getContext('2d');
+      c.fillStyle = '#fff'; c.fillRect(0, 0, 120, 120); c.fillStyle = '#30a050'; c.beginPath(); c.arc(60, 64, 44, 0, 7); c.fill();
+      const D = W.newDraft(); D.pic = W.pictures(cv, 'small'); D.name = 'SAVEMON'; W.create(D);
+      const want = crc(R().u8), sp = D.sp; await Project.save(true); R().dirty = false; await Project.open(dir);
+      assert(crc(R().u8) === want && App.getLists().species[sp] === 'SAVEMON', 'reopened ' + crc(R().u8) + ', saved ' + want);
+      assert((Project.getData('monwizard', []) || []).some(m => m.sp === sp), 'the wizard list');
+      return sp;
     });
     let story = null;
     await test('story: apply, save and reopen', async () => {

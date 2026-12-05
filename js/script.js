@@ -139,7 +139,7 @@ const Script = (() => {
     return a;
   }
   // free space used by an earlier version (only blocks the editor wrote itself)
-  function free(allocs) { const r = R(); for (const [o, n] of allocs || []) if (o > 0 && n > 0) { r.u8.fill(0xFF, o, o + n); } r.changed(); }
+  function free(allocs) { const r = R(); r.guard(); for (const [o, n] of allocs || []) if (o > 0 && n > 0) { r.u8.fill(0xFF, o, o + n); } r.changed(); }
 
   // ---------- map scripts: "when the map loads / every frame while var = value" ----------
   // FireRed map script list: { u8 type, u32 ptr } … 0. type 2 = table { u16 var, u16 value, u32 script } … 0 (checked every frame)

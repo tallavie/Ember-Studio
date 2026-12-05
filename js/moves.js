@@ -38,6 +38,9 @@ const MovesTab = (() => {
     const tm = []; for (let k = 0; k < TM_COUNT; k++) if (tmMove(k) === m) tm.push(k);
     const tutor = []; if (O().tutors >= 0) for (let k = 0; k < App.game.tutorCount; k++) if (r.r16(O().tutors + k * 2) === m) tutor.push(k);
     for (let sp = 1; sp < g.speciesCount; sp++) {
+      if (o.learnsets < 0) {                      // off: an engine upgrade's own layout, read by the Pokémon tab (or nothing)
+        const x = PokemonTab.learnset(sp).find(e => e.move === m); if (x) out.level.push([sp, x.lvl]); continue;
+      }
       const p = r.ptr(o.learnsets + sp * 4);
       for (let i = 0; p >= 0 && i < 64; i++) { const v = r.r16(p + i * 2); if (v === 0xFFFF) break; if ((v & 0x1FF) === m) { out.level.push([sp, v >> 9]); break; } }
       if (o.tmCompat >= 0) for (const k of tm) if (r.u8[o.tmCompat + sp * 8 + (k >> 3)] & (1 << (k & 7))) { out.tm.push([sp, tmName(k)]); break; }

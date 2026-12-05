@@ -227,6 +227,7 @@ const Wizard = (() => {
   }
   function firstEvo(sp) {
     const r = App.rom, o = App.game.offsets;
+    if (o.evolutions < 0) return 0;
     for (let k = 0; k < 5; k++) { const e = o.evolutions + sp * 40 + k * 8; if (r.r16(e)) return r.r16(e + 4); }
     return 0;
   }

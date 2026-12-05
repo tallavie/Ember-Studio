@@ -77,7 +77,7 @@ def exe_name():                                                  # the version i
 
 def write_version(stage):
     import server
-    v = server.VERSION.split('.') + ['0'] * 4
+    v = server.VERSION.split('-')[0].split('.') + ['0'] * 4          # 0.6.0-beta -> (0, 6, 0, 0)
     t = tuple(int(x) for x in v[:4])
     p = os.path.join(stage, 'version.txt')
     open(p, 'w', encoding='utf8').write('''VSVersionInfo(

@@ -16,8 +16,8 @@ const PokeExport = (() => {
     s.base = hx(r.u8.subarray(o.baseStats + sp * 28, o.baseStats + sp * 28 + 28));
     s.name = hx(r.u8.subarray(o.speciesNames + sp * 11, o.speciesNames + sp * 11 + 11));
     if (o.tmCompat >= 0) s.tm = hx(r.u8.subarray(o.tmCompat + sp * 8, o.tmCompat + sp * 8 + 8));
-    s.evo = hx(r.u8.subarray(o.evolutions + sp * 40, o.evolutions + sp * 40 + 40));
-    const lp = r.ptr(o.learnsets + sp * 4); let n = 0; while (lp >= 0 && r.r16(lp + n * 2) !== 0xFFFF && n < 64) n++;
+    s.evo = o.evolutions >= 0 ? hx(r.u8.subarray(o.evolutions + sp * 40, o.evolutions + sp * 40 + 40)) : '';
+    const lp = o.learnsets >= 0 ? r.ptr(o.learnsets + sp * 4) : -1; let n = 0; while (lp >= 0 && r.r16(lp + n * 2) !== 0xFFFF && n < 64) n++;
     s.learnset = lp >= 0 ? hx(r.u8.subarray(lp, lp + n * 2 + 2)) : '';
     const nat = o.dexNums >= 0 && sp > 0 ? r.r16(o.dexNums + (sp - 1) * 2) : 0;
     if (nat && o.dexEntries >= 0) {

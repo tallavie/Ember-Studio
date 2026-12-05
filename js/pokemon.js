@@ -25,6 +25,14 @@ const PokemonTab = (() => {
   const base = sp => O().baseStats + sp * 28;
   const total = sp => { let t = 0; for (let i = 0; i < 6; i++) t += rom().u8[base(sp) + i]; return t; };
   function learnset(sp) {
+    const X = App.game.engineLayout;
+    if (O().learnsets < 0) {                // switched off; an engine upgrade's own layout is read for viewing (js/hackscan.js)
+      const r = rom(), out = [], p = X && X.learnsets >= 0 ? r.ptr(X.learnsets + sp * 4) : -1;
+      if (p < 0) return out;
+      if (X.learnsetWidth === 3) for (let q = p; !(r.r16(q) === 0 && r.u8[q + 2] === 0xFF) && out.length < 64; q += 3) out.push({ lvl: r.u8[q + 2], move: r.r16(q) });
+      else for (let q = p; r.r16(q) !== 0xFFFF && out.length < 64; q += 2) out.push({ lvl: r.r16(q) >> 9, move: r.r16(q) & 0x1FF });
+      return out;
+    }
     const r = rom(), p = r.ptr(O().learnsets + sp * 4), out = [];
     if (p < 0) return out;
     for (let q = p; r.r16(q) !== 0xFFFF && out.length < 64; q += 2) out.push({ lvl: r.r16(q) >> 9, move: r.r16(q) & 0x1FF });
@@ -41,7 +49,11 @@ const PokemonTab = (() => {
     if (shared || data.length > oldLen) r.wptr(tbl, r.writeNew(data)); else r.replaceData(old, oldLen, data, [tbl]);
   }
   function evolutions(sp) {
-    const r = rom(), out = [];
+    const r = rom(), out = [], X = App.game.engineLayout;
+    if (O().evolutions < 0) {
+      if (X && X.evolutions >= 0) for (let i = 0; i < X.evoSlots; i++) { const e = X.evolutions + sp * X.evoSlots * 8 + i * 8; if (r.r16(e) && r.r16(e + 4)) out.push({ method: r.r16(e), param: r.r16(e + 2), target: r.r16(e + 4) }); }
+      return out;
+    }
     for (let i = 0; i < 5; i++) { const e = O().evolutions + sp * 40 + i * 8; if (r.r16(e)) out.push({ method: r.r16(e), param: r.r16(e + 2), target: r.r16(e + 4) }); }
     return out;
   }
@@ -101,6 +113,7 @@ const PokemonTab = (() => {
     const old = picture(sp, 'front', false), raw = new Uint8Array(tiles.length * 2);
     const f2 = frame2 === 'copy' ? tiles : frame2 === 'keep' ? (old && old.h >= 128 ? Gfx.pixelsToTiles(old.px.slice(4096, 8192), 64, 64) : tiles) : Gfx.pixelsToTiles(frame2, 64, 64);
     raw.set(tiles); raw.set(f2, tiles.length); saveLZ(t + sp * 8, raw, t);
+    if (O().stillFronts >= 0) saveLZ(O().stillFronts + sp * 8, tiles, O().stillFronts);   // the one-frame copy
   }
   function savePalette(sp, shiny, pal) { const t = shiny ? O().shinyPals : O().pals; saveLZ(t + sp * 8, Gfx.palBytes(pal), t); }
   function icon(sp) {
@@ -180,12 +193,14 @@ const PokemonTab = (() => {
     const c = h('canvas', { class: 'pixel', width: w, height: h0, style: { width: w * scale + 'px', height: h0 * scale + 'px' } });
     c.getContext('2d').putImageData(Gfx.toImageData(px.subarray(0, w * h0), w, h0, pal, true), 0, 0); return c;
   }
-  function battlePreview(sp) {
+  // live = {kind, shiny, px, pal}: a picture being drawn (not saved yet); front and back share the colours
+  function battlePreview(sp, live) {
     const c = h('canvas', { class: 'pixel', width: 240, height: 160, style: { width: '360px', height: '240px', borderRadius: '6px' } }), x = c.getContext('2d');
     const g = x.createLinearGradient(0, 0, 0, 160); g.addColorStop(0, '#f8f8d8'); g.addColorStop(0.55, '#d8f0b0'); g.addColorStop(1, '#a8d880'); x.fillStyle = g; x.fillRect(0, 0, 240, 160);
     x.fillStyle = '#88c070'; x.beginPath(); x.ellipse(176, 70, 52, 12, 0, 0, 7); x.fill(); x.beginPath(); x.ellipse(64, 124, 60, 14, 0, 0, 7); x.fill();
     const draw = (m, dx, dy) => { if (!m) return; const t = h('canvas', { width: 64, height: 64 }); t.getContext('2d').putImageData(Gfx.toImageData(m.px.subarray(0, 4096), 64, 64, m.pal, true), 0, 0); x.drawImage(t, dx, dy); };
-    draw(picture(sp, 'front', picShiny), 144, 8); draw(picture(sp, 'back', picShiny), 32, 64);
+    const pic = k => { const m = picture(sp, k, picShiny); return m && live && live.shiny === picShiny ? { px: live.kind === k ? live.px : m.px, pal: live.pal } : m; };
+    draw(pic('front'), 144, 8); draw(pic('back'), 32, 64);
     x.fillStyle = 'rgba(255,255,255,.85)'; x.fillRect(8, 10, 100, 26); x.fillStyle = '#333'; x.font = 'bold 10px sans-serif'; x.fillText(L().species[sp] || '', 14, 22); x.font = '9px sans-serif'; x.fillText('Lv50', 78, 22);
     x.fillStyle = '#48c048'; x.fillRect(14, 27, 88, 4);
     return c;
@@ -194,7 +209,7 @@ const PokemonTab = (() => {
   // ---------- warnings ----------
   function warnings(sp) {
     const w = [], ls = learnset(sp), ev = evolutions(sp);
-    if (!ls.length || ls[0].lvl > 1) w.push('No move at level 1: a Pokémon caught or given at a low level may know no moves.');
+    if (O().learnsets >= 0 && (!ls.length || ls[0].lvl > 1)) w.push('No move at level 1: a Pokémon caught or given at a low level may know no moves.');
     if (ls.filter(m => m.lvl === 1).length > 4) w.push('More than 4 moves at level 1: only the last 4 are kept.');
     const found = Wild.whereFound(sp);
     for (const e of ev) {
@@ -215,7 +230,7 @@ const PokemonTab = (() => {
     root.innerHTML = '';
     if (O().baseStats < 0) { root.append(h('div', { class: 'panel' }, 'Base stats table not found in this ROM.')); return; }
     avgCache = null; preCache = null;
-    root.append(h('div', { class: 'cols mon2' }, listPanel(root), view === 'gifts' ? giftsPanel(root) : view === 'legends' ? Legends.panel(root, () => render(root)) : card(root)));
+    root.append(h('div', { class: 'cols mon2' }, listPanel(root), view === 'gifts' ? giftsPanel(root) : view === 'legends' ? Legends.panel(root, () => render(root)) : view === 'wizard' ? MonWizard.panel(root, sp => { if (sp) { sel = sp; view = 'mon'; } render(root); }) : card(root)));
   }
   function listPanel(root) {
     const box = h('div', { class: 'monrows' });
@@ -235,6 +250,7 @@ const PokemonTab = (() => {
     return h('div', { class: 'panel monlistp' },
       h('button', { class: view === 'gifts' ? 'sel' : '', style: { width: '100%', marginBottom: '6px' }, onclick: () => { view = 'gifts'; render(root); } }, '🎁 Starters & gift Pokémon'),
       h('button', { class: view === 'legends' ? 'sel' : '', style: { width: '100%', marginBottom: '6px' }, onclick: () => { view = 'legends'; render(root); } }, '🐉 ' + T('Legendaries in the world')),
+      typeof MonWizard !== 'undefined' ? h('button', { class: 'primary' + (view === 'wizard' ? ' sel' : ''), style: { width: '100%', marginBottom: '6px' }, onclick: () => { view = 'wizard'; render(root); } }, '✨ ' + T('New Pokémon')) : '',
       h('button', { style: { width: '100%', marginBottom: '6px' }, title: 'for build.py: data/kachol_lavan/pokemon_edits.json', onclick: () => PokeExport.exportFile() }, '💾 Export Pokémon changes'),
       inp, box);
   }
@@ -265,7 +281,7 @@ const PokemonTab = (() => {
           h('label', {}, h('input', { type: 'checkbox', checked: advanced, onchange: e => { advanced = e.target.checked; rerender(); } }), ' Advanced fields'))));
     const ws = warnings(sp);
     const warnBox = ws.length ? h('div', { class: 'panel warn' }, h('b', {}, '⚠ Worth checking'), h('ul', {}, ...ws.map(x => h('li', {}, x)))) : '';
-    const TABS = [['basics', 'Basics'], ['moves', 'Moves'], ['evo', 'Evolutions'], ['dex', 'Pokédex'], ['pics', 'Pictures'], ...(MonAnim.supported() ? [['anim', 'Animation']] : []), ['where', 'Where it\'s found'], ['usage', 'Used in the game']];
+    const TABS = [['basics', '📊 ' + T('Basics')], ['moves', '⚔ ' + T('Moves')], ['evo', '🔄 ' + T('Evolutions')], ['dex', '📖 ' + T('Pokédex')], ['pics', '🎨 ' + T('Pictures')], ...(MonAnim.supported() ? [['anim', '🎞 ' + T('Animation')]] : []), ['where', '🗺 ' + T("Where it's found")], ['usage', '🔎 ' + T('Used in the game')]];
     if (tab === 'anim' && !MonAnim.supported()) tab = 'basics';
     const tabs = h('div', { class: 'tabs' }, ...TABS.map(([k, l]) => h('button', { class: tab === k ? 'sel' : '', onclick: () => { tab = k; rerender(); } }, l)));
     const anim = (s, re) => MonAnim.tab(s, re, { PixelEditor, convertImage, savePicture });
@@ -340,15 +356,16 @@ const PokemonTab = (() => {
   }
 
   // --- Evolutions as sentences
-  function describe(e) { if (!e) return ''; const m = EVO.find(x => x[0] === e.method); return (m ? m[1] : 'method ' + e.method) + (m && m[2] === 'level' ? ' ' + e.param : m && m[2] === 'item' ? ' ' + (L().items[e.param] || e.param) : ''); }
+  function describe(e) { if (!e) return ''; const m = evoChoices().find(x => x[0] === e.method); return (m ? m[1] : 'method ' + e.method) + (m && m[2] === 'level' ? ' ' + e.param : m && m[2] === 'item' ? ' ' + (L().items[e.param] || e.param) : ''); }
   function evoTab(sp, rerender) {
     const list = evolutions(sp), out = h('div'), save = () => { writeEvolutions(sp, list); rerender(); };
     const pre = preEvo(sp);
     out.append(h('p', { class: 'muted' }, pre ? 'Evolves from ' + L().species[pre] + ' (' + describe(evolutions(pre).find(e => e.target === sp)) + ').' : 'Does not evolve from another Pokémon.'));
     list.forEach((e, i) => {
-      const m = EVO.find(x => x[0] === e.method) || [e.method, 'method ' + e.method, 'value'];
+      const m = evoChoices().find(x => x[0] === e.method) || [e.method, 'method ' + e.method, 'value'];
       const methodSel = h('select', { onchange: ev => { e.method = +ev.target.value; const k = EVO.find(x => x[0] === e.method)[2]; if (k === 'level' && (e.param < 1 || e.param > 100)) e.param = 16; if (k === 'item' && !e.param) e.param = 93; save(); } },
-        ...evoChoices().map(([v, l]) => h('option', { value: v, selected: v === e.method }, l)));
+        ...evoChoices().map(([v, l]) => h('option', { value: v, selected: v === e.method }, l)),
+        evoChoices().find(x => x[0] === e.method) ? null : h('option', { value: e.method, selected: true }, Tf('method {n}', { n: e.method })));   // an engine upgrade's own method
       const param = m[2] === 'level' ? h('input', { type: 'number', min: 1, max: 100, value: e.param, style: { width: '60px' }, onchange: ev => { e.param = +ev.target.value; save(); } })
         : m[2] === 'item' ? makeSelect(L().items, e.param, v => { e.param = v; save(); }) : m[2] ? h('input', { type: 'number', value: e.param, style: { width: '60px' }, onchange: ev => { e.param = +ev.target.value; save(); } }) : '';
       out.append(h('div', { class: 'evoline' }, h('b', {}, L().species[sp]), ' evolves into ', makeSelect(L().species, e.target, v => { e.target = v; save(); }), ' ', methodSel, ' ', param, ' ',
@@ -374,44 +391,65 @@ const PokemonTab = (() => {
       h('p', { class: 'muted' }, 'Pokédex ' + dexNum(sp) + '. Enter = new line (the Pokédex page shows about 3 short lines).'));
   }
 
-  // --- Pictures: battle preview, front / back / shiny / icon, PNG import (automatic) + pixel editor
+  // --- Pictures: battle preview (changes while you draw), front / back / shiny / icon, picture import (with a preview window) + pixel editor
   function picsTab(sp, rerender) {
     const out = h('div');
     const f = picture(sp, 'front', false); if (!f) return h('p', { class: 'muted' }, 'Picture tables not found.');
-    const ic = icon(sp);
-    const cell = (k, sh, label) => { const m = picture(sp, k, sh); return h('div', { class: 'piccell' + (picKind === k && picShiny === sh ? ' sel' : ''), onclick: () => { picKind = k; picShiny = sh; rerender(); } }, m ? spriteCanvas(m.px, m.pal, 64, 64, 1.5) : '', h('div', {}, label)); };
+    const ic = icon(sp), thumbs = {};
+    const cell = (k, sh, label) => {
+      const m = picture(sp, k, sh), cv = m ? spriteCanvas(m.px, m.pal, 64, 64, 1.5) : '';
+      thumbs[k + sh] = { m, cv };
+      return h('div', { class: 'piccell' + (picKind === k && picShiny === sh ? ' sel' : ''), onclick: () => { picKind = k; picShiny = sh; rerender(); } }, cv, h('div', {}, label));
+    };
+    const iconCv = ic ? iconCanvas(sp, 64) : null, pv = h('div', {}, battlePreview(sp));
     out.append(h('div', { class: 'row wrap', style: { alignItems: 'flex-start', gap: '16px' } },
-      h('div', {}, h('h4', {}, 'In battle' + (picShiny ? ' (shiny)' : '')), battlePreview(sp)),
+      h('div', {}, h('h4', {}, 'In battle' + (picShiny ? ' (shiny)' : '')), pv),
       h('div', {}, h('h4', {}, 'Pictures (click one to edit it)'),
         h('div', { class: 'row wrap' }, cell('front', false, 'Front'), cell('back', false, 'Back'), cell('front', true, 'Shiny front'), cell('back', true, 'Shiny back'),
-          ic ? h('div', { class: 'piccell' + (picKind === 'icon' ? ' sel' : ''), onclick: () => { picKind = 'icon'; rerender(); } }, iconCanvas(sp, 64), h('div', {}, 'Menu icon')) : ''))));
-    if (picKind === 'icon' && ic) { out.append(iconEditor(sp, ic, rerender)); return out; }
+          ic ? h('div', { class: 'piccell' + (picKind === 'icon' ? ' sel' : ''), onclick: () => { picKind = 'icon'; rerender(); } }, iconCv, h('div', {}, 'Menu icon')) : ''))));
+    if (picKind === 'icon' && ic) { out.append(iconEditor(sp, ic, rerender, iconCv)); return out; }
     const m = picture(sp, picKind, picShiny);
-    const ed = PixelEditor({ px: m.px.slice(0, 4096), w: 64, h: 64, pal: m.pal, transparent: true, name: (L().species[sp] || sp) + '_' + picKind });
+    const ed = PixelEditor({ px: m.px.slice(0, 4096), w: 64, h: 64, pal: m.pal, transparent: true, ground: true, name: (L().species[sp] || sp) + '_' + picKind });
+    const unsaved = h('b', { class: 'warn', style: { display: 'none' } }, '● ' + T('Not saved yet'));
+    // while drawing: the battle preview and the pictures of the same colours follow (front and back share the colours)
+    ed.onChange(() => {
+      unsaved.style.display = '';
+      pv.replaceChildren(battlePreview(sp, { kind: picKind, shiny: picShiny, px: ed.px, pal: ed.pal }));
+      for (const k of ['front', 'back']) {
+        const t = thumbs[k + picShiny]; if (!t || !t.m || !t.cv) continue;
+        t.cv.getContext('2d').putImageData(Gfx.toImageData((k === picKind ? ed.px : t.m.px).subarray(0, 4096), 64, 64, ed.pal, true), 0, 0);
+      }
+    });
     const imp = async file => {
       try {
-        if (picKind === 'front' && !picShiny) {                         // a new front: its own palette; the back is recoloured to it; shiny = shifted colours
-          const c = await convertImage(file, 64, null), back = picture(sp, 'back', false);
-          savePicture(sp, 'front', c.px, 'copy');                       // Emerald: a new picture, so its second frame starts the same
-          savePicture(sp, 'back', remap(back.px.slice(0, 4096), back.pal, c.pal));
-          savePalette(sp, false, c.pal); savePalette(sp, true, hueShift(c.pal, 40));
+        const newFront = picKind === 'front' && !picShiny;           // a new front may bring its own 15 colours
+        const res = await PixelImport.open(file, { w: 64, h: 64, pal: m.pal, transparent: true, allowNew: newFront, ground: true });
+        if (!res) return;
+        if (res.pal) {                                                 // its own colours: the back is recoloured to them; shiny = shifted colours
+          const back = picture(sp, 'back', false);
+          savePicture(sp, 'front', res.px, 'copy');                    // Emerald: a new picture, so its second frame starts the same
+          savePicture(sp, 'back', remap(back.px.slice(0, 4096), back.pal, res.pal));
+          savePalette(sp, false, res.pal); savePalette(sp, true, hueShift(res.pal, 40));
           toast('New front picture (15 colours). The back was recoloured to its palette and a shiny palette was made (adjust it under "Shiny front").');
-        } else { const c = await convertImage(file, 64, m.pal); savePicture(sp, picKind, c.px, 'copy'); toast('Imported with the Pokémon\'s current colours'); }
+        } else { savePicture(sp, picKind, res.px, 'copy'); toast('Imported with the Pokémon\'s current colours'); }
         rerender();
       } catch (x) { toast(x.message, 'err'); }
     };
     out.append(h('h4', {}, 'Edit: ' + (picShiny ? 'shiny ' : '') + picKind),
       h('div', { class: 'row wrap' },
-        h('label', { class: 'btn primary' }, '🖼 Import PNG (automatic)', h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: e => e.target.files[0] && imp(e.target.files[0]) })),
+        h('label', { class: 'btn primary' }, '🖼 Import PNG (automatic)', h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: e => { const fl = e.target.files[0]; e.target.value = ''; fl && imp(fl); } })),
         h('button', { class: 'primary', onclick: () => { savePicture(sp, picKind, ed.px); savePalette(sp, picShiny, ed.pal); toast('Saved'); rerender(); } }, '💾 Save picture + colours'),
+        unsaved,
         picShiny ? h('label', {}, 'Shiny = normal colours shifted by ', h('input', { type: 'range', min: -180, max: 180, value: 40, onchange: e => { savePalette(sp, true, hueShift(picture(sp, 'front', false).pal, +e.target.value)); rerender(); } }), '°') : '',
         h('span', { class: 'muted' }, picKind === 'front' && !picShiny ? 'A new front picture gets its own 15 colours (the back is recoloured to match).' : 'Imports use the current colours (front and back share them).')),
       ed.el);
     return out;
   }
-  function iconEditor(sp, ic, rerender) {
+  function iconEditor(sp, ic, rerender, iconCv) {
     const r = rom(), o = O();
-    const ed = PixelEditor({ px: ic.px.slice(0, 1024), w: 32, h: 32, pal: ic.pal, transparent: true, name: 'icon_' + sp });
+    const ed = PixelEditor({ px: ic.px.slice(0, 1024), w: 32, h: 32, pal: ic.pal, transparent: true, ground: false, name: 'icon_' + sp });
+    const unsaved = h('b', { class: 'warn', style: { display: 'none' } }, '● ' + T('Not saved yet'));
+    ed.onChange(() => { unsaved.style.display = ''; if (iconCv) iconCv.getContext('2d').putImageData(Gfx.toImageData(ed.px, 32, 32, ed.pal, true), 0, 0); });
     const save = px => {
       const raw = new Uint8Array(0x400), t = Gfx.pixelsToTiles(px, 32, 32); raw.set(t); raw.set(t, 0x200);       // both animation frames
       let shared = false; for (let i = 0; i < N(); i++) if (i !== sp && r.ptr(o.iconTable + i * 4) === ic.p) shared = true;
@@ -421,9 +459,9 @@ const PokemonTab = (() => {
       h('div', { class: 'row wrap' },
         h('label', {}, 'Palette ', makeSelect(['0', '1', '2'], Math.min(2, ic.idx), v => { r.w8(o.iconPalIdx + sp, v); rerender(); })),
         h('label', { class: 'btn primary' }, '🖼 Import PNG (automatic)', h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: async e => {
-          const f = e.target.files[0]; if (!f) return;
-          try { save((await convertImage(f, 32, ic.pal)).px); toast('Icon imported'); rerender(); } catch (x) { toast(x.message, 'err'); } } })),
-        h('button', { class: 'primary', onclick: () => { save(ed.px); toast('Icon saved'); rerender(); } }, '💾 Save icon')), ed.el);
+          const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+          try { const res = await PixelImport.open(f, { w: 32, h: 32, pal: ic.pal, transparent: true, allowNew: false, ground: false }); if (!res) return; save(res.px); toast('Icon imported'); rerender(); } catch (x) { toast(x.message, 'err'); } } })),
+        h('button', { class: 'primary', onclick: () => { save(ed.px); toast('Icon saved'); rerender(); } }, '💾 Save icon'), unsaved), ed.el);
   }
 
   // --- Where it's found: edit per area, add to an area, show on the world map
@@ -501,9 +539,11 @@ const PokemonTab = (() => {
         : h('p', {}, 'None found.'));
   }
 
-  return { render, select: s => { sel = s; view = 'mon'; }, legends: () => { view = 'legends'; }, iconCanvas,
+  return { render, select: s => { sel = s; view = 'mon'; }, legends: () => { view = 'legends'; }, wizard: () => { view = 'wizard'; }, iconCanvas, learnset, evolutions,
     // for scripts that build Pokémon (tools/kl): the same writes the tabs make
-    _api: { base, learnset, writeLearnset, evolutions, writeEvolutions, setName, savePicture, savePalette, icon, dexNum, dexEntry, trainersWith, tmBit } };
+    _api: { base, learnset, writeLearnset, evolutions, writeEvolutions, setName, savePicture, savePalette, icon, dexNum, dexEntry, trainersWith, tmBit,
+      total, stageOf, averages, valid, preEvo, picture, hueShift, moveInfo, spriteCanvas, battlePreview, TYPE_COLORS, GROWTH, EGG, COLORS, STATS,
+      reset: () => { avgCache = null; preCache = null; } } };
 })();
 
 // ---------- starters & gift Pokémon: givemon / setwildbattle in the maps' scripts ----------

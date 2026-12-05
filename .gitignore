@@ -34,3 +34,6 @@ __pycache__/
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# pret symbol files (tools/gen_symbols.py downloads them)
+tools/.symcache/

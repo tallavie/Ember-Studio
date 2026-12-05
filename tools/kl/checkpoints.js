@@ -5,7 +5,7 @@
 //   - wide roads or roads with water: one or two soldiers at the side and trigger tiles across the rest. Without the
 //     badge the soldier turns to the player, says his line and the player steps back; with it, a variable turns the
 //     triggers off for good.
-//   eval(await Host.readText('D:/GBA/editor/tools/kl/checkpoints.js')); checkpoints()
+//   eval(await Host.readText('Z:/Projects/Pokemon Editor/editor/tools/kl/checkpoints.js')); checkpoints()
 window.checkpoints = function () {
   const r = App.rom, C = Script.C, M = Script.MOVE, SOLDIER = 60, BADGE = k => 0x820 + k - 1;
 

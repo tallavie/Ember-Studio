@@ -176,7 +176,7 @@ const TestSuite = (() => {
       return c.summary.total + ' functions, ' + c.ms + ' ms';
     });
     await test('pokeemerald-expansion: read with the layout of its version', async () => {
-      const files = [['D:/GBA/HACKS/gen3evolved-v1.0.26.gba', '1.16.3', 1576], ['D:/GBA/HACKS/tagteamtrialsv2.0.3.gba', '1.17.0', 1573]];
+      const files = [['Z:/Projects/Pokemon Editor/ROMs/Hacks/gen3evolved-v1.0.26.gba', '1.16.3', 1576], ['Z:/Projects/Pokemon Editor/ROMs/Hacks/tagteamtrialsv2.0.3.gba', '1.17.0', 1573]];
       let n = 0;
       for (const [p, v, count] of files) {
         let b = null; try { b = await Host.readFile(p); } catch (e) { /* not on this computer */ }
@@ -191,7 +191,7 @@ const TestSuite = (() => {
       return n ? n + ' games' : 'no expansion game on this computer (skipped)';
     });
     await test('an engine upgrade (CFRU): its moved pictures, its counts, its own layouts', async () => {
-      let b = null; try { b = await Host.readFile('D:/GBA/HACKS/MINAMON_ WanWan Version (1.8.12).gba'); } catch (e) { /* not on this computer */ }
+      let b = null; try { b = await Host.readFile('Z:/Projects/Pokemon Editor/ROMs/Hacks/MINAMON_ WanWan Version (1.8.12).gba'); } catch (e) { /* not on this computer */ }
       if (!b || !b.length) return 'MINAMON not on this computer (skipped)';
       const rom = new Rom(b.slice().buffer, 'cfru.gba'), g = Game.detect(rom), o = g.offsets, X = g.engineLayout;
       assert(g.access === 'view' && g.scan.family.kind === 'binary-engine', 'family');
@@ -321,7 +321,7 @@ const TestSuite = (() => {
     };
     await test('stamps: the buildings of FireRed, a Pokémon Center with its door into a copied inside', () => stampCheck([3, 0], 2, 12));
     await test('stamps: the same in Emerald', async () => {
-      let b = null; try { b = await Host.readFile('D:/GBA/Pokemon - Emerald Version (USA, Europe).gba'); } catch (e) { /* not on this computer */ }
+      let b = null; try { b = await Host.readFile('Z:/Projects/Pokemon Editor/ROMs/Base/Pokemon - Emerald Version (USA, Europe).gba'); } catch (e) { /* not on this computer */ }
       if (!b || !b.length) return 'Emerald not on this computer (skipped)';
       const keep = R().u8.slice().buffer;
       await App.load(b.slice().buffer, 'em.gba');
@@ -407,7 +407,7 @@ const TestSuite = (() => {
     });
     await test('new Pokémon wizard: a free slot becomes a new Pokémon (FireRed)', () => monCheck());
     await test('new Pokémon wizard: the same in Emerald', async () => {
-      let b = null; try { b = await Host.readFile('D:/GBA/Pokemon - Emerald Version (USA, Europe).gba'); } catch (e) { /* not on this computer */ }
+      let b = null; try { b = await Host.readFile('Z:/Projects/Pokemon Editor/ROMs/Base/Pokemon - Emerald Version (USA, Europe).gba'); } catch (e) { /* not on this computer */ }
       if (!b || !b.length) return 'Emerald not on this computer (skipped)';
       const keep = R().u8.slice().buffer;
       await App.load(b.slice().buffer, 'em.gba');

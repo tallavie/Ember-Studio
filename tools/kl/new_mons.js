@@ -1,10 +1,10 @@
-// Kachol-Lavan: the four new starter families (D:\GBA\פוקימונים-חדשים.md), written over Hoenn Pokémon the game never
+// Kachol-Lavan: the four new starter families (Z:\Projects\Pokemon Editor\Kachol Lavan\Docs\פוקימונים-חדשים.md), written over Hoenn Pokémon the game never
 // uses: name, stats, types, abilities, moves, evolutions, TMs, pictures, palettes, icon, picture positions, Pokédex.
 // The pictures come from art/mons/new_mons_gfx.json (make_mons.py). The cry stays the one of the slot.
-//   eval(await Host.readText('D:/GBA/editor/tools/kl/new_mons.js')); await newMons()
+//   eval(await Host.readText('Z:/Projects/Pokemon Editor/editor/tools/kl/new_mons.js')); await newMons()
 window.newMons = async function (which = 'starters') {
   const r = App.rom, O = App.game.offsets, A = PokemonTab._api;
-  const gfx = await Host.readJSON('D:/GBA/editor/tools/kl/art/mons/new_mons_gfx.json');
+  const gfx = await Host.readJSON('Z:/Projects/Pokemon Editor/editor/tools/kl/art/mons/new_mons_gfx.json');
   const FRONT_COORDS = 0x234A3C, BACK_COORDS = 0x235EDC, ELEVATION = 0x23A074;      // FireRed (US) v1.1
   const T = { normal: 0, fighting: 1, flying: 2, poison: 3, ground: 4, rock: 5, bug: 6, ghost: 7, steel: 8, fire: 10, water: 11, grass: 12, electric: 13, psychic: 14, ice: 15, dragon: 16, dark: 17 };
   // moves (Gen 3 numbers)
@@ -89,7 +89,7 @@ window.newMons = async function (which = 'starters') {
       tms: [], dex: [['נזיר', 0.5, 25, 'סרטן נזיר שגר במכולה שנפלה\nמאונייה בנמל אשדוד. הוא לא\nמוכן לצאת ממנה.'],
         ['מנוף', 1.4, 180, 'הצבתות שלו מרימות מכולות\nשלמות. עובדי הנמל אומרים\nשהוא עובד מהר מכולם.']] },
   ];
-  // the rest of the regional families (D:\GBA\NEW POKEMON) and three new ones: the fennec, the scorpion, the butterfly
+  // the rest of the regional families (Z:\Projects\Pokemon Editor\Kachol Lavan\Art\NEW POKEMON) and three new ones: the fennec, the scorpion, the butterfly
   const F3 = [
     { key: 'lionfish', slots: [330, 331], names: ['קוצית', 'אריון-ים'], evo: [30],
       types: [['water', 'poison'], ['water', 'poison']], abil: [['poisonPoint', 'swiftSwim'], ['poisonPoint', 'swiftSwim']], egg: [12, 12], color: 0, float: [6, 6],

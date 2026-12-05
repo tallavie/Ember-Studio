@@ -1,4 +1,4 @@
-// Kachol-Lavan: a short scene before each legendary battle (D:\GBA\פוקימונים-חדשים.md, section 2).
+// Kachol-Lavan: a short scene before each legendary battle (Z:\Projects\Pokemon Editor\Kachol Lavan\Docs\פוקימונים-חדשים.md, section 2).
 // In the place's script, setwildbattle (6 bytes) becomes call <scene> + nop; the scene ends with that same
 // setwildbattle and return, so the puzzles and conditions before it are untouched.
 //   Tsedkon (Migdal Tzedek): the ground shakes, it flies up off the tower and comes down again.
@@ -6,7 +6,7 @@
 //   Ammoniton (Ramon Crater): a white flash, the cave shakes, its shell glows (it flickers).
 //   Melchitan (Dead Sea): a big shake, it rises and sinks like a wave, then rises again.
 //   Agurit (the Hula / Tiberias): a flock of three cranes crosses the sky, then the queen comes down.
-//   eval(await Host.readText('D:/GBA/editor/tools/kl/leg_scenes.js')); legScenes()
+//   eval(await Host.readText('Z:/Projects/Pokemon Editor/editor/tools/kl/leg_scenes.js')); legScenes()
 window.legScenes = function () {
   const r = App.rom, M = Script.MOVE, C = Script.C, P = 0xFF;
   const SH = Script.SPECIAL.shake;

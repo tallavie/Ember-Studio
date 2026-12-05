@@ -1,7 +1,7 @@
 # Builds "פוקימון כחול-לבן" from the Hebrew FireRed ROM.
 #   python -X utf8 tools/kl/build.py
-# Input : D:\GBA\FireRed_hebrew.gba (made by the editor's "Patch game" button) + the original US v1.1 ROM
-# Output: D:\GBA\Pokemon_KacholLavan.gba
+# Input : Z:\Projects\Pokemon Editor\ROMs\Tests\FireRed_hebrew.gba (made by the editor's "Patch game" button) + the original US v1.1 ROM
+# Output: Z:\Projects\Pokemon Editor\Kachol Lavan\Builds\Pokemon_KacholLavan.gba
 # Content lives in data/kachol_lavan/: names.json (global renames), text_*.json (per-string rewrites), game.json.
 import json, struct, glob, os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -15,9 +15,9 @@ from newmap import rock_rect
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, '..', '..', 'data')
 KL = os.path.join(DATA, 'kachol_lavan')
-ORIG = os.environ.get('KL_ORIG', r'D:\GBA\Pokemon - Fire Red Version (U) (V1.1).gba')
-SRC = os.environ.get('KL_SRC', r'D:\GBA\FireRed_hebrew.gba')
-OUT = os.environ.get('KL_OUT', r'D:\GBA\Pokemon_KacholLavan.gba')
+ORIG = os.environ.get('KL_ORIG', r'Z:\Projects\Pokemon Editor\ROMs\Base\Pokemon - Fire Red Version (U) (V1.1).gba')
+SRC = os.environ.get('KL_SRC', r'Z:\Projects\Pokemon Editor\ROMs\Tests\FireRed_hebrew.gba')
+OUT = os.environ.get('KL_OUT', r'Z:\Projects\Pokemon Editor\Kachol Lavan\Builds\Pokemon_KacholLavan.gba')
 SKIP = set(os.environ.get('KL_SKIP', '').split(','))  # for testing: tsedek, pal, rocks, maps, text
 TRAINERS = 0x23EB38
 MAPSEC_NAMES = 0x3F1D1C  # pointers to map section names, from MAPSEC 0x58

@@ -1,5 +1,5 @@
 import json
-ENG = {('%X' % e['o']): e['t'].replace('\n', '') for e in json.load(open('D:/GBA/editor/data/firered_he/_english.json', encoding='utf-8'))}
+ENG = {('%X' % e['o']): e['t'].replace('\n', '') for e in json.load(open('Z:/Projects/Pokemon Editor/editor/data/firered_he/_english.json', encoding='utf-8'))}
 B = '\\'
 BERRY = "Can be ground up into a powder as" + B + "nan ingredient for medicine."
 CONF = "A hold item that restores HP but" + B + "nmay cause confusion when used."

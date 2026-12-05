@@ -1,10 +1,10 @@
 // Kachol-Lavan: Sara Netanyahu from the user's reference (sara_art.py -> art/sara.json): battle picture 80 and the
 // overworld sprite 89 (9 frames 16x32) with its own palette tag 0x1145 in the special slot, like the legendaries.
 // Written into the editor ROM (the patch), not the stage: a stage change moves free space under the patch.
-//   eval(await Host.readText('D:/GBA/editor/tools/kl/sara_ow.js')); await saraOw()
+//   eval(await Host.readText('Z:/Projects/Pokemon Editor/editor/tools/kl/sara_ow.js')); await saraOw()
 window.saraOw = async function () {
   const r = App.rom, O = App.game.offsets, PIC = 80, GFX = 89, TAG = 0x1145, rep = [];
-  const art = await Host.readJSON('D:/GBA/editor/tools/kl/art/sara.json');
+  const art = await Host.readJSON('Z:/Projects/Pokemon Editor/editor/tools/kl/art/sara.json');
   const bytes = h => Uint8Array.from(h.match(/../g).map(x => parseInt(x, 16)));
   const palBytes = pal => { const b = new Uint8Array(32); pal.forEach((c, i) => { b[i * 2] = c & 255; b[i * 2 + 1] = c >> 8; }); return b; };
   // 1. battle picture

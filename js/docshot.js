@@ -55,8 +55,8 @@ const DocShot = (() => {
   };
   // the guide is public: personal folders become generic ones
   function scrub() {
-    const fix = t => t.replace(/[A-Z]:\\GBA\\projects\\/g, 'C:\\Users\\you\\Documents\\Ember Studio\\')
-      .replace(/[A-Z]:\\GBA\\/g, 'C:\\Games\\').replace(/C:\\Users\\(?!you\\)[^\\]+\\/g, 'C:\\Users\\you\\')
+    const fix = t => t.replace(/[A-Z]:\\(?:GBA|Projects\\Pokemon Editor)\\projects\\/g, 'C:\\Users\\you\\Documents\\Ember Studio\\')
+      .replace(/[A-Z]:\\(?:GBA|Projects\\Pokemon Editor)\\/g, 'C:\\Games\\').replace(/C:\\Users\\(?!you\\)[^\\]+\\/g, 'C:\\Users\\you\\')
       .replace(/docs_he/g, 'הרפתקת הגחלת').replace(/docs_en/g, 'Ember Quest');
     document.querySelectorAll('.recent > *').forEach(e => { if (/AppData|KacholLavan/.test(e.textContent)) e.remove(); });
     const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);

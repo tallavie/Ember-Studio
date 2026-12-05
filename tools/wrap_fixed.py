@@ -16,7 +16,7 @@ def width(s):
             w += 3
         else: w += 6
     return w
-ENG = {('%X' % e['o']): e['t'].replace('\n', '') for e in json.load(open('D:/GBA/editor/data/firered_he/_english.json', encoding='utf-8'))}
+ENG = {('%X' % e['o']): e['t'].replace('\n', '') for e in json.load(open('Z:/Projects/Pokemon Editor/editor/data/firered_he/_english.json', encoding='utf-8'))}
 B = '\\'
 def wrap(key, he, warn, fixw=None):
     en = ENG[key]

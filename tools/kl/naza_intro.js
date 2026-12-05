@@ -2,7 +2,7 @@
 // Two members run up from both sides, say the motto, brag that they spread the rumour about selling the port, and run
 // off to the port. Two new people on the map (hidden by their flags, which a map script sets on every arrival; the
 // scene shows them with addobject), three trigger tiles across the road at y = 3, and a new story variable.
-//   eval(await Host.readText('D:/GBA/editor/tools/kl/naza_intro.js')); nazaIntro()
+//   eval(await Host.readText('Z:/Projects/Pokemon Editor/editor/tools/kl/naza_intro.js')); nazaIntro()
 window.nazaIntro = function () {
   const r = App.rom, M = Script.MOVE, C = Script.C, G = 3, N = 5, PLAYER = 0xFF;
   const MALE = 49, FEMALE = 50;                     // Team Naza walking sprites (tools/kl/team_naza2.py)

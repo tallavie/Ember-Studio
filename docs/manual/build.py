@@ -1,5 +1,5 @@
 # Builds the user guides: screenshots straight from the editor, then Markdown -> HTML -> PDF (Microsoft Edge, headless).
-#   D:\GBA\.venv-ember\Scripts\python editor\docs\manual\build.py            # shots + both PDFs
+#   Z:\Projects\Pokemon Editor\.venv-ember\Scripts\python editor\docs\manual\build.py            # shots + both PDFs
 #   ... build.py --pdf-only                                                    # keep the screenshots
 #   ... build.py --shots he story trainers                                     # only these shots (one language)
 # Needs: markdown, websocket-client (pip), Edge, and the demo projects (projects/docs_he, projects/docs_en).

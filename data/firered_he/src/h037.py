@@ -1,6 +1,6 @@
 import json, re
 T = {"NORMAL":"רגיל","FIGHTING":"לחימה","FLYING":"מעופף","POISON":"רעל","GROUND":"אדמה","ROCK":"סלע","BUG":"חרק","GHOST":"רוח","STEEL":"פלדה","FIRE":"אש","WATER":"מים","GRASS":"עשב","ELECTRIC":"חשמל","PSYCHIC":"על-חושי","ICE":"קרח","DRAGON":"דרקון","DARK":"אופל"}
-ENG = {('%X' % e['o']): e['t'].replace('\n', '') for e in json.load(open('D:/GBA/editor/data/firered_he/_english.json', encoding='utf-8'))}
+ENG = {('%X' % e['o']): e['t'].replace('\n', '') for e in json.load(open('Z:/Projects/Pokemon Editor/editor/data/firered_he/_english.json', encoding='utf-8'))}
 B = '\\'
 def matchup(k):
     en = ENG[k]

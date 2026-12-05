@@ -1,5 +1,5 @@
 # Builds dist/EmberStudio-<version>.exe (one file) with PyInstaller, then signs it.
-#   D:\GBA\.venv-ember\Scripts\python ember\build_exe.py [--no-mgba] [--no-sign]
+#   Z:\Projects\Pokemon Editor\.venv-ember\Scripts\python ember\build_exe.py [--no-mgba] [--no-sign]
 # The EXE holds the editor (index.html, js, css, lib, data), the Python backend (ember/*.py), the ROM tools
 # (tools/kl/*.py, run by the bundled Python), mGBA (copied to %LOCALAPPDATA%\EmberStudio\mgba on first start) and
 # the icon. Every module the tools import is bundled too (found by reading their import lines).

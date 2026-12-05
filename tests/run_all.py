@@ -103,7 +103,7 @@ def exe(rom):
 
 def kl():
     d = os.path.join(os.path.dirname(APP), 'projects', 'KacholLavan')
-    expect = os.environ.get('KL_EXPECT') or os.path.join(os.path.dirname(APP), 'Pokemon_KacholLavan.gba')
+    expect = os.environ.get('KL_EXPECT') or os.path.join(os.path.dirname(APP), 'Kachol Lavan', 'Builds', 'Pokemon_KacholLavan.gba')
     if not os.path.isdir(d) or not os.path.isfile(expect): return [('kl', True, 0, 'skipped (no project or no expected ROM)')]
     t0 = time.time()
     r = project.build(d, server.load_settings())

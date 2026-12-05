@@ -1,9 +1,9 @@
-// Kachol-Lavan: the new regional Pokémon in the wild, next to their cities (D:\GBA\פוקימונים-חדשים.md, section 3).
+// Kachol-Lavan: the new regional Pokémon in the wild, next to their cities (Z:\Projects\Pokemon Editor\Kachol Lavan\Docs\פוקימונים-חדשים.md, section 3).
 // Each line puts a family into some slots of an area's grass / surfing / fishing list; the slot keeps its levels, and
 // where those levels are at or past the evolution level the evolved form appears instead.
 // Grass slots: 0-1 20% each, 2-5 10% each, 6-7 5%, 8-9 4%, 10-11 1%. Surfing: 60 30 5 4 1. Fishing (10): old rod 0-1,
 // good rod 2-4, super rod 5-9.
-//   eval(await Host.readText('D:/GBA/editor/tools/kl/wild_new.js')); wildNew()
+//   eval(await Host.readText('Z:/Projects/Pokemon Editor/editor/tools/kl/wild_new.js')); wildNew()
 window.wildNew = function () {
   const r = App.rom;
   // family: [base form, evolved form, evolution level]

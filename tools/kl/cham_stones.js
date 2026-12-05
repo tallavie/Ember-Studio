@@ -1,10 +1,10 @@
-// Kachol-Lavan: the chameleon of Tel Aviv (317) evolves by gender (D:\GBA\פוקימונים-חדשים.md, family 11):
+// Kachol-Lavan: the chameleon of Tel Aviv (317) evolves by gender (Z:\Projects\Pokemon Editor\Kachol Lavan\Docs\פוקימונים-חדשים.md, family 11):
 // a male with the Pride Stone -> 386, a female with the Rainbow Stone -> 387. Each stone does nothing on the other gender.
 //   1. the gender-stone patch (gender_stone.py): evolution methods 16 = stone, males only / 17 = stone, females only
 //   2. two new items in free slots 99 and 100, made like the Fire Stone, with their own icons (the Water Stone's shape,
 //      pride-flag stripes / a pale crystal with a rainbow across it)
 //   3. 317's evolutions, and both stones in the Tel Aviv mart
-//   eval(await Host.readText('D:/GBA/editor/tools/kl/cham_stones.js')); chamStones()
+//   eval(await Host.readText('Z:/Projects/Pokemon Editor/editor/tools/kl/cham_stones.js')); chamStones()
 window.chamStones = function () {
   const r = App.rom, O = App.game.offsets, rep = [];
   const PRIDE = 99, RAINBOW = 100, TPL = 95, SHAPE = 97, CHAM = 317, MALE = 386, FEMALE = 387;

@@ -9,11 +9,11 @@
 0x3E26BC
 0x459BC0
 C:\Users\tal\AppData\Local\Temp\claude\D--minimax\dbd5f9a6-4961-4a0a-84ab-0df13ee8d327\scratchpad\wiz1
-D:\GBA\editor\tests\out\qa_game_en
-D:\GBA\editor\tests\out\qa_game_he
-D:\GBA\projects\KacholLavan
-D:\GBA\projects\docs_en
-D:\GBA\projects\docs_he
+Z:\Projects\Pokemon Editor\editor\tests\out\qa_game_en
+Z:\Projects\Pokemon Editor\editor\tests\out\qa_game_he
+Z:\Projects\Pokemon Editor\projects\KacholLavan
+Z:\Projects\Pokemon Editor\projects\docs_en
+Z:\Projects\Pokemon Editor\projects\docs_he
 Maps: 43 groups, 425 maps. Free space: 0x724BB0–0xD00000 (5997 KB).
 Pokémon FireRed · "POKEMON FIRE" · BPRE · 16 MB
 abilityNames

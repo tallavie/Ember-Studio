@@ -2,10 +2,10 @@
 // the checkpoints and the gatehouse guards), the woman soldier takes sprite 21 (the sitting boy, on no map). Both get
 // one palette of their own, tag 0x1146 in the special slot, like the legendaries and Sara. At the checkpoints every
 // second soldier becomes a woman soldier (Itay, the brother in Yarkon Park, stays a soldier).
-//   eval(await Host.readText('D:/GBA/editor/tools/kl/soldiers_ow.js')); await soldiersOw()
+//   eval(await Host.readText('Z:/Projects/Pokemon Editor/editor/tools/kl/soldiers_ow.js')); await soldiersOw()
 window.soldiersOw = async function () {
   const r = App.rom, O = App.game.offsets, MALE = 60, FEMALE = 21, TAG = 0x1146, rep = [];
-  const art = await Host.readJSON('D:/GBA/editor/tools/kl/art/soldiers.json');
+  const art = await Host.readJSON('Z:/Projects/Pokemon Editor/editor/tools/kl/art/soldiers.json');
   const bytes = h => Uint8Array.from(h.match(/../g).map(x => parseInt(x, 16)));
   const palB = new Uint8Array(32); art.pal.forEach((c, i) => { palB[i * 2] = c & 255; palB[i * 2 + 1] = c >> 8; });
   // the palette tag

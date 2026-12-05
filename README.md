@@ -251,8 +251,8 @@ The patch's per-glyph state lives in four unused bytes of the text printer struc
 It has **not yet been played on a real emulator**. Please test in mGBA and report anything odd.
 
 Ready-made test ROMs:
-- `D:\GBA\FireRed_hebrew.gba`: Hebrew engine plus all Pokémon, move, ability, type and item names in Hebrew.
-- `D:\GBA\emerald_hebrew_test.gba`: the main menu and Professor Birch's first lines in Hebrew.
+- `Z:\Projects\Pokemon Editor\ROMs\Tests\FireRed_hebrew.gba`: Hebrew engine plus all Pokémon, move, ability, type and item names in Hebrew.
+- `Z:\Projects\Pokemon Editor\ROMs\Tests\emerald_hebrew_test.gba`: the main menu and Professor Birch's first lines in Hebrew.
 
 The FireRed patch passed the same emulator comparison as Emerald.
 

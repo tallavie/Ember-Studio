@@ -3,7 +3,7 @@
 // FireRed's after the parcel was delivered, so neither mart (Beersheba 5.3, Ashdod 9.5) hands out the parcel
 // (their frame script runs while 0x4057 == 0) and Zelekha goes on to rating the Pokédex.
 // The end of the lab battle (0x169572: setvar 0x4055 4) becomes a goto to the scene; the scene does that first.
-//   eval(await Host.readText('D:/GBA/editor/tools/kl/dex_scene.js')); dexScene()
+//   eval(await Host.readText('Z:/Projects/Pokemon Editor/editor/tools/kl/dex_scene.js')); dexScene()
 window.dexScene = function () {
   const r = App.rom, C = Script.C, M = Script.MOVE, ZEL = 4, P = 0xFF, AT = 0x169572;
   if (r.u8[AT] === 0x05) return ['already there: goto ' + (r.r32(AT + 1) - 0x08000000).toString(16)];

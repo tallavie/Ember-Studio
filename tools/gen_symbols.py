@@ -91,8 +91,8 @@ def mapper(src, dst):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--fr11', default=r'D:\GBA\Pokemon - Fire Red Version (U) (V1.1).gba')
-    ap.add_argument('--em', default=r'D:\GBA\Pokemon - Emerald Version (USA, Europe).gba')
+    ap.add_argument('--fr11', default=r'Z:\Projects\Pokemon Editor\ROMs\Base\Pokemon - Fire Red Version (U) (V1.1).gba')
+    ap.add_argument('--em', default=r'Z:\Projects\Pokemon Editor\ROMs\Base\Pokemon - Emerald Version (USA, Europe).gba')
     ap.add_argument('--cache', default=os.path.join(HERE, '.symcache'))
     a = ap.parse_args()
     roms = {}

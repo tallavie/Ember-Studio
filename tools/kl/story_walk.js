@@ -7,7 +7,7 @@
 //   2. every story event (StoryMap) whose place is reached and whose conditions hold happens: flags, variables,
 //      items, HMs, badges.
 // Prints, round by round, the maps first reached, the badges won and the events that opened the way.
-//   eval(await Host.readText('D:/GBA/editor/tools/kl/story_walk.js')); storyWalk()
+//   eval(await Host.readText('Z:/Projects/Pokemon Editor/editor/tools/kl/story_walk.js')); storyWalk()
 window.storyWalk = function (opts = {}) {
   const r = App.rom, G = App.game, SM = StoryMap.get();
   const WATER = new Set([0x10, 0x11, 0x12, 0x15, 0x1A]), WATERFALL = 0x13;

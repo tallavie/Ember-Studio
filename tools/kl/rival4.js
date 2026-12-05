@@ -11,7 +11,7 @@
 //   - each script that picks the trainer by VAR 0x4031 gets a "variant 3" branch: the first compare + call_if/goto_if
 //     (11 bytes) becomes call/goto to a new piece that tries the old case and variant 3, then goes on;
 //   - the lab's four ball scripts are rebuilt (as tools/kl/lab.py makes them) with the new Pokémon.
-//   eval(await Host.readText('D:/GBA/editor/tools/kl/rival4.js')); rival4()
+//   eval(await Host.readText('Z:/Projects/Pokemon Editor/editor/tools/kl/rival4.js')); rival4()
 window.rival4 = function () {
   const r = App.rom, O = App.game.offsets, A = PokemonTab._api, C = Script.C, L = Gifts.LEN, TL = Gifts.TRAINER_LEN, out = [];
   const OLD = [[194, 195], [92, 93, 94], [27, 28]];                                   // variants 0, 1, 2 before

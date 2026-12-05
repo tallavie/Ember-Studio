@@ -2,7 +2,7 @@
 // and walks back to the lab with the player behind him (instead of the screen warping straight to the lab).
 // One script per trigger tile (the walk depends on where the player stands); the texts, flags and variables are the
 // ones of the old script (0x747958), which warped the player into the lab.
-//   eval(await Host.readText('D:/GBA/editor/tools/kl/zelekha_walk.js')); zelekhaWalk()
+//   eval(await Host.readText('Z:/Projects/Pokemon Editor/editor/tools/kl/zelekha_walk.js')); zelekhaWalk()
 window.zelekhaWalk = function () {
   const r = App.rom, M = Script.MOVE, G = 3, N = 0, ZEL = 3, PLAYER = 0xFF;
   const DOOR = [26, 13], FRONT = [26, 14], HOME = [20, 8];

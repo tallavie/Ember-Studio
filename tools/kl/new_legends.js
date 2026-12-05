@@ -1,9 +1,9 @@
-// Kachol-Lavan: the five legendaries of the main story (D:\GBA\פוקימונים-חדשים.md, art in D:\GBA\NEW POKEMON).
+// Kachol-Lavan: the five legendaries of the main story (Z:\Projects\Pokemon Editor\Kachol Lavan\Docs\פוקימונים-חדשים.md, art in Z:\Projects\Pokemon Editor\Kachol Lavan\Art\NEW POKEMON).
 //   - each is a new Pokémon over an unused legendary slot (Regirock, Regice, Registeel, Latias, Latios keep their cries);
 //   - the battle at its place now uses it (setvar 0x8004, setwildbattle and playmoncry in the place's script);
 //   - the character standing there looks like it: a 32x32 overworld sprite with its own palette (art/mons/leg_ow.json,
 //     leg_ow.py), loaded in the "special" palette slot like the ferry's.
-//   eval(await Host.readText('D:/GBA/editor/tools/kl/new_mons.js')); eval(await Host.readText('D:/GBA/editor/tools/kl/new_legends.js')); await newLegends()
+//   eval(await Host.readText('Z:/Projects/Pokemon Editor/editor/tools/kl/new_mons.js')); eval(await Host.readText('Z:/Projects/Pokemon Editor/editor/tools/kl/new_legends.js')); await newLegends()
 window.newLegends = async function () {
   const r = App.rom, O = App.game.offsets;
   // [key, new species slot, map, old species, overworld sprite id, palette tag]
@@ -31,7 +31,7 @@ window.newLegends = async function () {
   }
   // 3. overworld sprites: a new palette tag each (the palette table grows), a copy of the ferry's graphics info
   //    (own palette, special slot) with the 32x32 size, frames and animations of Moltres' sprite
-  const ow = await Host.readJSON('D:/GBA/editor/tools/kl/art/mons/leg_ow.json');
+  const ow = await Host.readJSON('Z:/Projects/Pokemon Editor/editor/tools/kl/art/mons/leg_ow.json');
   const PT = r.ptr(0x5F5DC); let n = 0; while (r.r32(PT + n * 8)) n++;
   const tags = new Set(Array.from({ length: n }, (_, k) => r.r16(PT + k * 8 + 4)));
   const add = L.filter(l => !tags.has(l[5]));

@@ -3,6 +3,15 @@
 An editor for making your own game on top of **Pokémon FireRed (US) v1.1**: maps, story, Pokémon, trainers, music and text, with a Hebrew or English interface (the **English / עברית** button at the top).
 It started as a Hebrew translation editor, and right-to-left text and Hebrew letters in the game fonts are still built in. Emerald (US) still loads for text, Pokémon, maps and graphics.
 
+## Download and website
+
+- 🌐 **Website:** [tallavie.github.io/Ember-Studio](https://tallavie.github.io/Ember-Studio/): what it does, animated examples, pictures and the guides.
+- ⬇ **Download for Windows** (one file, nothing to install):
+  - **Stable 0.5.0:** [EmberStudio-0.5.0.exe](https://github.com/tallavie/Ember-Studio/releases/download/v0.5.0/EmberStudio-0.5.0.exe), tested and steady.
+  - **Beta 0.6.0:** [EmberStudio-0.6.0-beta.exe](https://github.com/tallavie/Ember-Studio/releases/download/v0.6.0-beta/EmberStudio-0.6.0-beta.exe), the newest tools (stamps, a new Pokémon from one picture, the pixel editor). It may still have bugs, so keep a copy of your ROM.
+  - Every version and its notes: [Releases](https://github.com/tallavie/Ember-Studio/releases).
+- ▶ **Try it in your browser:** [Stable](https://tallavie.github.io/Ember-Studio/app/) or [Beta](https://tallavie.github.io/Ember-Studio/beta/). Open your own ROM; it stays on your computer.
+
 ## Running it
 
 - **`EmberStudio.exe`:** one file, nothing to install.

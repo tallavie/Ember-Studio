@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1b1f3b">
+<link rel="preload" href="fonts/PixelifySans-latin.woff2" as="font" type="font/woff2" crossorigin>
 <title>Ember Studio</title>
 <meta name="description" content="Ember Studio: a free editor for making your own game on top of Pokémon FireRed. Maps, story, Pokémon, trainers, items, text, graphics and music, with a built-in emulator.">
 <meta property="og:title" content="Ember Studio">
@@ -10,113 +12,161 @@
 <meta property="og:image" content="img/world.jpg">
 <link rel="icon" href="img/icon.png">
 <style>
-/* the editor's own colours (css/app.css), dark first like the screenshots */
+/* fonts (SIL Open Font License): Pixelify Sans, DotGothic16 - in site/fonts */
+@font-face { font-family: 'DotGothic16'; font-style: normal; font-weight: 400; font-display: swap; src: url(fonts/DotGothic16-latin-ext.woff2) format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'DotGothic16'; font-style: normal; font-weight: 400; font-display: swap; src: url(fonts/DotGothic16-latin.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Pixelify Sans'; font-style: normal; font-weight: 500; font-display: swap; src: url(fonts/PixelifySans-latin-ext.woff2) format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'Pixelify Sans'; font-style: normal; font-weight: 500; font-display: swap; src: url(fonts/PixelifySans-latin.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+/* "Dialog box": the page speaks in handheld-RPG style message windows; buttons are menu rows with a cursor.
+   Own frame (blue + dark double line), own colours. Fonts: Pixelify Sans (headings), DotGothic16 (window text). */
 :root {
-  --bg: #14161c; --panel: #1d2029; --ink: #e6e8ef; --muted: #9aa1b1; --line: #2f3443;
-  --accent: #6d8bff; --accent-ink: #fff; --sel: #283255; --ember: #f08c3a; --ok: #40c057;
-}
-@media (prefers-color-scheme: light) {
-  :root { --bg: #f3f4f8; --panel: #ffffff; --ink: #1d2230; --muted: #6b7280; --line: #dde1ea; --accent: #3b5bdb; --sel: #e7ecff; --ember: #d9480f; --ok: #198754; }
+  --page: #1b1f3b; --page-2: #14172e; --dots: #262b52;
+  --box: #f8f8f0; --ink: #30384f; --ink-2: #5d6680; --sel: #e3e9f8;
+  --frame: #5a8fd8; --frame-dark: #30384f;
+  --ember: #f08c3a; --ember-ink: #b8561a; --cursor: #e0503c;
+  --on-page: #eef0fa; --muted: #aab2d0; --mat: #12141f; --ok: #2e8b57;
+  --pixel: 'Pixelify Sans', system-ui, sans-serif; --text: 'DotGothic16', system-ui, sans-serif;
 }
 * { box-sizing: border-box; }
-html { scroll-behavior: smooth; scroll-padding-top: 64px; }
-body { margin: 0; font: 15px/1.55 system-ui, "Segoe UI", Arial, sans-serif; background: var(--bg); color: var(--ink); }
-a { color: var(--accent); text-decoration: none; } a:hover { text-decoration: underline; }
+html { scroll-behavior: smooth; scroll-padding-top: 70px; }
+body { margin: 0; font: 16px/1.6 system-ui, "Segoe UI", Arial, sans-serif; color: var(--on-page);
+  background: var(--page) radial-gradient(var(--dots) 1.5px, transparent 1.5px) 0 0 / 18px 18px; }
+a { color: #9cc0ff; text-decoration: none; } a:hover { text-decoration: underline; }
 img { max-width: 100%; display: block; }
-.wrap { max-width: 1160px; margin: 0 auto; padding: 0 16px; }
+.wrap { max-width: 1160px; margin: 0 auto; padding: 0 18px; }
 
-/* header: like the editor's */
-header { position: sticky; top: 0; z-index: 10; background: var(--panel); border-bottom: 1px solid var(--line); }
-header .wrap { display: flex; align-items: center; gap: 14px; height: 56px; }
-.brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 16px; color: var(--ink); white-space: nowrap; }
-.brand img { width: 26px; height: 26px; }
-header nav { display: flex; gap: 2px; margin-left: auto; }
-header nav a { color: var(--ink); padding: 6px 11px; border-radius: 8px; font-size: 14px; }
-header nav a:hover { background: var(--bg); text-decoration: none; }
-.btn { display: inline-flex; align-items: center; gap: 8px; font: inherit; font-weight: 600; padding: 8px 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--ink); cursor: pointer; white-space: nowrap; }
-.btn:hover { border-color: var(--accent); text-decoration: none; }
-.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-.btn.primary:hover { filter: brightness(1.08); }
-.btn.big { font-size: 17px; padding: 13px 24px; border-radius: 10px; }
-header .btn { padding: 6px 14px; }
+/* the message window: light fill, blue line, dark line */
+.box, .panel, .gifs figcaption, .pick .menu, #notes { background: var(--box); color: var(--ink); border-radius: 6px;
+  box-shadow: 0 0 0 3px var(--frame), 0 0 0 6px var(--frame-dark), 6px 9px 0 3px rgba(0,0,0,.35); }
+.panel { padding: 18px 20px; }
+.panel p, .panel li { color: var(--ink-2); }
+.panel b, .panel h3 { color: var(--ink); }
+.panel a { color: #2f62c4; }
 
-/* the version picker under the download and "try it" buttons */
+/* a menu row: the red cursor shows on the chosen row */
+.opt, .btn { position: relative; display: inline-flex; align-items: center; gap: 8px; font: 17px/1.2 var(--text); color: var(--ink);
+  background: var(--box); border: 0; border-radius: 4px; padding: 9px 16px 9px 30px; cursor: pointer; white-space: nowrap; text-decoration: none;
+  box-shadow: 0 0 0 2px var(--frame), 0 0 0 4px var(--frame-dark), 4px 5px 0 2px rgba(0,0,0,.35); }
+.btn::before, .opt::before { content: '▶'; position: absolute; inset-inline-start: 10px; font-size: 12px; color: var(--cursor); visibility: hidden; }
+.btn:hover, .btn:focus-visible, details[open] > .btn { text-decoration: none; background: var(--sel); }
+.btn:hover::before, .btn:focus-visible::before, details[open] > .btn::before, .btn.primary::before { visibility: visible; }
+.btn:active { transform: translate(2px, 2px); box-shadow: 0 0 0 2px var(--frame), 0 0 0 4px var(--frame-dark); }
+.btn:focus-visible { outline: 3px solid var(--ember); outline-offset: 6px; }
+.btn.primary { background: var(--ember); color: #1b1f3b; }
+.btn.primary::before { color: #1b1f3b; }
+.btn.primary:hover, details[open] > .btn.primary { background: #ffa65c; }
+.btn.big { font-size: 19px; padding: 12px 22px 12px 34px; }
+.btn.big::before { inset-inline-start: 13px; }
+.caret { font-size: .7em; opacity: .8; transition: transform .15s; }
+
+/* header */
+header { position: sticky; top: 0; z-index: 10; background: var(--page-2); box-shadow: 0 3px 0 var(--frame-dark), 0 6px 0 var(--frame); }
+header .wrap { display: flex; align-items: center; gap: 14px; height: 58px; }
+.brand { display: flex; align-items: center; gap: 9px; font: 500 21px var(--pixel); color: var(--on-page); white-space: nowrap; }
+.brand:hover { text-decoration: none; }
+.brand img { width: 28px; height: 28px; image-rendering: pixelated; }
+header nav { display: flex; gap: 2px; margin-inline-start: auto; }
+header nav a { position: relative; color: var(--on-page); padding: 6px 10px 6px 20px; font: 15px var(--text); }
+header nav a::before { content: '▶'; position: absolute; inset-inline-start: 4px; top: 9px; font-size: 10px; color: var(--ember); visibility: hidden; }
+header nav a:hover { text-decoration: none; } header nav a:hover::before { visibility: visible; }
+header .btn { font-size: 15px; padding: 6px 14px 6px 26px; }
+header .btn::before { inset-inline-start: 9px; font-size: 10px; }
+
+/* the version picker: a choice window under the button */
 .pick { position: relative; display: inline-block; }
 .pick > summary { list-style: none; }
 .pick > summary::-webkit-details-marker { display: none; }
-.pick > summary .caret { font-size: .7em; opacity: .8; transition: transform .15s; }
 .pick[open] > summary .caret { transform: rotate(180deg); }
-.pick .menu { position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%); z-index: 30; width: 340px; max-width: calc(100vw - 24px);
-  background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 6px; box-shadow: 0 18px 44px rgba(0,0,0,.4); text-align: left; }
+.pick .menu { position: absolute; top: calc(100% + 16px); left: 50%; transform: translateX(-50%); z-index: 30; width: 350px; max-width: calc(100vw - 30px); padding: 8px; text-align: start; }
 header .pick .menu, .pick.right .menu { left: auto; right: 0; transform: none; }
-.pick .menu a { display: flex; gap: 12px; align-items: flex-start; padding: 10px 12px; border-radius: 9px; color: var(--ink); }
-.pick .menu a:hover { background: var(--sel); text-decoration: none; }
-.pick .menu b { display: block; font-size: 15px; }
-.pick .menu span.d { display: block; color: var(--muted); font-size: 13px; font-weight: 400; line-height: 1.4; white-space: normal; }
-.tag { flex: none; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding: 3px 8px; border-radius: 6px; margin-top: 2px; }
-.tag.stable { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
-.tag.beta { background: color-mix(in srgb, var(--ember) 20%, transparent); color: var(--ember); }
+.pick .menu a { position: relative; display: flex; gap: 12px; align-items: flex-start; padding: 10px 12px 10px 28px; border-radius: 4px; color: var(--ink); }
+.pick .menu a::before { content: '▶'; position: absolute; inset-inline-start: 9px; top: 13px; font-size: 11px; color: var(--cursor); visibility: hidden; }
+.pick .menu a:hover, .pick .menu a:focus-visible { background: var(--sel); text-decoration: none; }
+.pick .menu a:hover::before, .pick .menu a:focus-visible::before { visibility: visible; }
+.pick .menu b { display: block; font: 17px var(--text); }
+.pick .menu span.d { display: block; color: var(--ink-2); font-size: 13px; line-height: 1.45; white-space: normal; }
+.tag { flex: none; font: 12px var(--text); letter-spacing: .03em; text-transform: uppercase; padding: 2px 8px; border-radius: 3px; margin-top: 2px; }
+.tag.stable { background: var(--ok); color: #fff; }
+.tag.beta { background: var(--ember); color: #1b1f3b; }
 
-/* hero */
-.hero { padding: 64px 0 40px; text-align: center; }
-.hero h1 { font-size: clamp(34px, 6vw, 56px); line-height: 1.1; margin: 0 0 14px; letter-spacing: -.02em; }
-.hero h1 .fire { color: var(--ember); }
-.hero p.lead { font-size: clamp(17px, 2.2vw, 20px); color: var(--muted); max-width: 680px; margin: 0 auto 28px; }
-.cta { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
-.meta { margin-top: 14px; color: var(--muted); font-size: 13px; display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; }
-.meta b { color: var(--ink); font-weight: 600; }
-.window { margin: 44px auto 0; max-width: 1080px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--panel); box-shadow: 0 24px 60px rgba(0,0,0,.35); }
-.window .bar { display: flex; gap: 6px; padding: 9px 12px; border-bottom: 1px solid var(--line); }
-.window .bar i { width: 11px; height: 11px; border-radius: 50%; background: var(--line); }
+/* hero: one big message window that types its first line */
+.hero { padding: 56px 0 36px; }
+.say { position: relative; max-width: 900px; margin: 0 auto; padding: 26px 34px 30px; }
+.say h1 { font: 500 clamp(32px, 5.4vw, 56px)/1.1 var(--pixel); margin: 0 0 14px; color: var(--ink); min-height: 1.1em; }
+.say h1 .fire { color: var(--ember-ink); }
+.say p.lead { font: clamp(16px, 2vw, 19px)/1.65 var(--text); color: var(--ink); margin: 0; }
+.say .next { position: absolute; inset-inline-end: 22px; bottom: 12px; color: var(--cursor); font-size: 14px; animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { visibility: hidden; } }
+.cta { display: flex; gap: 22px; justify-content: center; flex-wrap: wrap; margin-top: 34px; }
+.meta { margin-top: 22px; color: var(--muted); font: 14px var(--text); display: flex; gap: 18px; justify-content: center; flex-wrap: wrap; }
+.meta b { color: var(--on-page); font-weight: 400; }
+.window { margin: 44px auto 0; max-width: 1080px; background: var(--mat); border-radius: 6px; padding: 10px;
+  box-shadow: 0 0 0 3px var(--frame), 0 0 0 6px var(--frame-dark), 8px 12px 0 4px rgba(0,0,0,.35); }
+.window .bar { font: 13px var(--text); color: var(--muted); padding: 0 4px 8px; }
+.window img { border-radius: 3px; }
 
 /* sections */
-section { padding: 56px 0; }
-.kicker { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 600; margin-bottom: 6px; }
-h2 { font-size: clamp(26px, 3.6vw, 34px); margin: 0 0 10px; letter-spacing: -.01em; }
-.sub { color: var(--muted); margin: 0 0 28px; max-width: 700px; }
+section { padding: 60px 0; }
+.kicker { display: inline-block; font: 15px var(--text); background: var(--ember); color: #1b1f3b; padding: 3px 12px; border-radius: 4px;
+  box-shadow: 0 0 0 3px var(--frame-dark); margin: 0 0 16px 3px; }
+h2 { font: 500 clamp(28px, 3.8vw, 40px)/1.15 var(--pixel); margin: 0 0 10px; color: var(--on-page); }
+.sub { color: var(--muted); margin: 0 0 34px; max-width: 720px; font-size: 17px; }
 
-.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; }
-.grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
-.feature .ic { font-size: 24px; width: 42px; height: 42px; border-radius: 10px; background: var(--sel); display: flex; align-items: center; justify-content: center; margin-bottom: 10px; }
-.feature h3 { margin: 0 0 4px; font-size: 16px; }
-.feature p { margin: 0; color: var(--muted); font-size: 14px; }
+.grid { display: grid; gap: 26px; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
+.feature .ic { width: 46px; height: 46px; border-radius: 4px; background: var(--ember); box-shadow: 0 0 0 3px var(--frame-dark); display: flex; align-items: center; justify-content: center; margin: 3px 0 14px 3px; }
+.feature .ic i, .guide .ic i { width: 28px; height: 28px; background: #1b1f3b; -webkit-mask: var(--i) center / contain no-repeat; mask: var(--i) center / contain no-repeat; }
+.feature h3 { margin: 0 0 4px; font: 500 19px var(--pixel); }
+.feature p { margin: 0; font-size: 14.5px; }
 
-.gifs { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); }
+/* the GIFs: dark screen, message window under it */
+.gifs { display: grid; gap: 34px 28px; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); }
 .gifs figure { margin: 0; }
-.gifs img { border-radius: 10px; border: 1px solid var(--line); width: 100%; height: auto; }
-.gifs figcaption { margin-top: 10px; } .gifs figcaption b { display: block; } .gifs figcaption span { color: var(--muted); font-size: 14px; }
+.gifs img { width: 100%; height: auto; border-radius: 4px; background: var(--mat); padding: 6px;
+  box-shadow: 0 0 0 3px var(--frame), 0 0 0 6px var(--frame-dark); }
+.gifs figcaption { margin-top: 22px; padding: 12px 16px 14px; position: relative; }
+.gifs figcaption b { display: block; font: 500 18px var(--pixel); color: var(--ink); }
+.gifs figcaption span { color: var(--ink-2); font-size: 14.5px; }
 
-.gallery { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
-.shot { margin: 0; cursor: zoom-in; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; transition: transform .15s, border-color .15s; }
-.shot:hover { transform: translateY(-2px); border-color: var(--accent); }
-.shot img { aspect-ratio: 16 / 10; object-fit: cover; object-position: top; width: 100%; height: auto; }
-.shot figcaption { padding: 8px 12px; font-size: 13px; font-weight: 600; }
-#lightbox { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.85); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; cursor: zoom-out; }
-#lightbox img { max-height: calc(100vh - 90px); border-radius: 8px; }
-#lightbox p { color: #fff; margin: 12px 0 0; font-weight: 600; }
+.gallery { display: grid; gap: 26px; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
+.shot { margin: 0; cursor: zoom-in; background: var(--mat); border-radius: 4px; padding: 6px 6px 0; transition: transform .12s;
+  box-shadow: 0 0 0 3px var(--frame), 0 0 0 6px var(--frame-dark); }
+.shot:hover { transform: translate(-2px, -2px); box-shadow: 0 0 0 3px var(--ember), 0 0 0 6px var(--frame-dark); }
+.shot img { aspect-ratio: 16 / 10; object-fit: cover; object-position: top; width: 100%; height: auto; border-radius: 2px; }
+.shot figcaption { padding: 8px 6px 10px; font: 15px var(--text); color: var(--on-page); }
+#lightbox { position: fixed; inset: 0; z-index: 50; background: rgba(10,12,28,.9); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; cursor: zoom-out; }
+#lightbox img { max-height: calc(100vh - 100px); border-radius: 4px; box-shadow: 0 0 0 3px var(--frame), 0 0 0 6px var(--frame-dark); }
+#lightbox p { color: #fff; margin: 16px 0 0; font: 18px var(--text); }
 
-.two { display: grid; gap: 14px; grid-template-columns: 1fr 1fr; }
-.guide { display: flex; align-items: center; gap: 14px; }
-.guide .ic { font-size: 28px; }
-.guide b { display: block; } .guide span { color: var(--muted); font-size: 13px; }
-.notes { max-height: 460px; overflow-y: auto; }
-.notes h3 { margin: 4px 0 4px; font-size: 17px; } .notes h3 small { color: var(--muted); font-weight: 400; font-size: 13px; margin-left: 6px; }
-.notes h4 { margin: 12px 0 4px; font-size: 14px; }
-.notes ul { margin: 4px 0 18px; padding-left: 20px; } .notes li { margin: 3px 0; font-size: 14px; }
-.notes p { font-size: 14px; color: var(--muted); }
-.notes code { font: 12px ui-monospace, monospace; background: var(--bg); padding: 1px 5px; border-radius: 4px; }
+.two { display: grid; gap: 28px; grid-template-columns: 1fr 1fr; }
+.guide { display: flex; align-items: center; gap: 16px; color: var(--ink); }
+.guide:hover { text-decoration: none; background: var(--sel); }
+.guide .ic { width: 50px; height: 50px; flex: none; border-radius: 4px; background: var(--ember); box-shadow: 0 0 0 3px var(--frame-dark); display: flex; align-items: center; justify-content: center; }
+.guide b { display: block; font: 500 19px var(--pixel); } .guide span { color: var(--ink-2); font: 14px var(--text); }
+#notes { max-height: 480px; overflow-y: auto; padding: 18px 20px; }
+.notes h3 { margin: 4px 0 4px; font: 500 20px var(--pixel); color: var(--ink); } .notes h3 small { color: var(--ink-2); font: 13px var(--text); margin-inline-start: 8px; }
+.notes h4 { margin: 12px 0 4px; font: 16px var(--text); color: var(--ink); }
+.notes ul { margin: 4px 0 18px; padding-inline-start: 20px; } .notes li { margin: 3px 0; font-size: 14px; color: var(--ink-2); }
+.notes p { font-size: 14px; color: var(--ink-2); }
+.notes b { color: var(--ink); }
+.notes code, .panel code { font: 12px ui-monospace, monospace; background: #e7e7dc; color: var(--ink); padding: 1px 5px; border-radius: 3px; }
 .req li { margin: 6px 0; }
-.counter { font-size: 40px; font-weight: 800; color: var(--ember); line-height: 1; }
+.req .pick { margin: 10px 18px 6px 4px; }
+.counter { font: 52px var(--text); color: var(--ember-ink); line-height: 1; }
+.req h3 { font: 500 21px var(--pixel); }
 
-footer { border-top: 1px solid var(--line); padding: 28px 0 40px; color: var(--muted); font-size: 13px; }
+footer { box-shadow: 0 -3px 0 var(--frame-dark), 0 -6px 0 var(--frame); background: var(--page-2); padding: 28px 0 40px; color: var(--muted); font-size: 13px; margin-top: 20px; }
 footer .wrap { display: flex; gap: 20px; justify-content: space-between; flex-wrap: wrap; }
+footer a { color: var(--muted); text-decoration: underline; }
 
+@media (prefers-reduced-motion: reduce) { .say .next { animation: none; } html { scroll-behavior: auto; } }
 @media (max-width: 760px) {
   header nav { display: none; }
-  header .btn { margin-left: auto; }
+  header .pick { margin-inline-start: auto; }
   .two { grid-template-columns: 1fr; }
   .gifs { grid-template-columns: 1fr; }
-  section { padding: 40px 0; } .hero { padding: 40px 0 24px; }
+  section { padding: 44px 0; } .hero { padding: 34px 0 20px; }
+  .say { padding: 20px 20px 26px; }
+  .cta { gap: 18px; }
 }
 </style>
 </head>
@@ -124,19 +174,22 @@ footer .wrap { display: flex; gap: 20px; justify-content: space-between; flex-wr
 <header><div class="wrap">
   <a class="brand" href="#"><img src="img/icon.png" alt="">Ember Studio</a>
   <nav><a href="#features">Features</a><a href="#see">See it work</a><a href="#beta">New in the beta</a><a href="#gallery">Gallery</a><a href="#guides">Guides</a><a href="#changes">What's new</a></nav>
-  <details class="pick"><summary class="btn primary">⬇ Download <span class="caret">▼</span></summary><div class="menu"><a class="dl-stable" href="https://github.com/tallavie/Ember-Studio/releases/latest"><span class="tag stable">Stable</span><span><b>Ember Studio <span class="v-stable">0.5.0</span></b><span class="d">Tested and steady. The one to use for your main project.</span></span></a><a class="dl-beta" href="https://github.com/tallavie/Ember-Studio/releases/tag/v0.6.0-beta"><span class="tag beta">Beta</span><span><b>Ember Studio <span class="v-beta">0.6.0</span> Beta</b><span class="d">The newest tools: stamps, a new Pokémon from one picture, the pixel editor and opening other hacks. It may still have bugs, so keep a copy of your ROM.</span></span></a></div></details>
+  <details class="pick"><summary class="btn primary">Download <span class="caret">▼</span></summary><div class="menu"><a class="dl-stable" href="https://github.com/tallavie/Ember-Studio/releases/latest"><span class="tag stable">Stable</span><span><b>Ember Studio <span class="v-stable">0.5.0</span></b><span class="d">Tested and steady. The one to use for your main project.</span></span></a><a class="dl-beta" href="https://github.com/tallavie/Ember-Studio/releases/tag/v0.6.0-beta"><span class="tag beta">Beta</span><span><b>Ember Studio <span class="v-beta">0.6.0</span> Beta</b><span class="d">The newest tools: stamps, a new Pokémon from one picture, the pixel editor and opening other hacks. It may still have bugs, so keep a copy of your ROM.</span></span></a></div></details>
 </div></header>
 
 <div class="hero"><div class="wrap">
-  <h1>Make your own <span class="fire">Pokémon</span> game</h1>
+  <div class="say box">
+  <h1 id="say">Make your own <span class="fire">Pokémon</span> game</h1>
   <p class="lead">Ember Studio is a free editor for building your own game on top of Pokémon FireRed or Emerald: maps, story, animated scenes, Pokémon, trainers, items, move animations, text, graphics and music, with the game running right inside it.</p>
+  <span class="next" aria-hidden="true">▼</span>
+  </div>
   <div class="cta">
-    <details class="pick"><summary class="btn primary big">⬇ Download for Windows <span class="caret">▼</span></summary><div class="menu"><a class="dl-stable" href="https://github.com/tallavie/Ember-Studio/releases/latest"><span class="tag stable">Stable</span><span><b>Ember Studio <span class="v-stable">0.5.0</span></b><span class="d">Tested and steady. The one to use for your main project.</span></span></a><a class="dl-beta" href="https://github.com/tallavie/Ember-Studio/releases/tag/v0.6.0-beta"><span class="tag beta">Beta</span><span><b>Ember Studio <span class="v-beta">0.6.0</span> Beta</b><span class="d">The newest tools: stamps, a new Pokémon from one picture, the pixel editor and opening other hacks. It may still have bugs, so keep a copy of your ROM.</span></span></a></div></details>
-    <details class="pick"><summary class="btn big" title="The editor in your browser: open your own ROM, it stays on your computer">▶ Try it in your browser <span class="caret">▼</span></summary><div class="menu"><a href="app/"><span class="tag stable">Stable</span><span><b>Open <span class="v-stable">0.5.0</span> in the browser</b><span class="d">Tested and steady.</span></span></a><a href="beta/"><span class="tag beta">Beta</span><span><b>Open <span class="v-beta">0.6.0</span> Beta in the browser</b><span class="d">The newest tools, which may still have bugs. It keeps its own autosave.</span></span></a></div></details>
+    <details class="pick"><summary class="btn primary big">Download for Windows <span class="caret">▼</span></summary><div class="menu"><a class="dl-stable" href="https://github.com/tallavie/Ember-Studio/releases/latest"><span class="tag stable">Stable</span><span><b>Ember Studio <span class="v-stable">0.5.0</span></b><span class="d">Tested and steady. The one to use for your main project.</span></span></a><a class="dl-beta" href="https://github.com/tallavie/Ember-Studio/releases/tag/v0.6.0-beta"><span class="tag beta">Beta</span><span><b>Ember Studio <span class="v-beta">0.6.0</span> Beta</b><span class="d">The newest tools: stamps, a new Pokémon from one picture, the pixel editor and opening other hacks. It may still have bugs, so keep a copy of your ROM.</span></span></a></div></details>
+    <details class="pick"><summary class="btn big" title="The editor in your browser: open your own ROM, it stays on your computer">Try it in your browser <span class="caret">▼</span></summary><div class="menu"><a href="app/"><span class="tag stable">Stable</span><span><b>Open <span class="v-stable">0.5.0</span> in the browser</b><span class="d">Tested and steady.</span></span></a><a href="beta/"><span class="tag beta">Beta</span><span><b>Open <span class="v-beta">0.6.0</span> Beta in the browser</b><span class="d">The newest tools, which may still have bugs. It keeps its own autosave.</span></span></a></div></details>
     <a class="btn big" href="https://github.com/tallavie/Ember-Studio">View the source</a>
   </div>
   <div class="meta"><span>Stable <b class="v-stable">0.5.0</b></span><span>Beta <b class="v-beta">0.6.0</b></span><span>One file · nothing to install</span><span>Windows 10 / 11</span><span id="dlcount-line" hidden><b id="dlcount-small"></b> <span id="dlword">downloads</span></span></div>
-  <div class="window"><div class="bar"><i></i><i></i><i></i></div><img src="img/world.jpg" alt="The world view of Ember Studio: all the connected maps of the game together" width="1400" height="875"></div>
+  <div class="window"><div class="bar">World view: every map of the game, together</div><img src="img/world.jpg" alt="The world view of Ember Studio: all the connected maps of the game together" width="1400" height="875"></div>
 </div></div>
 
 <section id="features"><div class="wrap">
@@ -144,20 +197,20 @@ footer .wrap { display: flex; gap: 20px; justify-content: space-between; flex-wr
   <h2>Everything in one place</h2>
   <p class="sub">No hex editors, no scripting languages, no ten different tools. You see the game, you click on it and you change it.</p>
   <div class="grid">
-    <div class="panel feature"><div class="ic">🗺</div><h3>Maps and the world</h3><p>Paint maps and see all the connected maps together. Drag them around, resize them, make new ones, and follow doors into houses.</p></div>
-    <div class="panel feature"><div class="ic">👤</div><h3>People, doors and signs</h3><p>Place characters and edit what they say right on the map. Every conversation can open as a chat, with YES / NO branches side by side.</p></div>
-    <div class="panel feature"><div class="ic">📜</div><h3>Story</h3><p>The original story as a timeline, and your own story written with blocks instead of code. "The journey" shows the whole game on one line.</p></div>
-    <div class="panel feature"><div class="ic">🎞</div><h3>Animated scenes</h3><p>Build a story event like an animation: a row for each character, walking, emotes, text, music and battles, all on one timeline.</p></div>
-    <div class="panel feature"><div class="ic">🐾</div><h3>Pokémon and legendaries</h3><p>Stats, types, moves, evolutions and wild Pokémon. Put legendaries anywhere in the world, or turn a battle picture into a sprite.</p></div>
-    <div class="panel feature"><div class="ic">⚔</div><h3>Trainers and moves</h3><p>Teams, levels, items and battle texts for every trainer, their battle pictures and map sprites, plus moves, TMs, HMs and tutors.</p></div>
-    <div class="panel feature"><div class="ic">🎬</div><h3>Move animations</h3><p>Open a FireRed move on a timeline, drag its layers in time, and add your own GIFs, backgrounds and sounds. Then watch it in a real battle with one click.</p></div>
-    <div class="panel feature"><div class="ic">🎒</div><h3>Items and shops</h3><p>What each item does in plain words, with fields to change it. Draw item icons or load a picture, change the gym badges, add new items and stock every shop.</p></div>
-    <div class="panel feature"><div class="ic">💬</div><h3>Text and languages</h3><p>Every line of the game in one place, with a full Hebrew translation, right-to-left text and Hebrew letters in the game fonts.</p></div>
-    <div class="panel feature"><div class="ic">🎨</div><h3>Graphics and music</h3><p>Sprites, characters made from a picture, the title screen, and songs imported from MIDI or a recording.</p></div>
-    <div class="panel feature"><div class="ic">🎮</div><h3>Play inside the editor</h3><p>Start the game from any spot on the map with the built-in mGBA emulator, without leaving the editor.</p></div>
-    <div class="panel feature"><div class="ic">🧭</div><h3>Can the game be finished?</h3><p>The game check walks the whole world like a player would. It tells you whether the league can be reached and where a player would get stuck.</p></div>
-    <div class="panel feature"><div class="ic">🔍</div><h3>Search everything</h3><p>Press Ctrl+K to find any map, Pokémon, trainer, item, move or line of dialogue.</p></div>
-    <div class="panel feature"><div class="ic">📁</div><h3>Projects that fit in Git</h3><p>A project keeps only your changes, never the ROM, so you can share it and work on it with others.</p></div>
+    <div class="panel feature"><div class="ic"><i style="--i:url(img/icons/map.svg)"></i></div><h3>Maps and the world</h3><p>Paint maps and see all the connected maps together. Drag them around, resize them, make new ones, and follow doors into houses.</p></div>
+    <div class="panel feature"><div class="ic"><i style="--i:url(img/icons/users.svg)"></i></div><h3>People, doors and signs</h3><p>Place characters and edit what they say right on the map. Every conversation can open as a chat, with YES / NO branches side by side.</p></div>
+    <div class="panel feature"><div class="ic"><i style="--i:url(img/icons/script.svg)"></i></div><h3>Story</h3><p>The original story as a timeline, and your own story written with blocks instead of code. "The journey" shows the whole game on one line.</p></div>
+    <div class="panel feature"><div class="ic"><i style="--i:url(img/icons/movie.svg)"></i></div><h3>Animated scenes</h3><p>Build a story event like an animation: a row for each character, walking, emotes, text, music and battles, all on one timeline.</p></div>
+    <div class="panel feature"><div class="ic"><i style="--i:url(img/icons/heart.svg)"></i></div><h3>Pokémon and legendaries</h3><p>Stats, types, moves, evolutions and wild Pokémon. Put legendaries anywhere in the world, or turn a battle picture into a sprite.</p></div>
+    <div class="panel feature"><div class="ic"><i style="--i:url(img/icons/zap.svg)"></i></div><h3>Trainers and moves</h3><p>Teams, levels, items and battle texts for every trainer, their battle pictures and map sprites, plus moves, TMs, HMs and tutors.</p></div>
+    <div class="panel feature"><div class="ic"><i style="--i:url(img/icons/play.svg)"></i></div><h3>Move animations</h3><p>Open a FireRed move on a timeline, drag its layers in time, and add your own GIFs, backgrounds and sounds. Then watch it in a real battle with one click.</p></div>
+    <div class="panel feature"><div class="ic"><i style="--i:url(img/icons/shopping-bag.svg)"></i></div><h3>Items and shops</h3><p>What each item does in plain words, with fields to change it. Draw item icons or load a picture, change the gym badges, add new items and stock every shop.</p></div>
+    <div class="panel feature"><div class="ic"><i style="--i:url(img/icons/chat.svg)"></i></div><h3>Text and languages</h3><p>Every line of the game in one place, with a full Hebrew translation, right-to-left text and Hebrew letters in the game fonts.</p></div>
+    <div class="panel feature"><div class="ic"><i style="--i:url(img/icons/paint-bucket.svg)"></i></div><h3>Graphics and music</h3><p>Sprites, characters made from a picture, the title screen, and songs imported from MIDI or a recording.</p></div>
+    <div class="panel feature"><div class="ic"><i style="--i:url(img/icons/gamepad.svg)"></i></div><h3>Play inside the editor</h3><p>Start the game from any spot on the map with the built-in mGBA emulator, without leaving the editor.</p></div>
+    <div class="panel feature"><div class="ic"><i style="--i:url(img/icons/flag.svg)"></i></div><h3>Can the game be finished?</h3><p>The game check walks the whole world like a player would. It tells you whether the league can be reached and where a player would get stuck.</p></div>
+    <div class="panel feature"><div class="ic"><i style="--i:url(img/icons/search.svg)"></i></div><h3>Search everything</h3><p>Press Ctrl+K to find any map, Pokémon, trainer, item, move or line of dialogue.</p></div>
+    <div class="panel feature"><div class="ic"><i style="--i:url(img/icons/git-branch.svg)"></i></div><h3>Projects that fit in Git</h3><p>A project keeps only your changes, never the ROM, so you can share it and work on it with others.</p></div>
   </div>
 </div></section>
 
@@ -186,8 +239,8 @@ footer .wrap { display: flex; gap: 20px; justify-content: space-between; flex-wr
       <figcaption><b>The pixel editor</b><span>Lines, rectangles, ellipses, selections, flip and turn, copy and paste, undo and redo, a see-through colour and one-click background removal. The battle preview changes while you draw, and imported pictures get a preview window.</span></figcaption></figure>
   </div>
   <div class="panel" style="margin-top:18px">
-    <b>Also in the beta</b>
-    <ul style="margin:6px 0 0;padding-left:20px;color:var(--muted);font-size:14px">
+    <b style="font:500 19px var(--pixel)">Also in the beta</b>
+    <ul style="margin:6px 0 0;padding-inline-start:20px;font-size:14.5px">
       <li>Open other people's FireRed and Emerald hacks, with a ROM report: which game and version it is, what kind of hack, and where its tables are.</li>
       <li>Apply IPS, UPS, BPS and xdelta patch files, with a check that the base ROM is the right one.</li>
       <li>Clearer tabs on every Pokémon, trainer and item page.</li>
@@ -219,10 +272,10 @@ footer .wrap { display: flex; gap: 20px; justify-content: space-between; flex-wr
 <section id="guides"><div class="wrap">
   <div class="kicker">Guides</div>
   <h2>Learn it in an evening</h2>
-  <p class="sub">Full guides with a picture for every screen. They also open from the ❓ Guide button inside the editor.</p>
+  <p class="sub">Full guides with a picture for every screen. They also open from the Guide button inside the editor.</p>
   <div class="two">
-    <a class="panel guide" href="https://github.com/tallavie/Ember-Studio/raw/main/docs/Ember-Studio-Guide-en.pdf"><span class="ic">📘</span><div><b>User guide (English)</b><span>PDF</span></div></a>
-    <a class="panel guide" href="https://github.com/tallavie/Ember-Studio/raw/main/docs/Ember-Studio-Guide-he.pdf"><span class="ic">📗</span><div><b>User guide (Hebrew)</b><span>PDF</span></div></a>
+    <a class="panel guide" href="https://github.com/tallavie/Ember-Studio/raw/main/docs/Ember-Studio-Guide-en.pdf"><span class="ic"><i style="--i:url(img/icons/book.svg)"></i></span><div><b>User guide (English)</b><span>PDF</span></div></a>
+    <a class="panel guide" href="https://github.com/tallavie/Ember-Studio/raw/main/docs/Ember-Studio-Guide-he.pdf"><span class="ic"><i style="--i:url(img/icons/book.svg)"></i></span><div><b>User guide (Hebrew)</b><span>PDF</span></div></a>
   </div>
 </div></section>
 
@@ -235,7 +288,7 @@ footer .wrap { display: flex; gap: 20px; justify-content: space-between; flex-wr
       <div class="panel" style="margin-bottom:14px">
         <div class="kicker">Downloads so far</div>
         <div class="counter" id="dlcount">–</div>
-        <p style="color:var(--muted);font-size:13px;margin:8px 0 0">Every version together, counted live by GitHub.</p>
+        <p style="font-size:13px;margin:8px 0 0">Every version together, counted live by GitHub.</p>
       </div>
       <div class="panel req">
         <h3 style="margin-top:0">What you need</h3>
@@ -244,8 +297,8 @@ footer .wrap { display: flex; gap: 20px; justify-content: space-between; flex-wr
           <li>Your own copy of <b>Pokémon FireRed (US) v1.1</b> (CRC <code>84EE4776</code>) or <b>Pokémon Emerald (US)</b>. No ROM is included, and none will be.</li>
           <li>The first time, Windows may warn because the file is not signed: choose <i>More info → Run anyway</i>.</li>
         </ul>
-        <details class="pick"><summary class="btn primary">⬇ Download <span class="caret">▼</span></summary><div class="menu"><a class="dl-stable" href="https://github.com/tallavie/Ember-Studio/releases/latest"><span class="tag stable">Stable</span><span><b>Ember Studio <span class="v-stable">0.5.0</span></b><span class="d">Tested and steady. The one to use for your main project.</span></span></a><a class="dl-beta" href="https://github.com/tallavie/Ember-Studio/releases/tag/v0.6.0-beta"><span class="tag beta">Beta</span><span><b>Ember Studio <span class="v-beta">0.6.0</span> Beta</b><span class="d">The newest tools: stamps, a new Pokémon from one picture, the pixel editor and opening other hacks. It may still have bugs, so keep a copy of your ROM.</span></span></a></div></details>
-        <details class="pick"><summary class="btn">▶ Try it in your browser <span class="caret">▼</span></summary><div class="menu"><a href="app/"><span class="tag stable">Stable</span><span><b>Open <span class="v-stable">0.5.0</span> in the browser</b><span class="d">Tested and steady.</span></span></a><a href="beta/"><span class="tag beta">Beta</span><span><b>Open <span class="v-beta">0.6.0</span> Beta in the browser</b><span class="d">The newest tools, which may still have bugs. It keeps its own autosave.</span></span></a></div></details>
+        <details class="pick"><summary class="btn primary">Download <span class="caret">▼</span></summary><div class="menu"><a class="dl-stable" href="https://github.com/tallavie/Ember-Studio/releases/latest"><span class="tag stable">Stable</span><span><b>Ember Studio <span class="v-stable">0.5.0</span></b><span class="d">Tested and steady. The one to use for your main project.</span></span></a><a class="dl-beta" href="https://github.com/tallavie/Ember-Studio/releases/tag/v0.6.0-beta"><span class="tag beta">Beta</span><span><b>Ember Studio <span class="v-beta">0.6.0</span> Beta</b><span class="d">The newest tools: stamps, a new Pokémon from one picture, the pixel editor and opening other hacks. It may still have bugs, so keep a copy of your ROM.</span></span></a></div></details>
+        <details class="pick"><summary class="btn">Try it in your browser <span class="caret">▼</span></summary><div class="menu"><a href="app/"><span class="tag stable">Stable</span><span><b>Open <span class="v-stable">0.5.0</span> in the browser</b><span class="d">Tested and steady.</span></span></a><a href="beta/"><span class="tag beta">Beta</span><span><b>Open <span class="v-beta">0.6.0</span> Beta in the browser</b><span class="d">The newest tools, which may still have bugs. It keeps its own autosave.</span></span></a></div></details>
         <p style="margin-top:12px">Just want to look first? Try the editor in your browser (<a href="app/">stable</a> or <a href="beta/">beta</a>): open your own ROM (it stays on your computer), edit it and play it there. Projects, <i>Play from here</i> and building need the download.</p>
       </div>
     </div>
@@ -255,6 +308,7 @@ footer .wrap { display: flex; gap: 20px; justify-content: space-between; flex-wr
 <footer><div class="wrap">
   <span>Ember Studio is free and open source (GPL-3.0). The built-in emulator is mGBA (MPL-2.0).</span>
   <span>A fan project, not affiliated with Nintendo, Game Freak or The Pokémon Company.</span>
+  <span>Icons: <a href="https://github.com/halfmage/pixelarticons">pixelarticons</a> (MIT). Fonts: Pixelify Sans and DotGothic16 (OFL).</span>
 </div></footer>
 
 <script>
@@ -321,6 +375,18 @@ const picks = [...document.querySelectorAll('details.pick')];
 picks.forEach(d => d.addEventListener('toggle', () => { if (d.open) picks.forEach(o => { if (o !== d) o.open = false; }); }));
 document.addEventListener('click', e => picks.forEach(d => { if (d.open && !d.contains(e.target)) d.open = false; }));
 document.addEventListener('keydown', e => { if (e.key === 'Escape') picks.forEach(d => { d.open = false; }); });
+
+// the hero window types its first line, like a game message (not when the system asks for less motion)
+(() => {
+  const h = document.getElementById('say');
+  if (!h || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const html = h.innerHTML, text = h.textContent;
+  h.setAttribute('aria-label', text);
+  h.textContent = '';
+  let n = 0;
+  const step = () => { n++; h.textContent = text.slice(0, n); if (n < text.length) setTimeout(step, 45); else h.innerHTML = html; };
+  setTimeout(step, 250);
+})();
 </script>
 </body>
 </html>

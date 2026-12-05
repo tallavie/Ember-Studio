@@ -319,6 +319,12 @@ const TestSuite = (() => {
       assert(crc(r.u8) === crc(keep) && G().mapGroups[d.g].length === groups[d.g], 'undo');
       return list.length + ' buildings (' + pc.count + ' Pokémon Centers)';
     };
+    await test('side bar: every screen but Hebrew gets a picture from the open game', () => {
+      const keys = Object.keys(App.navArtCache || {}), nav = $$('#nav canvas.nav-art').length;
+      assert(keys.length === 12 && nav === 12, keys.length + ' pictures, ' + nav + ' in the side bar');
+      assert(!App.navArtCache.hebrew && /א/.test($('#nav button[data-tab=hebrew] .nav-ic').textContent), 'Hebrew keeps its letter');
+      return keys.length + ' pictures';
+    });
     await test('stamps: the buildings of FireRed, a Pokémon Center with its door into a copied inside', () => stampCheck([3, 0], 2, 12));
     await test('stamps: the same in Emerald', async () => {
       let b = null; try { b = await Host.readFile('Z:/Projects/Pokemon Editor/ROMs/Base/Pokemon - Emerald Version (USA, Europe).gba'); } catch (e) { /* not on this computer */ }

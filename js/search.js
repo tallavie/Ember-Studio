@@ -9,7 +9,7 @@ const Search = (() => {
     if (idx && idxVer === App.romVersion) return idx;
     const out = [], L = App.getLists(), G = App.game, r = App.rom;
     const add = (kind, icon, title, sub, go, extra = '') => out.push({ kind, icon, title, sub, go, key: norm(title + ' ' + sub + ' ' + extra) });
-    for (const [k, [label]] of Object.entries(App.tabs)) add('screen', App.navIcons[k] || '•', T(label.replace(/^\p{Extended_Pictographic}\s*/u, '')), T('Screen'), () => App.show(k), label);
+    for (const [k, [label]] of Object.entries(App.tabs)) add('screen', App.navIcon(k), T(label.replace(/^\p{Extended_Pictographic}\s*/u, '')), T('Screen'), () => App.show(k), label);
     add('screen', '🐉', T('Legendaries in the world'), T('Screen'), () => { PokemonTab.legends(); App.show('pokemon'); });
     add('screen', '🌍', T('World view (all connected maps)'), T('Screen'), () => { App.show('maps'); MapsTab.api.openWorld(); });
     G.mapGroups.forEach((maps, g) => maps.forEach((hp, n) => add('map', '🗺', Game.mapName(r, G, r.u8[hp + 20]) + ' ' + g + '.' + n, T('Map'), () => { App.show('maps'); MapsTab.api.open(g, n); }, g + '.' + n)));

@@ -24,6 +24,51 @@ const App = {
   navGroups: [[null, ['home']], ['World', ['maps']], ['Story & text', ['story', 'text']], ['Characters', ['pokemon', 'trainers']], ['Things', ['items', 'moves']],
     ['Look & sound', ['graphics', 'music', 'hebrew']], ['Check', ['doctor', 'hackreport']]],
   navIcons: { home: '🏠', maps: '🗺', story: '📖', text: '💬', pokemon: '🐾', trainers: '🧢', items: '🎒', moves: '⚔', graphics: '🎨', music: '🎵', hebrew: 'א', doctor: '🩺', hackreport: '🔎' },
+  // with a game open the screens get pictures from that game: an item icon (or a Pokémon's menu icon) each, read from the
+  // ROM itself, so no game art ships with the editor. A picture is used only if it is the one expected (FNV-1a of its
+  // tiles; a hack may have put another item in that slot), else the next choice, else the emoji above
+  navArt: { home: [[4, 0x2b49a749]], maps: [[376, 0x1da9609c], [361, 0x075608c4]], story: [[363, 0x55bb1968]], text: [[274, 0xf01f8646]],
+    pokemon: [['mon', 25, 0x31ff20cf]], trainers: [[362, 0xc19c4461]], items: [[13, 0x06e01412]], moves: [[364, 0xcc3594ff]],
+    graphics: [[132, 0xfddd9a6b]], music: [[350, 0x10f3ab62]], doctor: [[19, 0xe79da18b]], hackreport: [[261, 0xa2996e1a]] },
+  navArtCache: null,
+  navArtLoad() {
+    const out = {}, r = this.rom, g = this.game, o = g && g.offsets;
+    const fnv = a => { let x = 0x811c9dc5; for (let i = 0; i < a.length; i++) x = Math.imul(x ^ a[i], 0x01000193) >>> 0; return x; };
+    const draw = (px, w, hh, pal) => { const c = h('canvas', { width: w, height: hh }); c.getContext('2d').putImageData(Gfx.toImageData(px, w, hh, pal, true), 0, 0); return c; };
+    const item = (i, want) => {
+      if (!(o.itemIcons >= 0) || i >= (g.itemsCount || 0)) return null;
+      const gd = LZ.decompress(r.u8, r.ptr(o.itemIcons + i * 8)), pd = LZ.decompress(r.u8, r.ptr(o.itemIcons + i * 8 + 4));
+      if (!gd || !pd || gd.data.length < 288 || fnv(gd.data.subarray(0, 288)) !== want) return null;
+      return draw(Gfx.tilesToPixels(gd.data, 24, 24), 24, 24, Gfx.readPal(pd.data, 0));
+    };
+    const mon = (sp, want) => {                       // the 32x32 menu icon, cut to its picture and centred in 24x24
+      if (!(o.iconTable >= 0) || !(o.iconPalIdx >= 0) || !(o.iconPals >= 0)) return null;
+      const p = r.ptr(o.iconTable + sp * 4); if (p < 0 || fnv(r.u8.subarray(p, p + 0x200)) !== want) return null;
+      const px = Gfx.tilesToPixels(r.u8.subarray(p, p + 0x200), 32, 32), pal = Gfx.readPal(r.u8, o.iconPals + Math.min(2, r.u8[o.iconPalIdx + sp]) * 32);
+      let x0 = 32, y0 = 32, x1 = -1, y1 = -1;
+      for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) if (px[y * 32 + x]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+      if (x1 < 0 || x1 - x0 > 23 || y1 - y0 > 23) return null;
+      const c = h('canvas', { width: 24, height: 24 }), w = x1 - x0 + 1, hh = y1 - y0 + 1;
+      c.getContext('2d').drawImage(draw(px, 32, 32, pal), x0, y0, w, hh, 12 - (w >> 1), 12 - (hh >> 1), w, hh);
+      return c;
+    };
+    for (const [k, choices] of Object.entries(this.navArt)) {
+      for (const c of choices) {
+        let cv = null; try { cv = c[0] === 'mon' ? mon(c[1], c[2]) : item(c[0], c[1]); } catch (e) { cv = null; }
+        if (cv) { out[k] = cv; break; }
+      }
+    }
+    this.navArtCache = out;
+  },
+  // the icon of a screen: the game's picture (a fresh copy, for the side bar or the search list) or the emoji
+  navIcon(k) {
+    const cv = this.navArtCache && this.navArtCache[k];
+    if (!cv) return this.navIcons[k] || '•';
+    const c = h('canvas', { width: 24, height: 24, class: 'pixel nav-art' }); c.getContext('2d').drawImage(cv, 0, 0); return c;
+  },
+  navArtApply() {
+    $$('#nav button[data-tab]').forEach(b => { const s = b.querySelector('.nav-ic'); if (s) s.replaceChildren(this.navIcon(b.dataset.tab)); });
+  },
   show(tab) {
     this.tab = tab;
     $$('#nav button').forEach(b => b.classList.toggle('sel', b.dataset.tab === tab));
@@ -80,6 +125,8 @@ const App = {
     this.romVersion++;
     rom.onChange(() => { this.romVersion++; this.dirtyUI(); this.scheduleAutosave(); });
     $('#romname').textContent = (opts.project ? '' : name + ' — ') + this.game.name + (rom.readOnly ? ' — 🔒 ' + T('view only') : '');
+    try { this.navArtLoad(); } catch (e) { console.warn(e); this.navArtCache = null; }
+    this.navArtApply();
     $$('.needrom').forEach(b => b.disabled = false);
     this.show(this.tab === 'home' ? 'home' : this.tab);
   },

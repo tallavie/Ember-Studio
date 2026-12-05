@@ -21,6 +21,7 @@ main { padding: 12px 14px 60px; flex: 1; min-width: 0; }
 #side #nav button:hover:not(:disabled) { background: var(--bg); }
 #side #nav button.sel { background: var(--sel); color: var(--accent); font-weight: 600; }
 #side .nav-ic { width: 22px; text-align: center; font-size: 16px; flex: none; }
+.nav-ic .nav-art, .sr-ic .nav-art { width: 24px; height: 24px; display: block; margin: -3px auto; }   /* a screen's picture from the open game */
 #side.folded { width: 56px; }
 #side.folded .nav-label, #side.folded .nav-group { display: none; }
 #side.folded .nav-group + button { margin-top: 10px; }

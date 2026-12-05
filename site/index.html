@@ -40,6 +40,23 @@ header nav a:hover { background: var(--bg); text-decoration: none; }
 .btn.big { font-size: 17px; padding: 13px 24px; border-radius: 10px; }
 header .btn { padding: 6px 14px; }
 
+/* the version picker under the download and "try it" buttons */
+.pick { position: relative; display: inline-block; }
+.pick > summary { list-style: none; }
+.pick > summary::-webkit-details-marker { display: none; }
+.pick > summary .caret { font-size: .7em; opacity: .8; transition: transform .15s; }
+.pick[open] > summary .caret { transform: rotate(180deg); }
+.pick .menu { position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%); z-index: 30; width: 340px; max-width: calc(100vw - 24px);
+  background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 6px; box-shadow: 0 18px 44px rgba(0,0,0,.4); text-align: left; }
+header .pick .menu, .pick.right .menu { left: auto; right: 0; transform: none; }
+.pick .menu a { display: flex; gap: 12px; align-items: flex-start; padding: 10px 12px; border-radius: 9px; color: var(--ink); }
+.pick .menu a:hover { background: var(--sel); text-decoration: none; }
+.pick .menu b { display: block; font-size: 15px; }
+.pick .menu span.d { display: block; color: var(--muted); font-size: 13px; font-weight: 400; line-height: 1.4; white-space: normal; }
+.tag { flex: none; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding: 3px 8px; border-radius: 6px; margin-top: 2px; }
+.tag.stable { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
+.tag.beta { background: color-mix(in srgb, var(--ember) 20%, transparent); color: var(--ember); }
+
 /* hero */
 .hero { padding: 64px 0 40px; text-align: center; }
 .hero h1 { font-size: clamp(34px, 6vw, 56px); line-height: 1.1; margin: 0 0 14px; letter-spacing: -.02em; }
@@ -106,19 +123,19 @@ footer .wrap { display: flex; gap: 20px; justify-content: space-between; flex-wr
 <body>
 <header><div class="wrap">
   <a class="brand" href="#"><img src="img/icon.png" alt="">Ember Studio</a>
-  <nav><a href="#features">Features</a><a href="#see">See it work</a><a href="#gallery">Gallery</a><a href="#guides">Guides</a><a href="#changes">What's new</a></nav>
-  <a class="btn primary dl" href="https://github.com/tallavie/Ember-Studio/releases/latest">⬇ Download</a>
+  <nav><a href="#features">Features</a><a href="#see">See it work</a><a href="#beta">New in the beta</a><a href="#gallery">Gallery</a><a href="#guides">Guides</a><a href="#changes">What's new</a></nav>
+  <details class="pick"><summary class="btn primary">⬇ Download <span class="caret">▼</span></summary><div class="menu"><a class="dl-stable" href="https://github.com/tallavie/Ember-Studio/releases/latest"><span class="tag stable">Stable</span><span><b>Ember Studio <span class="v-stable">0.5.0</span></b><span class="d">Tested and steady. The one to use for your main project.</span></span></a><a class="dl-beta" href="https://github.com/tallavie/Ember-Studio/releases/tag/v0.6.0-beta"><span class="tag beta">Beta</span><span><b>Ember Studio <span class="v-beta">0.6.0</span> Beta</b><span class="d">The newest tools: stamps, a new Pokémon from one picture, the pixel editor and opening other hacks. It may still have bugs, so keep a copy of your ROM.</span></span></a></div></details>
 </div></header>
 
 <div class="hero"><div class="wrap">
   <h1>Make your own <span class="fire">Pokémon</span> game</h1>
   <p class="lead">Ember Studio is a free editor for building your own game on top of Pokémon FireRed or Emerald: maps, story, animated scenes, Pokémon, trainers, items, move animations, text, graphics and music, with the game running right inside it.</p>
   <div class="cta">
-    <a class="btn primary big dl" href="https://github.com/tallavie/Ember-Studio/releases/latest">⬇ Download for Windows</a>
-    <a class="btn big" href="app/" title="The editor in your browser: open your own ROM, it stays on your computer">▶ Try it in your browser</a>
+    <details class="pick"><summary class="btn primary big">⬇ Download for Windows <span class="caret">▼</span></summary><div class="menu"><a class="dl-stable" href="https://github.com/tallavie/Ember-Studio/releases/latest"><span class="tag stable">Stable</span><span><b>Ember Studio <span class="v-stable">0.5.0</span></b><span class="d">Tested and steady. The one to use for your main project.</span></span></a><a class="dl-beta" href="https://github.com/tallavie/Ember-Studio/releases/tag/v0.6.0-beta"><span class="tag beta">Beta</span><span><b>Ember Studio <span class="v-beta">0.6.0</span> Beta</b><span class="d">The newest tools: stamps, a new Pokémon from one picture, the pixel editor and opening other hacks. It may still have bugs, so keep a copy of your ROM.</span></span></a></div></details>
+    <details class="pick"><summary class="btn big" title="The editor in your browser: open your own ROM, it stays on your computer">▶ Try it in your browser <span class="caret">▼</span></summary><div class="menu"><a href="app/"><span class="tag stable">Stable</span><span><b>Open <span class="v-stable">0.5.0</span> in the browser</b><span class="d">Tested and steady.</span></span></a><a href="beta/"><span class="tag beta">Beta</span><span><b>Open <span class="v-beta">0.6.0</span> Beta in the browser</b><span class="d">The newest tools, which may still have bugs. It keeps its own autosave.</span></span></a></div></details>
     <a class="btn big" href="https://github.com/tallavie/Ember-Studio">View the source</a>
   </div>
-  <div class="meta"><span>Version <b id="ver">0.5.0</b></span><span>One file · nothing to install</span><span>Windows 10 / 11</span><span id="dlcount-line" hidden><b id="dlcount-small"></b> <span id="dlword">downloads</span></span></div>
+  <div class="meta"><span>Stable <b class="v-stable">0.5.0</b></span><span>Beta <b class="v-beta">0.6.0</b></span><span>One file · nothing to install</span><span>Windows 10 / 11</span><span id="dlcount-line" hidden><b id="dlcount-small"></b> <span id="dlword">downloads</span></span></div>
   <div class="window"><div class="bar"><i></i><i></i><i></i></div><img src="img/world.jpg" alt="The world view of Ember Studio: all the connected maps of the game together" width="1400" height="875"></div>
 </div></div>
 
@@ -153,6 +170,28 @@ footer .wrap { display: flex; gap: 20px; justify-content: space-between; flex-wr
       <figcaption><b>Make a new map</b><span>Drag a rectangle on the empty area, give it a name and press Create. It connects to the map it touches.</span></figcaption></figure>
     <figure><img src="img/world-connect.gif" alt="Disconnecting and connecting maps in the world view" loading="lazy" width="960" height="690">
       <figcaption><b>Disconnect and connect</b><span>Grab a map by its name and drag it away to cut the connection. Drag it back until it touches to join it again.</span></figcaption></figure>
+  </div>
+</div></section>
+
+<section id="beta"><div class="wrap">
+  <div class="kicker">New in 0.6.0 Beta</div>
+  <h2>Faster ways to build</h2>
+  <p class="sub">Whole buildings in one click, a new Pokémon from one picture, and a real pixel editor. Download the beta or open it in your browser to try them.</p>
+  <div class="gifs">
+    <figure><img src="img/stamps.gif" alt="Placing a Pokémon Center with a stamp" loading="lazy" width="900" height="562">
+      <figcaption><b>Stamps</b><span>Pick a house or a Pokémon Center from the game, or save your own piece of a map, and click it onto any map. Its door works at once and leads to its own copy of the inside.</span></figcaption></figure>
+    <figure><img src="img/new-pokemon.gif" alt="Making a new Pokémon with the wizard" loading="lazy" width="900" height="562">
+      <figcaption><b>A new Pokémon from one picture</b><span>Choose a picture, a name and a type. The wizard finds a free slot and makes the front, back, icon and shiny colours. Stats and moves come from similar Pokémon, and everything can be changed.</span></figcaption></figure>
+    <figure><img src="img/pixel-editor.gif" alt="The pixel editor with the battle preview" loading="lazy" width="900" height="851">
+      <figcaption><b>The pixel editor</b><span>Lines, rectangles, ellipses, selections, flip and turn, copy and paste, undo and redo, a see-through colour and one-click background removal. The battle preview changes while you draw, and imported pictures get a preview window.</span></figcaption></figure>
+  </div>
+  <div class="panel" style="margin-top:18px">
+    <b>Also in the beta</b>
+    <ul style="margin:6px 0 0;padding-left:20px;color:var(--muted);font-size:14px">
+      <li>Open other people's FireRed and Emerald hacks, with a ROM report: which game and version it is, what kind of hack, and where its tables are.</li>
+      <li>Apply IPS, UPS, BPS and xdelta patch files, with a check that the base ROM is the right one.</li>
+      <li>Clearer tabs on every Pokémon, trainer and item page.</li>
+    </ul>
   </div>
 </div></section>
 
@@ -205,8 +244,9 @@ footer .wrap { display: flex; gap: 20px; justify-content: space-between; flex-wr
           <li>Your own copy of <b>Pokémon FireRed (US) v1.1</b> (CRC <code>84EE4776</code>) or <b>Pokémon Emerald (US)</b>. No ROM is included, and none will be.</li>
           <li>The first time, Windows may warn because the file is not signed: choose <i>More info → Run anyway</i>.</li>
         </ul>
-        <a class="btn primary dl" href="https://github.com/tallavie/Ember-Studio/releases/latest">⬇ Download the latest version</a>
-        <p style="margin-top:12px">Just want to look first? <a href="app/">Try the editor in your browser</a>: open your own ROM (it stays on your computer), edit it and play it there. Projects, <i>Play from here</i> and building need the download.</p>
+        <details class="pick"><summary class="btn primary">⬇ Download <span class="caret">▼</span></summary><div class="menu"><a class="dl-stable" href="https://github.com/tallavie/Ember-Studio/releases/latest"><span class="tag stable">Stable</span><span><b>Ember Studio <span class="v-stable">0.5.0</span></b><span class="d">Tested and steady. The one to use for your main project.</span></span></a><a class="dl-beta" href="https://github.com/tallavie/Ember-Studio/releases/tag/v0.6.0-beta"><span class="tag beta">Beta</span><span><b>Ember Studio <span class="v-beta">0.6.0</span> Beta</b><span class="d">The newest tools: stamps, a new Pokémon from one picture, the pixel editor and opening other hacks. It may still have bugs, so keep a copy of your ROM.</span></span></a></div></details>
+        <details class="pick"><summary class="btn">▶ Try it in your browser <span class="caret">▼</span></summary><div class="menu"><a href="app/"><span class="tag stable">Stable</span><span><b>Open <span class="v-stable">0.5.0</span> in the browser</b><span class="d">Tested and steady.</span></span></a><a href="beta/"><span class="tag beta">Beta</span><span><b>Open <span class="v-beta">0.6.0</span> Beta in the browser</b><span class="d">The newest tools, which may still have bugs. It keeps its own autosave.</span></span></a></div></details>
+        <p style="margin-top:12px">Just want to look first? Try the editor in your browser (<a href="app/">stable</a> or <a href="beta/">beta</a>): open your own ROM (it stays on your computer), edit it and play it there. Projects, <i>Play from here</i> and building need the download.</p>
       </div>
     </div>
   </div>
@@ -259,16 +299,28 @@ fetch(`https://api.github.com/repos/${REPO}/releases`).then(r => r.ok ? r.json()
   document.getElementById('dlcount-small').textContent = total.toLocaleString('en');
   document.getElementById('dlword').textContent = total === 1 ? 'download' : 'downloads';
   document.getElementById('dlcount-line').hidden = false;
-  if (rels[0]) document.getElementById('ver').textContent = rels[0].tag_name.replace(/^v/, '');
-  // the download buttons: the EXE of the newest release (its name has the version in it, e.g. EmberStudio-0.4.0.exe)
-  const exe = rels.length && rels[0].assets.find(a => /\.exe$/i.test(a.name));
-  if (exe) document.querySelectorAll('a.dl').forEach(a => { a.href = exe.browser_download_url; });
+  // the two versions: Stable = the newest release that is not a prerelease, Beta = the newest prerelease (if it is newer)
+  const live = rels.filter(r => !r.draft), stable = live.find(r => !r.prerelease), beta = live.find(r => r.prerelease);
+  const ver = r => r.tag_name.replace(/^v/, '').replace(/-beta.*$/i, '');
+  for (const [r, k] of [[stable, 'stable'], [beta, 'beta']]) {
+    if (!r) continue;
+    document.querySelectorAll('.v-' + k).forEach(e => { e.textContent = ver(r); });
+    // the download buttons: the EXE of that release (its name has the version in it, e.g. EmberStudio-0.5.0.exe)
+    const exe = r.assets.find(a => /\.exe$/i.test(a.name));
+    if (exe) document.querySelectorAll('a.dl-' + k).forEach(a => { a.href = exe.browser_download_url; });
+  }
   document.getElementById('notes').innerHTML = rels.map(r =>
-    `<h3>${esc(r.name || r.tag_name)}<small>${new Date(r.published_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</small></h3>` +
+    `<h3>${esc(r.name || r.tag_name)}${r.prerelease ? ' <span class="tag beta">Beta</span>' : ''}<small>${new Date(r.published_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</small></h3>` +
     md((r.body || '').replace(/^[\s\S]*?(?=^### )/m, '').split(/^### Guides/m)[0])).join('');
 }).catch(() => {
   document.getElementById('notes').innerHTML = `<p>The version history is on <a href="https://github.com/${REPO}/releases">the Releases page</a>.</p>`;
 });
+
+// one version menu open at a time; a click elsewhere or Escape closes it
+const picks = [...document.querySelectorAll('details.pick')];
+picks.forEach(d => d.addEventListener('toggle', () => { if (d.open) picks.forEach(o => { if (o !== d) o.open = false; }); }));
+document.addEventListener('click', e => picks.forEach(d => { if (d.open && !d.contains(e.target)) d.open = false; }));
+document.addEventListener('keydown', e => { if (e.key === 'Escape') picks.forEach(d => { d.open = false; }); });
 </script>
 </body>
 </html>

@@ -365,24 +365,26 @@ const MapsTab = (() => {
     return box;
   }
 
-  // sub-tabs: the single-map editor and the world view (js/world.js)
-  let view = 'editor';
+  // sub-tabs: the world view (js/world.js) is the maps screen, with the list of every map beside it; the blocks and
+  // tiles of the selected map. (The single-map editor above stays: the world view's side panels are made by it.)
+  let view = 'world';
+  const fromWorld = () => { const k = WorldTab.active(); if (k) [selGroup, selMap] = k.split('.').map(Number); };
   function renderTab(root) {
     root.innerHTML = '';
     const body = h('div');
     root.append(h('div', { class: 'tabs' },
-      h('button', { class: view === 'editor' ? 'sel' : '', onclick: () => { view = 'editor'; renderTab(root); } }, '🗺 Map editor'),
       h('button', { class: view === 'world' ? 'sel' : '', onclick: () => { view = 'world'; renderTab(root); } }, '🌍 World view (all connected maps)'),
-      h('button', { class: view === 'tiles' ? 'sel' : '', onclick: () => { TilesetTab.open(selGroup, selMap); view = 'tiles'; renderTab(root); } }, '🧱 Blocks & tiles')), body);
-    if (view === 'world') WorldTab.render(body); else if (view === 'tiles') TilesetTab.render(body); else render(body);
+      h('button', { class: view === 'tiles' ? 'sel' : '', onclick: () => { fromWorld(); TilesetTab.open(selGroup, selMap); view = 'tiles'; renderTab(root); } }, '🧱 Blocks & tiles')), body);
+    if (view === 'tiles') TilesetTab.render(body); else WorldTab.render(body);
   }
   const setEvXYRaw = (e, x, y) => { const o = e.off + (e.kind === 'obj' ? 4 : 0), u = App.rom.u8; u[o] = x & 255; u[o + 1] = (x >> 8) & 255; u[o + 2] = y & 255; u[o + 3] = (y >> 8) & 255; };
   return { render: renderTab, reset: keep => { cur = null; tsCache.clear(); mtCache.clear(); if (typeof WorldTab !== 'undefined') WorldTab.reset(keep); },
     api: { loadMap, metatileCanvas, readEvents, evXY, setEvXY, setEvXYRaw, collisionCell, COLL_LEGEND, addEvent, deleteEvent,
-      open: (g, n, sel) => { selGroup = g; selMap = n; cur = null; view = 'editor'; if (sel) pendingSel = sel; App.show('maps'); },
+      // a map from anywhere (search, "show on the map"): the world view, that map selected (and an object, if given)
+      open: (g, n, sel) => { selGroup = g; selMap = n; view = 'world'; WorldTab.goTo(g + '.' + n, sel); App.show('maps'); },
       openWorld: () => { view = 'world'; App.show('maps'); },
       openTiles: (g, n) => { TilesetTab.open(g, n); view = 'tiles'; App.show('maps'); },
-      setMode: m => { mode = m; if (m === 'coll') showColl = true; App.show('maps'); },
+      setMode: m => { WorldTab.setMode(m); view = 'world'; App.show('maps'); },
       // the map editor's panels for any map (used by the world view's side panel)
       eventPanelFor(g, n, ev, redraw, rerender) { cur = loadMap(g, n); selEvent = ev ? Object.values(cur.events).flat().find(q => q.off === ev.off) || null : null; return eventPanel(redraw, rerender, { noAdd: true }); },
       selectedEvent: () => selEvent,

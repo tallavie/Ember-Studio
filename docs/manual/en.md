@@ -154,7 +154,7 @@ The tabs, one for each part of the game:
 | **Trainers** | Every trainer and gym leader and their teams. |
 | **Items & shops** | Items, prices, descriptions and what every shop sells. |
 | **Moves** | Moves, TMs and HMs, and move tutors. |
-| **Maps & Wild** | The map editor, the world view, wild Pokémon, and blocks & tiles. |
+| **Maps & Wild** | The world of your game: maps, wild Pokémon, and blocks & tiles. |
 | **📖 Story** | The storyline, step by step. |
 | **Graphics** | Pokémon pictures, characters from a picture, and the title screen. |
 | **Music** | Which song plays where, and importing music. |
@@ -175,82 +175,96 @@ The tabs, one for each part of the game:
 
 # Maps
 
-The **Maps & Wild** tab has three views at the top: **Map editor**, **World view** (all connected maps together) and **Blocks & tiles**.
+The **Maps & Wild** tab opens on the **🌍 World view**: all the maps that connect to each other, laid out the way they are in the game. On the left is the list of every map, and on the side a panel with the selected map. The second tab at the top, **🧱 Blocks & tiles**, is for the blocks the maps are made of.
 
-![The map editor](img/en/map-editor.png)
+![The maps screen](img/en/map-editor.png)
 
 ## Finding a map
 
-The list on the side shows every map in the game, by number and name, for example *3.0 Pallet Town*. Type in the box above the list to filter it. The numbers are *group.map*: group 3 is the outdoor towns and routes, and the other groups are mostly buildings and caves.
+The list on the left shows every map in the game, by number and name, for example *3.0 Pallet Town*. Type in the box above the list to filter it. The numbers are *group.map*: group 3 is the outdoor towns and routes, and the other groups are mostly buildings and caves.
+
+- Click a map that is part of the world, and the view moves to it and selects it.
+- Click a map that is not connected to the world (the inside of a house, a cave, a gym), and it is shown on its own. Pick a town or a route in the list to go back to the world.
+- **◀** folds the list away to give the map more room, and **☰** brings it back.
+
+Every tool works the same way whichever map you pick: painting, collision, objects, the header, wild Pokémon and ▶ Play from here.
+
+## The tool windows
+
+The buttons in the side panel (**🖌 Blocks**, **🏠 Stamps**, **⛔ Collision**, **👤 Objects**, **⚙ Header**, **🌿 Wild**) open small windows that float over the map, like windows in Windows:
+
+- **Move** a window by dragging its title bar, and **resize** it from its bottom corner. Ember Studio remembers where you put each window.
+- **🖌 Blocks**, **🏠 Stamps**, **⛔ Collision** and **👤 Objects** are tools: one of them is open at a time, and while it is open the map is in that mode (painting, collision or objects). The modes in the toolbar above the map (**🖌 Paint**, **⛔ Collision**, **👤 People & doors**) open the same windows.
+- **⚙ Header** and **🌿 Wild** show information about the map, and can stay open next to a tool window.
+- **✕** closes a window. Closing a tool window takes you back to **🧭 General map management**.
+- The title bar shows which map the window belongs to.
 
 ## Painting
 
-1. Choose **🖌 Paint tiles**.
-2. Click a block in the block picker on the side.
+1. Select a map, and open **🖌 Blocks** (or choose **🖌 Paint** in the toolbar).
+2. Click a block in the window.
 3. Click or drag on the map to paint with it.
 
 Some useful shortcuts:
 
-- **Right-click** a block on the map to pick it up as your brush.
-- **Zoom** with the zoom menu (×1 to ×4).
-- **Undo** with the ↶ button or <kbd>Ctrl</kbd>+<kbd>Z</kbd>.
-- **💧 Pick** takes a block from the map, like right-click.
-
-The **Collision**, **Events** and **Grid** checkboxes show or hide those layers over the map.
+- **Right-click** the map and choose to pick the block under the mouse, to use it as your brush. Dragging with the right button copies a whole area.
+- **Zoom** with the mouse wheel, or with the **Zoom** menu in the toolbar (25% to 300%). **Fit all** shows the whole world.
+- **Undo** with <kbd>Ctrl</kbd>+<kbd>Z</kbd>.
+- **🏠 Stamps** paints a whole piece of a map at once, such as a house with its door or a Pokémon Center.
 
 ## Collision: where the player can walk
 
 ![Collision mode](img/en/map-collision.png)
 
-In **⛔ Collision** mode every square shows whether the player can walk on it:
+Open **⛔ Collision** and every square shows whether the player can walk on it:
 
 - **Free**: the player can walk here.
 - **Blocked**: walls, trees and the edges of buildings.
 - **Elevation**: for bridges and ledges.
 
-Choose a brush from the *Collision brush* panel and paint over the map. If the player walks through walls or gets stuck on an empty floor, the collision is wrong. Fix it here.
+Choose a brush in the window and paint over the map. If the player walks through walls or gets stuck on an empty floor, the collision is wrong. Fix it here.
 
 ## Objects
 
-![Objects mode](img/en/map-objects.png)
+![The Objects window](img/en/map-objects.png)
 
-In **👤 Events** mode you see everything that *does* something on the map:
+Open **👤 Objects** to see everything that *does* something on the map. The window has a tab for each kind, with how many there are on the map:
 
 - **People**: anyone the player can talk to. They can stand still, look around or walk in an area.
 - **Trainers**: people who battle the player when they see them.
 - **Item balls**: Poké Balls on the ground with an item inside.
 - **Signs**: text that appears when the player reads the sign.
 - **Hidden items**: items hidden on a square, found by pressing A there.
+- **Doors**: where the player goes to another map.
 - **Triggers**: invisible squares that start a script when the player steps on them.
-- **Doors and warps**: where the player goes to another map.
 
 Some useful actions:
 
-- **Add an object** with the buttons in the side panel (**+ Talking person**, **+ Item ball**, **+ Trainer**, **+ Sign**, **+ Hidden item**, **+ Door / warp**, **+ Trigger**). Then click on the map to place it.
+- **Add an object** with the **+** buttons in the window (each tab shows the button for its kind). Then click on the map to place it.
 - **🗑 Delete selected** removes the selected object.
-- **Move an object** by dragging it.
-- **Select an object** by clicking it. Its settings open in the side panel.
+- **Move an object** by dragging it on the map.
+- **Select an object** by clicking it on the map, or in the window's list (the view moves to it). Its settings open in the same window.
 - Hover over an object to see who it is and what it says.
 
 The next chapter goes into objects in detail.
 
 ## Map settings
 
-Under **Map settings** in the side panel you can change the map's name (as shown in the game), its music, its **weather** and its **map type** (town, route, indoors, cave…).
+The **⚙ Header** window changes the map's name (as shown in the game), its music, its **weather** and its **map type** (town, route, indoors, cave…).
 
 ## ▶ Play from here
 
-The **▶ Play from here** button lets you test any spot in the game:
+**▶ Play from here** lets you test any spot in the game:
 
-1. Press **▶ Play from here**. The cursor becomes a crosshair.
-2. Click any square on the map.
+1. Select a map. The **▶ Play from here** button in the toolbar changes from grey to active.
+2. Press the button, and click any square on the map (or right-click a square and choose **▶ Play from here**).
 3. The game starts *right there*, with a test team, so you can walk around and talk to people at once.
 
 This is the fastest way to check a change. The test team can be changed with the 🎒 button.
 
 # The world view
 
-The **World view** shows all the maps that connect to each other, laid out the way they are in the game. Here you can see the shape of your region, move maps relative to each other, and paint across map edges.
+The world view is the heart of the Maps screen. Here you can see the shape of your region, move maps relative to each other, and paint across map edges.
 
 ![The world view](img/en/world.png)
 
@@ -260,9 +274,9 @@ The **World view** shows all the maps that connect to each other, laid out the w
 - **🧭 General map management** (the first mode, and a button at the top of the side panel): click a map to select it, and drag it to move it anywhere. Connections to maps it moves away from are removed, and maps it touches after the move are connected. Ctrl+Z undoes it. A map that ends up connected to nothing stays where you put it, marked *not connected*.
 - **The name tag** in the corner of every map moves the map when you drag it, in every mode, even while painting.
 - **Deselect** with Esc, a click on the empty area (in management mode), or *Deselect* in the right-click menu.
-- **Right click on a map** opens a menu with everything you can do with it: select or deselect, paint, collision, people & doors, resize, connections, pick the block under the mouse, play from here, open in the map editor, build the world from this map, and delete the map. Dragging with the right button still copies blocks.
-- **Select a map** by clicking it. The side panel shows its name, size and connections, plus buttons to open it in the map editor.
-- **✏ Paint** on any map, exactly as in the map editor. Painting works across the edges between maps.
+- **Right click on a map** opens a menu with everything you can do with it: select or deselect, paint, collision, people & doors, resize, connections, pick the block under the mouse, play from here, 📖 Story here, build the world from this map, and delete the map. Dragging with the right button still copies blocks.
+- **Select a map** by clicking it. The side panel shows its name, size and connections, plus **📖 Story here** and the buttons of the tool windows.
+- **🖌 Paint** on any map. Painting works across the edges between maps.
 - **↔ Resize: drag an edge**: a thick yellow frame appears around the map. Drag an edge or a corner to make the map bigger or smaller, like a window.
 - **🗑 Delete map** (right-click menu) removes all the map's connections, and the map leaves the world. It also leaves the game's map list only when it is the last map of its group and no door leads to it (for example a map you just made). Otherwise it stays in the list, because removing it from the middle would renumber the maps after it and break their doors. The question before deleting says which maps have doors to it.
 - **🔗 Connections** shows and edits which maps lead to which.
@@ -279,13 +293,13 @@ In **🧭 General map management** and **👤 People & doors**, the side panel h
 - an **item** becomes an item ball;
 - a **trainer** stands there, ready to battle.
 
-**Double-click a person or a sign** (in the world view or the map editor) to edit what they say right on the map, in a speech bubble with a preview of the game's message box. Ctrl+Enter saves, Esc cancels.
+**Double-click a person or a sign** to edit what they say right on the map, in a speech bubble with a preview of the game's message box. Ctrl+Enter saves, Esc cancels.
 
 When you move a map, a short animation shows what changed: edges that joined glow green, edges that came apart flash red.
 
 ## 👁 Player view
 
-Tick **👁 Player view** (in the world view and in the map editor) to see a frame the size of the game screen, 15×10 squares, around the mouse: exactly what the player sees when standing there. Everything else gets darker.
+Tick **👁 Player view** (in the toolbar) to see a frame the size of the game screen, 15×10 squares, around the mouse: exactly what the player sees when standing there. Everything else gets darker.
 
 ## Going through doors
 
@@ -293,18 +307,10 @@ In **👤 People & doors** you can follow a door to the map it leads to, and com
 
 - **Right click on a door** and choose *🚪 Go through the door to …*, or **double-click the door**.
 - If the map behind the door is already in the world (for example a cave that comes out on another route), the view jumps to it. Otherwise the view shows that map on its own (for example the inside of a house).
-- The door you arrive at is selected and centred, with its panel open on the side.
+- The door you arrive at is selected and centred, with its settings in the **👤 Objects** window.
 - **↩ Back to …** (in the right-click menu and as a button in the toolbar) goes back one step, to the map you came from, with the door you left by selected.
 - After going several steps in (town → house → upstairs), **🌍 Back to the world map** goes all the way back.
 - Some doors send the player back to wherever they came from (the game decides). They lead to no fixed map, so they cannot be followed.
-
-## ▶ Play from here (world view)
-
-It works the same way as in the map editor:
-
-1. Click a map to select it. The **▶ Play from here** button changes from grey to active.
-2. Press the button.
-3. Click a spot on the map. The game starts there.
 
 ## 🧩 Where maps meet
 
@@ -322,7 +328,7 @@ Only places you changed are marked: the game's own dead ends stay unmarked.
 
 ![Painting wild Pokémon](img/en/world-wild.png)
 
-Choose a map and open the **🌿 Wild** tab in the side panel. For each kind of encounter (*grass / cave*, *surfing*, *fishing*, *rock smash*) you can:
+Choose a map and open the **🌿 Wild** window (a button in the side panel). For each kind of encounter (*grass / cave*, *surfing*, *fishing*, *rock smash*) you can:
 
 - choose **how often** encounters happen (rare, normal, often…);
 - add Pokémon with **+ add a Pokémon…**;
@@ -350,13 +356,13 @@ This is the easy way to add something new to your maps, such as a statue, a flag
 1. Draw or find a picture. Width and height should be multiples of 16 pixels, for example 32×48.
 2. Click **Import a picture as new blocks** and choose the file.
 3. Ember Studio cuts the picture into blocks, matches the colours to the tileset's palette, and adds the blocks to the tileset.
-4. Go back to the map editor and paint with the new blocks.
+4. Go back to the world view and paint with the new blocks (**🖌 Blocks**).
 
 > **Tip:** Pictures with few colours and clear outlines look best. Every tileset has a limited number of colours, and Ember Studio chooses the closest ones it has.
 
 # Objects in depth
 
-Click an object in **👤 Events** mode to open its settings.
+Click an object on the map, or in the list of the **👤 Objects** window, to open its settings.
 
 ## People
 
@@ -531,7 +537,7 @@ The moments of the game are the grey cards under **The story of the game**, in c
 The buttons at the top switch between three views:
 
 - **📜 Timeline**: the whole story, chapter by chapter, in the order of the game.
-- **📍 By place**: one map at a time, with everything that happens there in order. For example, in Oak's lab: arriving, choosing a Pokémon, the rival battle, then the parcel and the Pokédex. In the map editor, **📖 Story here** opens this view for the map you are on.
+- **📍 By place**: one map at a time, with everything that happens there in order. For example, in Oak's lab: arriving, choosing a Pokémon, the rival battle, then the parcel and the Pokédex. On the Maps screen, **📖 Story here** opens this view for the map you are on.
 - **🔀 Flowchart**: boxes and arrows. An arrow means "this has to happen first".
 
 The menu next to them switches between **The main story** and **Everything that happens**, which adds side events such as gifts, fishing rods and Team Rocket grunts. The search box finds a moment by name or by place.
@@ -660,7 +666,7 @@ Change the Pokémon or the level, and Ember Studio changes the script and the pi
 
 - **Which Pokémon**, its **level** and what it **holds** (the player gets the item when catching it).
 - **👁 How it looks on the map:** the sprite standing in the world. **🖼 Choose a sprite…** picks another one from the gallery. **✨ Make it from the Pokémon's picture** shrinks its battle picture to a 32×32 sprite, in the game palette that fits it best, and opens it in the pixel editor so you can touch it up before saving. When you change a legendary to a Pokémon that has no sprite of its own (for example Moltres to Kyogre), the card suggests making one.
-- **📍 Where it stands:** the map, its x and y, and **🗺 Open in the map editor** to drag it somewhere else.
+- **📍 Where it stands:** the map, its x and y, and **Show on the map**, where you can also drag it somewhere else.
 
 **➕ New legendary** puts a new one on any map: choose the Pokémon, the level, the map and the spot. The player talks to it, hears its cry and battles it; afterwards it is gone, caught or not. If the Pokémon has no sprite of its own, one is made from its picture.
 
@@ -896,7 +902,7 @@ Ember Studio has the **mGBA** emulator built in. It opens in a window inside the
 |---|---|
 | **🎮 Play** | From the beginning, as the game is right now. |
 | **▶ Build & play** | Builds `out/game.gba`, then plays it from the beginning. |
-| **▶ Play from here** (map editor or world view) | On the spot you click, with a test team. |
+| **▶ Play from here** (Maps screen) | On the spot you click, with a test team. |
 | **▶ Test from this step** (story) | Right before that step of the story, with the story stage set. |
 | **🎮 Play in the game** (an animated scene) | Right before the scene. |
 

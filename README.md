@@ -8,7 +8,7 @@ It started as a Hebrew translation editor, and right-to-left text and Hebrew let
 - 🌐 **Website:** [tallavie.github.io/Ember-Studio](https://tallavie.github.io/Ember-Studio/): what it does, animated examples, pictures and the guides.
 - ⬇ **Download for Windows** (one file, nothing to install):
   - **Stable 0.5.0:** [EmberStudio-0.5.0.exe](https://github.com/tallavie/Ember-Studio/releases/download/v0.5.0/EmberStudio-0.5.0.exe), tested and steady.
-  - **Beta 0.6.0:** [EmberStudio-0.6.0-beta.exe](https://github.com/tallavie/Ember-Studio/releases/download/v0.6.0-beta/EmberStudio-0.6.0-beta.exe), the newest tools (stamps, a new Pokémon from one picture, the pixel editor). It may still have bugs, so keep a copy of your ROM.
+  - **Beta 0.6.1:** [EmberStudio-0.6.1-beta.exe](https://github.com/tallavie/Ember-Studio/releases/download/v0.6.1-beta/EmberStudio-0.6.1-beta.exe), the newest tools (stamps, a new Pokémon from one picture, the pixel editor, and the Maps screen with floating tool windows). It may still have bugs, so keep a copy of your ROM.
   - Every version and its notes: [Releases](https://github.com/tallavie/Ember-Studio/releases).
 - ▶ **Try it in your browser:** [Stable](https://tallavie.github.io/Ember-Studio/app/) or [Beta](https://tallavie.github.io/Ember-Studio/beta/). Open your own ROM; it stays on your computer.
 
@@ -166,7 +166,7 @@ MyGame/
   - The window runs mGBA compiled to WebAssembly (`lib/mgba`, MPL-2.0).
   - Controls: pause, speed 1× / 2× / 4×, sound, save and load state, restart.
   - Keys while the window has focus: arrows, X = A, Z = B, Enter = Start, Backspace = Select, A / S = L / R.
-- **▶ Play from here** (map editor, and the World view once a map is selected - the button is grey until then): click a spot and the game starts right there, with the 🎒 test team.
+- **▶ Play from here** (the Maps screen, once a map is selected - the button is grey until then): click a spot and the game starts right there, with the 🎒 test team.
   - The editor makes a test copy of the game: on entering the first room, a script gives the team and warps to the spot.
   - The backend runs the intro at full speed in the native mGBA and saves a state on the spot, and the editor's emulator starts from that state.
   - It takes about 10 seconds.
@@ -273,21 +273,22 @@ The FireRed patch passed the same emulator comparison as Emerald.
   - **Helpers:** "Start from template" (copy chosen parts from another Pokémon), warnings (no level-1 move, an evolution below its wild level, stat total far from similar Pokémon), and "Test in battle", which opens a test ROM in mGBA through tools/devserver.py.
   - **🎁 Starters & gifts:** every givemon / setwildbattle in the maps' scripts. Changing the species also updates showmonpic and the buffered name.
   - **Export Pokémon changes** writes `pokemon_edits.json`, which `tools/kl/pokeedits.py` applies in every build.
-- **Wild Pokémon (simple):** in the World view (Wild tab) and the Pokémon card, an area is a list of Pokémon + percent + level range for grass and surfing.
+- **Wild Pokémon (simple):** in the World view (Wild window) and the Pokémon card, an area is a list of Pokémon + percent + level range for grass and surfing.
   - The editor spreads them over the game's fixed-odds slots and shows ≈ when a share can only be approximate.
   - Changing one percent adjusts the others, and 🔒 keeps one fixed.
   - The encounter rate is a preset: rare / normal / frequent…
-- **Maps & Wild**: 518 maps drawn with their real tilesets.
+- **Maps & Wild**: 518 maps drawn with their real tilesets. The screen is the World view with a list of every map on the left (it can be folded away). Picking a map in the world moves the view to it; an inside map (a house, a cave) is shown on its own, with every tool working the same.
   - Paint blocks, pick blocks (right click), and paint collision and elevation. Collision mode shows every cell's collision and elevation.
-- **Objects (map editor and World view):**
+- **Objects (the 👤 Objects window):**
   - **On the map:** people show their real overworld sprite, including the game's own characters (★ in the gallery, names from `data/kachol_lavan/game.json`). Doors, triggers, signs and hidden items have icons, and hidden items are drawn faint.
   - **Hover** over an object to see who it is: "Trainer: Bug Catcher RICK — 'Hey!…'", "Item ball: Poké Ball", "Door: → Rosh HaAyin 4.0".
-  - **The side panel is simple by object type:**
+  - **Tabs by kind** (all, people, trainers, item balls, signs, hidden items, doors, triggers), each with its count, its add button and a list; a click in the list selects the object and centres it.
+  - **The settings are simple by object type:**
     - **Item ball / hidden item:** choose the item (searchable list) and the quantity. It also shows the picked-up flag in plain words, warns when a flag is shared, and has a "Give it its own flag" button.
     - **Trainer:** class (its picture and music follow), name, team (species and level, add or remove members) and how far they see you.
     - **Person:** what it looks like (a sprite gallery grouped as people / Pokémon / objects) and its movement in plain words. The area a walking person may move in is drawn on the map.
     - **Conversation:** every line of the script, with branches ("If you answer YES:", "After you beat them, when you talk again:", "If flag … is set:"). Click a line to edit it, with a game-font preview. What the script does appears as grey sentences: gives an item, sets a flag, starts a battle…
-    - **Door:** the destination map from a list of names, the arrival door, and "Jump to destination", which selects that door in the World view or the map editor.
+    - **Door:** the destination map from a list of names, the arrival door, and "Jump to destination", which selects that door in the World view.
     - **Your own name** for any object, saved in the editor only. Raw fields sit under "Advanced".
   - **New objects from templates:** talking person, item ball (Potion with a free flag), trainer (an unused trainer slot with a Pidgey lv 5 and three lines), sign, hidden item, door and trigger. You then edit them in the panel.
   - Edit the map header (music, weather, map type) and that map's wild encounters (species, levels, rates).
@@ -300,7 +301,7 @@ The FireRed patch passed the same emulator comparison as Emerald.
     - **Move a map** along its neighbour, which changes the connection offsets.
     - **Connections:** click ✕ to remove one, or select a map and click a touching map to connect them. Unconnected maps can be added and dragged in, and they snap and connect when dropped touching another map.
   - **Layouts:** a layout shared with other maps gets its own copy (a new entry in gMapLayouts). The game loads layouts from that table.
-  - **Editing the selected map:** the side panel has the map editor's tools as tabs: Blocks, Collision, Objects, Header and Wild. You edit directly on the big world view, and the other maps are dimmed slightly.
+  - **Editing the selected map:** the side panel's buttons open floating tool windows: Blocks, Stamps, Collision, Objects, Header and Wild. A window moves by its title bar, resizes from its corner and remembers where it was. One tool window (Blocks, Stamps, Collision or Objects) is open at a time and sets the mode; Header and Wild can stay open beside it; ✕ on a tool window goes back to General map management. You edit directly on the big world view, and the other maps are dimmed slightly.
     - **Blocks:** click the palette for one block, or drag for a rectangle of blocks. A right-drag on any map, including a neighbour, copies that area with its collision as a brush, and a click stamps it. Dragging repeats the brush like tiles.
     - **Collision:** paint collision + elevation, with each cell's value drawn on the selected map. The status line shows the block, collision and elevation under the mouse.
     - **Objects:** add a person, sign, door / warp or trigger, delete them, and edit all their fields and texts.
@@ -336,7 +337,7 @@ The FireRed patch passed the same emulator comparison as Emerald.
 - The "▼" continue arrow is drawn where an English line would end.
 - **Bidi is simplified**: a neutral character between two English/number characters joins them, and anything else follows the Hebrew direction. If something reads wrong, rephrase it or use `{SKIP}`.
 - Fixed-size names (Pokémon 10, moves/abilities 12, items 13, trainers 11 characters) cannot grow.
-- **Map editor limits:** script commands other than text are shown read-only. In the World view's export, object changes (texts, items, teams) replay only on the same ROM; on a rebuilt ROM only positions, fields and new objects replay.
+- **Map limits:** script commands other than text are shown read-only. In the World view's export, object changes (texts, items, teams) replay only on the same ROM; on a rebuilt ROM only positions, fields and new objects replay.
 
 ## Files
 

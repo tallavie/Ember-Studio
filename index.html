@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ember Studio</title>
+<link rel="icon" id="favicon" href="ember/icon.png">
 <link rel="stylesheet" href="css/app.css">
 <script>
 // the online version: the emulator needs a cross-origin isolated page; a service worker adds the headers (coi-sw.js),
@@ -22,7 +23,7 @@ else if (window.isSecureContext && 'serviceWorker' in navigator) {
 <body>
 <header>
   <button id="btnSide" class="iconbtn" title="Show or hide the side bar">☰</button>
-  <div class="brand">🔥 Ember Studio <span id="projname" class="projname"></span></div>
+  <div class="brand"><span id="brandIc" class="brand-ic">🔥</span> Ember Studio <span id="projname" class="projname"></span></div>
   <button id="btnSearch" class="searchbtn needrom" disabled title="Search everything (Ctrl+K)">🔍 <span>Search…</span> <kbd>Ctrl K</kbd></button>
   <div class="right">
     <span id="romname" class="muted"></span>

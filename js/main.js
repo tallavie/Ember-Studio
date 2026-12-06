@@ -29,7 +29,8 @@ const App = {
   // tiles; a hack may have put another item in that slot), else the next choice, else the emoji above
   navArt: { home: [[4, 0x2b49a749]], maps: [[376, 0x1da9609c], [361, 0x075608c4]], story: [[363, 0x55bb1968]], text: [[274, 0xf01f8646]],
     pokemon: [['mon', 25, 0x31ff20cf]], trainers: [[362, 0xc19c4461]], items: [[13, 0x06e01412]], moves: [[364, 0xcc3594ff]],
-    graphics: [[132, 0xfddd9a6b]], music: [[350, 0x10f3ab62]], doctor: [[19, 0xe79da18b]], hackreport: [[261, 0xa2996e1a]] },
+    graphics: [[132, 0xfddd9a6b]], music: [[350, 0x10f3ab62]], doctor: [[19, 0xe79da18b]], hackreport: [[261, 0xa2996e1a]],
+    brand: [[95, 0xb82e17b6]] },                     // the Fire Stone: the editor's own mark, the tab icon and the window icon
   navArtCache: null,
   navArtLoad() {
     const out = {}, r = this.rom, g = this.game, o = g && g.offsets;
@@ -68,6 +69,13 @@ const App = {
   },
   navArtApply() {
     $$('#nav button[data-tab]').forEach(b => { const s = b.querySelector('.nav-ic'); if (s) s.replaceChildren(this.navIcon(b.dataset.tab)); });
+    // the mark next to the name, the browser tab and the EXE's window: the game's Fire Stone while a game is open
+    const art = this.navArtCache && this.navArtCache.brand, mark = $('#brandIc'), fav = $('#favicon');
+    if (mark) mark.replaceChildren(art ? this.navIcon('brand') : '🔥');
+    let png = null;
+    if (art) { const c = h('canvas', { width: 48, height: 48 }), x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(art, 0, 0, 48, 48); png = c.toDataURL('image/png'); }   // x2, sharp
+    if (fav) fav.href = png || 'ember/icon.png';
+    if (typeof Host !== 'undefined' && Host.ok) Host.json('POST', '/api/window-icon', { png: png ? png.split(',')[1] : '' }).catch(() => {});
   },
   show(tab) {
     this.tab = tab;

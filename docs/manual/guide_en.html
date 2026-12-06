@@ -27,7 +27,7 @@ blockquote { margin: 10px 0; padding: 6px 12px; background: #fff7e6; border-inli
 .tocpage li li { padding-inline-start: 18px; font-size: 9.5pt; font-weight: 400; margin: 1px 0; }
 .tocpage a { color: #1d2230; text-decoration: none; }
 </style></head><body>
-<div class="cover"><img src="../../ember/icon.png"><h1>Ember Studio</h1><div class="sub">User Guide</div><div class="ver">Version 0.5.0</div></div>
+<div class="cover"><img src="../../ember/icon.png"><h1>Ember Studio</h1><div class="sub">User Guide</div><div class="ver">Version 0.6.1-beta</div></div>
 <div class="tocpage"><h1>Contents</h1><div class="toc">
 <ul>
 <li><a href="#welcome">Welcome</a><ul>
@@ -59,6 +59,7 @@ blockquote { margin: 10px 0; padding: 6px 12px; background: #fff7e6; border-inli
 </li>
 <li><a href="#maps">Maps</a><ul>
 <li><a href="#finding-a-map">Finding a map</a></li>
+<li><a href="#the-tool-windows">The tool windows</a></li>
 <li><a href="#painting">Painting</a></li>
 <li><a href="#collision-where-the-player-can-walk">Collision: where the player can walk</a></li>
 <li><a href="#objects">Objects</a></li>
@@ -71,7 +72,6 @@ blockquote { margin: 10px 0; padding: 6px 12px; background: #fff7e6; border-inli
 <li><a href="#the-library-and-editing-on-the-map">The library and editing on the map</a></li>
 <li><a href="#player-view">👁 Player view</a></li>
 <li><a href="#going-through-doors">Going through doors</a></li>
-<li><a href="#play-from-here-world-view">▶ Play from here (world view)</a></li>
 <li><a href="#where-maps-meet">🧩 Where maps meet</a></li>
 <li><a href="#wild-pokémon">Wild Pokémon</a></li>
 </ul>
@@ -342,7 +342,7 @@ python editor/ember/app.py         # the same window as the EXE (pip install pyw
 </tr>
 <tr>
 <td><strong>Maps &amp; Wild</strong></td>
-<td>The map editor, the world view, wild Pokémon, and blocks &amp; tiles.</td>
+<td>The world of your game: maps, wild Pokémon, and blocks &amp; tiles.</td>
 </tr>
 <tr>
 <td><strong>📖 Story</strong></td>
@@ -379,66 +379,80 @@ python editor/ember/app.py         # the same window as the EXE (pip install pyw
 <li>You can save as often as you like. You only need to build when you want the final file: to share it, or to play it in another emulator.</li>
 </ul>
 <h1 id="maps">Maps</h1>
-<p>The <strong>Maps &amp; Wild</strong> tab has three views at the top: <strong>Map editor</strong>, <strong>World view</strong> (all connected maps together) and <strong>Blocks &amp; tiles</strong>.</p>
-<figure><img src="img/en/map-editor.png" alt="The map editor"><figcaption>The map editor</figcaption></figure>
+<p>The <strong>Maps &amp; Wild</strong> tab opens on the <strong>🌍 World view</strong>: all the maps that connect to each other, laid out the way they are in the game. On the left is the list of every map, and on the side a panel with the selected map. The second tab at the top, <strong>🧱 Blocks &amp; tiles</strong>, is for the blocks the maps are made of.</p>
+<figure><img src="img/en/map-editor.png" alt="The maps screen"><figcaption>The maps screen</figcaption></figure>
 <h2 id="finding-a-map">Finding a map</h2>
-<p>The list on the side shows every map in the game, by number and name, for example <em>3.0 Pallet Town</em>. Type in the box above the list to filter it. The numbers are <em>group.map</em>: group 3 is the outdoor towns and routes, and the other groups are mostly buildings and caves.</p>
+<p>The list on the left shows every map in the game, by number and name, for example <em>3.0 Pallet Town</em>. Type in the box above the list to filter it. The numbers are <em>group.map</em>: group 3 is the outdoor towns and routes, and the other groups are mostly buildings and caves.</p>
+<ul>
+<li>Click a map that is part of the world, and the view moves to it and selects it.</li>
+<li>Click a map that is not connected to the world (the inside of a house, a cave, a gym), and it is shown on its own. Pick a town or a route in the list to go back to the world.</li>
+<li><strong>◀</strong> folds the list away to give the map more room, and <strong>☰</strong> brings it back.</li>
+</ul>
+<p>Every tool works the same way whichever map you pick: painting, collision, objects, the header, wild Pokémon and ▶ Play from here.</p>
+<h2 id="the-tool-windows">The tool windows</h2>
+<p>The buttons in the side panel (<strong>🖌 Blocks</strong>, <strong>🏠 Stamps</strong>, <strong>⛔ Collision</strong>, <strong>👤 Objects</strong>, <strong>⚙ Header</strong>, <strong>🌿 Wild</strong>) open small windows that float over the map, like windows in Windows:</p>
+<ul>
+<li><strong>Move</strong> a window by dragging its title bar, and <strong>resize</strong> it from its bottom corner. Ember Studio remembers where you put each window.</li>
+<li><strong>🖌 Blocks</strong>, <strong>🏠 Stamps</strong>, <strong>⛔ Collision</strong> and <strong>👤 Objects</strong> are tools: one of them is open at a time, and while it is open the map is in that mode (painting, collision or objects). The modes in the toolbar above the map (<strong>🖌 Paint</strong>, <strong>⛔ Collision</strong>, <strong>👤 People &amp; doors</strong>) open the same windows.</li>
+<li><strong>⚙ Header</strong> and <strong>🌿 Wild</strong> show information about the map, and can stay open next to a tool window.</li>
+<li><strong>✕</strong> closes a window. Closing a tool window takes you back to <strong>🧭 General map management</strong>.</li>
+<li>The title bar shows which map the window belongs to.</li>
+</ul>
 <h2 id="painting">Painting</h2>
 <ol>
-<li>Choose <strong>🖌 Paint tiles</strong>.</li>
-<li>Click a block in the block picker on the side.</li>
+<li>Select a map, and open <strong>🖌 Blocks</strong> (or choose <strong>🖌 Paint</strong> in the toolbar).</li>
+<li>Click a block in the window.</li>
 <li>Click or drag on the map to paint with it.</li>
 </ol>
 <p>Some useful shortcuts:</p>
 <ul>
-<li><strong>Right-click</strong> a block on the map to pick it up as your brush.</li>
-<li><strong>Zoom</strong> with the zoom menu (×1 to ×4).</li>
-<li><strong>Undo</strong> with the ↶ button or <kbd>Ctrl</kbd>+<kbd>Z</kbd>.</li>
-<li><strong>💧 Pick</strong> takes a block from the map, like right-click.</li>
+<li><strong>Right-click</strong> the map and choose to pick the block under the mouse, to use it as your brush. Dragging with the right button copies a whole area.</li>
+<li><strong>Zoom</strong> with the mouse wheel, or with the <strong>Zoom</strong> menu in the toolbar (25% to 300%). <strong>Fit all</strong> shows the whole world.</li>
+<li><strong>Undo</strong> with <kbd>Ctrl</kbd>+<kbd>Z</kbd>.</li>
+<li><strong>🏠 Stamps</strong> paints a whole piece of a map at once, such as a house with its door or a Pokémon Center.</li>
 </ul>
-<p>The <strong>Collision</strong>, <strong>Events</strong> and <strong>Grid</strong> checkboxes show or hide those layers over the map.</p>
 <h2 id="collision-where-the-player-can-walk">Collision: where the player can walk</h2>
 <figure><img src="img/en/map-collision.png" alt="Collision mode"><figcaption>Collision mode</figcaption></figure>
-<p>In <strong>⛔ Collision</strong> mode every square shows whether the player can walk on it:</p>
+<p>Open <strong>⛔ Collision</strong> and every square shows whether the player can walk on it:</p>
 <ul>
 <li><strong>Free</strong>: the player can walk here.</li>
 <li><strong>Blocked</strong>: walls, trees and the edges of buildings.</li>
 <li><strong>Elevation</strong>: for bridges and ledges.</li>
 </ul>
-<p>Choose a brush from the <em>Collision brush</em> panel and paint over the map. If the player walks through walls or gets stuck on an empty floor, the collision is wrong. Fix it here.</p>
+<p>Choose a brush in the window and paint over the map. If the player walks through walls or gets stuck on an empty floor, the collision is wrong. Fix it here.</p>
 <h2 id="objects">Objects</h2>
-<figure><img src="img/en/map-objects.png" alt="Objects mode"><figcaption>Objects mode</figcaption></figure>
-<p>In <strong>👤 Events</strong> mode you see everything that <em>does</em> something on the map:</p>
+<figure><img src="img/en/map-objects.png" alt="The Objects window"><figcaption>The Objects window</figcaption></figure>
+<p>Open <strong>👤 Objects</strong> to see everything that <em>does</em> something on the map. The window has a tab for each kind, with how many there are on the map:</p>
 <ul>
 <li><strong>People</strong>: anyone the player can talk to. They can stand still, look around or walk in an area.</li>
 <li><strong>Trainers</strong>: people who battle the player when they see them.</li>
 <li><strong>Item balls</strong>: Poké Balls on the ground with an item inside.</li>
 <li><strong>Signs</strong>: text that appears when the player reads the sign.</li>
 <li><strong>Hidden items</strong>: items hidden on a square, found by pressing A there.</li>
+<li><strong>Doors</strong>: where the player goes to another map.</li>
 <li><strong>Triggers</strong>: invisible squares that start a script when the player steps on them.</li>
-<li><strong>Doors and warps</strong>: where the player goes to another map.</li>
 </ul>
 <p>Some useful actions:</p>
 <ul>
-<li><strong>Add an object</strong> with the buttons in the side panel (<strong>+ Talking person</strong>, <strong>+ Item ball</strong>, <strong>+ Trainer</strong>, <strong>+ Sign</strong>, <strong>+ Hidden item</strong>, <strong>+ Door / warp</strong>, <strong>+ Trigger</strong>). Then click on the map to place it.</li>
+<li><strong>Add an object</strong> with the <strong>+</strong> buttons in the window (each tab shows the button for its kind). Then click on the map to place it.</li>
 <li><strong>🗑 Delete selected</strong> removes the selected object.</li>
-<li><strong>Move an object</strong> by dragging it.</li>
-<li><strong>Select an object</strong> by clicking it. Its settings open in the side panel.</li>
+<li><strong>Move an object</strong> by dragging it on the map.</li>
+<li><strong>Select an object</strong> by clicking it on the map, or in the window's list (the view moves to it). Its settings open in the same window.</li>
 <li>Hover over an object to see who it is and what it says.</li>
 </ul>
 <p>The next chapter goes into objects in detail.</p>
 <h2 id="map-settings">Map settings</h2>
-<p>Under <strong>Map settings</strong> in the side panel you can change the map's name (as shown in the game), its music, its <strong>weather</strong> and its <strong>map type</strong> (town, route, indoors, cave…).</p>
+<p>The <strong>⚙ Header</strong> window changes the map's name (as shown in the game), its music, its <strong>weather</strong> and its <strong>map type</strong> (town, route, indoors, cave…).</p>
 <h2 id="play-from-here">▶ Play from here</h2>
-<p>The <strong>▶ Play from here</strong> button lets you test any spot in the game:</p>
+<p><strong>▶ Play from here</strong> lets you test any spot in the game:</p>
 <ol>
-<li>Press <strong>▶ Play from here</strong>. The cursor becomes a crosshair.</li>
-<li>Click any square on the map.</li>
+<li>Select a map. The <strong>▶ Play from here</strong> button in the toolbar changes from grey to active.</li>
+<li>Press the button, and click any square on the map (or right-click a square and choose <strong>▶ Play from here</strong>).</li>
 <li>The game starts <em>right there</em>, with a test team, so you can walk around and talk to people at once.</li>
 </ol>
 <p>This is the fastest way to check a change. The test team can be changed with the 🎒 button.</p>
 <h1 id="the-world-view">The world view</h1>
-<p>The <strong>World view</strong> shows all the maps that connect to each other, laid out the way they are in the game. Here you can see the shape of your region, move maps relative to each other, and paint across map edges.</p>
+<p>The world view is the heart of the Maps screen. Here you can see the shape of your region, move maps relative to each other, and paint across map edges.</p>
 <figure><img src="img/en/world.png" alt="The world view"><figcaption>The world view</figcaption></figure>
 <h2 id="what-you-can-do-here">What you can do here</h2>
 <ul>
@@ -446,9 +460,9 @@ python editor/ember/app.py         # the same window as the EXE (pip install pyw
 <li><strong>🧭 General map management</strong> (the first mode, and a button at the top of the side panel): click a map to select it, and drag it to move it anywhere. Connections to maps it moves away from are removed, and maps it touches after the move are connected. Ctrl+Z undoes it. A map that ends up connected to nothing stays where you put it, marked <em>not connected</em>.</li>
 <li><strong>The name tag</strong> in the corner of every map moves the map when you drag it, in every mode, even while painting.</li>
 <li><strong>Deselect</strong> with Esc, a click on the empty area (in management mode), or <em>Deselect</em> in the right-click menu.</li>
-<li><strong>Right click on a map</strong> opens a menu with everything you can do with it: select or deselect, paint, collision, people &amp; doors, resize, connections, pick the block under the mouse, play from here, open in the map editor, build the world from this map, and delete the map. Dragging with the right button still copies blocks.</li>
-<li><strong>Select a map</strong> by clicking it. The side panel shows its name, size and connections, plus buttons to open it in the map editor.</li>
-<li><strong>✏ Paint</strong> on any map, exactly as in the map editor. Painting works across the edges between maps.</li>
+<li><strong>Right click on a map</strong> opens a menu with everything you can do with it: select or deselect, paint, collision, people &amp; doors, resize, connections, pick the block under the mouse, play from here, 📖 Story here, build the world from this map, and delete the map. Dragging with the right button still copies blocks.</li>
+<li><strong>Select a map</strong> by clicking it. The side panel shows its name, size and connections, plus <strong>📖 Story here</strong> and the buttons of the tool windows.</li>
+<li><strong>🖌 Paint</strong> on any map. Painting works across the edges between maps.</li>
 <li><strong>↔ Resize: drag an edge</strong>: a thick yellow frame appears around the map. Drag an edge or a corner to make the map bigger or smaller, like a window.</li>
 <li><strong>🗑 Delete map</strong> (right-click menu) removes all the map's connections, and the map leaves the world. It also leaves the game's map list only when it is the last map of its group and no door leads to it (for example a map you just made). Otherwise it stays in the list, because removing it from the middle would renumber the maps after it and break their doors. The question before deleting says which maps have doors to it.</li>
 <li><strong>🔗 Connections</strong> shows and edits which maps lead to which.</li>
@@ -463,27 +477,20 @@ python editor/ember/app.py         # the same window as the EXE (pip install pyw
 <li>an <strong>item</strong> becomes an item ball;</li>
 <li>a <strong>trainer</strong> stands there, ready to battle.</li>
 </ul>
-<p><strong>Double-click a person or a sign</strong> (in the world view or the map editor) to edit what they say right on the map, in a speech bubble with a preview of the game's message box. Ctrl+Enter saves, Esc cancels.</p>
+<p><strong>Double-click a person or a sign</strong> to edit what they say right on the map, in a speech bubble with a preview of the game's message box. Ctrl+Enter saves, Esc cancels.</p>
 <p>When you move a map, a short animation shows what changed: edges that joined glow green, edges that came apart flash red.</p>
 <h2 id="player-view">👁 Player view</h2>
-<p>Tick <strong>👁 Player view</strong> (in the world view and in the map editor) to see a frame the size of the game screen, 15×10 squares, around the mouse: exactly what the player sees when standing there. Everything else gets darker.</p>
+<p>Tick <strong>👁 Player view</strong> (in the toolbar) to see a frame the size of the game screen, 15×10 squares, around the mouse: exactly what the player sees when standing there. Everything else gets darker.</p>
 <h2 id="going-through-doors">Going through doors</h2>
 <p>In <strong>👤 People &amp; doors</strong> you can follow a door to the map it leads to, and come back:</p>
 <ul>
 <li><strong>Right click on a door</strong> and choose <em>🚪 Go through the door to …</em>, or <strong>double-click the door</strong>.</li>
 <li>If the map behind the door is already in the world (for example a cave that comes out on another route), the view jumps to it. Otherwise the view shows that map on its own (for example the inside of a house).</li>
-<li>The door you arrive at is selected and centred, with its panel open on the side.</li>
+<li>The door you arrive at is selected and centred, with its settings in the <strong>👤 Objects</strong> window.</li>
 <li><strong>↩ Back to …</strong> (in the right-click menu and as a button in the toolbar) goes back one step, to the map you came from, with the door you left by selected.</li>
 <li>After going several steps in (town → house → upstairs), <strong>🌍 Back to the world map</strong> goes all the way back.</li>
 <li>Some doors send the player back to wherever they came from (the game decides). They lead to no fixed map, so they cannot be followed.</li>
 </ul>
-<h2 id="play-from-here-world-view">▶ Play from here (world view)</h2>
-<p>It works the same way as in the map editor:</p>
-<ol>
-<li>Click a map to select it. The <strong>▶ Play from here</strong> button changes from grey to active.</li>
-<li>Press the button.</li>
-<li>Click a spot on the map. The game starts there.</li>
-</ol>
 <h2 id="where-maps-meet">🧩 Where maps meet</h2>
 <p>The world view checks all the time that connected maps fit together where they meet, the way the player will see it. It learns from the original game which blocks stand next to which, and marks what the game never does:</p>
 <ul>
@@ -495,7 +502,7 @@ python editor/ember/app.py         # the same window as the EXE (pip install pyw
 <p>Only places you changed are marked: the game's own dead ends stay unmarked.</p>
 <h2 id="wild-pokémon">Wild Pokémon</h2>
 <figure><img src="img/en/world-wild.png" alt="Painting wild Pokémon"><figcaption>Painting wild Pokémon</figcaption></figure>
-<p>Choose a map and open the <strong>🌿 Wild</strong> tab in the side panel. For each kind of encounter (<em>grass / cave</em>, <em>surfing</em>, <em>fishing</em>, <em>rock smash</em>) you can:</p>
+<p>Choose a map and open the <strong>🌿 Wild</strong> window (a button in the side panel). For each kind of encounter (<em>grass / cave</em>, <em>surfing</em>, <em>fishing</em>, <em>rock smash</em>) you can:</p>
 <ul>
 <li>choose <strong>how often</strong> encounters happen (rare, normal, often…);</li>
 <li>add Pokémon with <strong>+ add a Pokémon…</strong>;</li>
@@ -518,13 +525,13 @@ python editor/ember/app.py         # the same window as the EXE (pip install pyw
 <li>Draw or find a picture. Width and height should be multiples of 16 pixels, for example 32×48.</li>
 <li>Click <strong>Import a picture as new blocks</strong> and choose the file.</li>
 <li>Ember Studio cuts the picture into blocks, matches the colours to the tileset's palette, and adds the blocks to the tileset.</li>
-<li>Go back to the map editor and paint with the new blocks.</li>
+<li>Go back to the world view and paint with the new blocks (<strong>🖌 Blocks</strong>).</li>
 </ol>
 <blockquote>
 <p><strong>Tip:</strong> Pictures with few colours and clear outlines look best. Every tileset has a limited number of colours, and Ember Studio chooses the closest ones it has.</p>
 </blockquote>
 <h1 id="objects-in-depth">Objects in depth</h1>
-<p>Click an object in <strong>👤 Events</strong> mode to open its settings.</p>
+<p>Click an object on the map, or in the list of the <strong>👤 Objects</strong> window, to open its settings.</p>
 <h2 id="people">People</h2>
 <ul>
 <li><strong>Looks like</strong>: the sprite. Click <strong>🖼 Change sprite…</strong> to choose from all the characters in the game.</li>
@@ -787,7 +794,7 @@ python editor/ember/app.py         # the same window as the EXE (pip install pyw
 <p>The buttons at the top switch between three views:</p>
 <ul>
 <li><strong>📜 Timeline</strong>: the whole story, chapter by chapter, in the order of the game.</li>
-<li><strong>📍 By place</strong>: one map at a time, with everything that happens there in order. For example, in Oak's lab: arriving, choosing a Pokémon, the rival battle, then the parcel and the Pokédex. In the map editor, <strong>📖 Story here</strong> opens this view for the map you are on.</li>
+<li><strong>📍 By place</strong>: one map at a time, with everything that happens there in order. For example, in Oak's lab: arriving, choosing a Pokémon, the rival battle, then the parcel and the Pokédex. On the Maps screen, <strong>📖 Story here</strong> opens this view for the map you are on.</li>
 <li><strong>🔀 Flowchart</strong>: boxes and arrows. An arrow means "this has to happen first".</li>
 </ul>
 <p>The menu next to them switches between <strong>The main story</strong> and <strong>Everything that happens</strong>, which adds side events such as gifts, fishing rods and Team Rocket grunts. The search box finds a moment by name or by place.</p>
@@ -917,7 +924,7 @@ python editor/ember/app.py         # the same window as the EXE (pip install pyw
 <ul>
 <li><strong>Which Pokémon</strong>, its <strong>level</strong> and what it <strong>holds</strong> (the player gets the item when catching it).</li>
 <li><strong>👁 How it looks on the map:</strong> the sprite standing in the world. <strong>🖼 Choose a sprite…</strong> picks another one from the gallery. <strong>✨ Make it from the Pokémon's picture</strong> shrinks its battle picture to a 32×32 sprite, in the game palette that fits it best, and opens it in the pixel editor so you can touch it up before saving. When you change a legendary to a Pokémon that has no sprite of its own (for example Moltres to Kyogre), the card suggests making one.</li>
-<li><strong>📍 Where it stands:</strong> the map, its x and y, and <strong>🗺 Open in the map editor</strong> to drag it somewhere else.</li>
+<li><strong>📍 Where it stands:</strong> the map, its x and y, and <strong>Show on the map</strong>, where you can also drag it somewhere else.</li>
 </ul>
 <p><strong>➕ New legendary</strong> puts a new one on any map: choose the Pokémon, the level, the map and the spot. The player talks to it, hears its cry and battles it; afterwards it is gone, caught or not. If the Pokémon has no sprite of its own, one is made from its picture.</p>
 <p><strong>💾 Export Pokémon changes</strong> saves your Pokémon edits as a file you can share or import into another project.</p>
@@ -1150,7 +1157,7 @@ python editor/ember/app.py         # the same window as the EXE (pip install pyw
 <td>Builds <code>out/game.gba</code>, then plays it from the beginning.</td>
 </tr>
 <tr>
-<td><strong>▶ Play from here</strong> (map editor or world view)</td>
+<td><strong>▶ Play from here</strong> (Maps screen)</td>
 <td>On the spot you click, with a test team.</td>
 </tr>
 <tr>

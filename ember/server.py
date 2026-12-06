@@ -3,7 +3,7 @@
 #   python ember/server.py [port]
 # Every /api call must carry the header "X-Ember: 1". A web page from another site cannot add that header
 # without a CORS preflight, which this server never answers, so only the editor itself can use the API.
-import http.server, json, os, sys, re, zlib, glob, subprocess, threading, functools, urllib.parse, traceback
+import http.server, json, os, sys, re, zlib, glob, subprocess, threading, functools, urllib.parse, traceback, base64
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 APP = getattr(sys, '_MEIPASS', None) or os.path.dirname(HERE)       # the editor folder (index.html); inside the EXE: the unpacked bundle
@@ -11,7 +11,7 @@ sys.path.insert(0, HERE)
 import project as P                                          # noqa: E402
 import tools as T                                            # noqa: E402
 
-VERSION = '0.6.0-beta'
+VERSION = '0.6.1-beta'
 TEST_DIR = os.path.join(os.path.dirname(APP), 'tools', 'test')
 MGBA_DIRS = [os.path.join(os.environ.get('LOCALAPPDATA', ''), 'EmberStudio', 'mgba'), os.path.join(APP, 'mgba'), os.path.join(os.path.dirname(APP), 'tools', 'mgba_nightly')]
 
@@ -50,6 +50,7 @@ else: p = filedialog.askopenfilename(title=t, initialdir=ini, filetypes=ft)
 print(json.dumps(p or ''))
 '''
 dialog_hook = None                                            # set by the EXE (pywebview) to use its own dialogs
+icon_hook = None                                              # set by the EXE: its window icon from a PNG (the open game's Fire Stone), b'' = its own
 
 
 def dialog(args):
@@ -149,6 +150,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 open(rom, 'wb').write(self.body())
                 subprocess.Popen([exe, rom]); self.send_response(204); self.end_headers(); return
             if path == '/api/dialog': return self.reply({'path': dialog(self.json_in())})
+            if path == '/api/window-icon':                    # the EXE window shows the open game's picture (nothing to do in a plain browser)
+                if icon_hook: icon_hook(base64.b64decode(self.json_in().get('png') or ''))
+                return self.reply({'ok': bool(icon_hook)})
             if path == '/api/settings':
                 s = load_settings(); s.update(self.json_in()); save_settings(s); return self.reply(s)
             if path == '/api/rom/register':                   # remember where a base ROM is (by CRC)

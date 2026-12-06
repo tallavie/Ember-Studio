@@ -7,6 +7,7 @@ const WorldTab = (() => {
   const S = {
     zoom: 0.35, panX: -200, panY: -200, mode: 'manage', active: null, selBlock: 1, root: '3.0',
     floating: new Map(), lastPos: new Map(), touched: new Set(), undo: [], log: [], showEvents: true, showNames: true, fitted: false, pending: null,
+    infoWins: new Set(), frames: new Map(), winZ: 900, objTab: 'all', objSeen: null,    // the floating windows
     tab: 'blocks', trail: [], brush: null, doorMode: 'copy', stampEmpty: false, stampFit: true, selColl: 0, selElev: 3, hover: null, space: false, addKind: null, selEv: null,
   };
   const cache = new Map();              // map key -> { cv, m }
@@ -14,6 +15,7 @@ const WorldTab = (() => {
   const MODES = [['manage', '🧭 General map management'], ['paint', '🖌 Paint'], ['coll', '⛔ Collision'], ['events', '👤 People & doors'], ['resize', '↔ Resize'], ['connect', '🔗 Connections']];
   const MODE_TAB = { paint: 'blocks', coll: 'coll', events: 'objects' }, TAB_MODE = { blocks: 'paint', stamps: 'paint', coll: 'coll', objects: 'events' };
   const DIR_NAME = { 1: 'south', 2: 'north', 3: 'west', 4: 'east' };
+  const ZOOMS = [0.25, 0.5, 1, 2, 3];   // the zoom menu (1× = a block is 16 screen pixels); the wheel zooms anywhere between
   const rom = () => App.rom, game = () => App.game;
   const key = (g, n) => g + '.' + n;
   const parse = k => k.split('.').map(Number);
@@ -432,7 +434,7 @@ const WorldTab = (() => {
       ['🎯 Pick this block', () => { closeMenu(); const b = rom().r16(entry(p.k).m.blocks + (ly * p.w + lx) * 2); activate(p.k);
         if (S.mode === 'coll') { S.selColl = (b >> 10) & 3; S.selElev = b >> 12; } else { S.selBlock = b & 0x3FF; S.brush = null; S.mode = 'paint'; S.tab = 'blocks'; } render(S.root_el); }],
       p.floating ? null : ['▶ ' + T('Play from here'), () => { closeMenu(); Emu.playFrom({ g, n, x: lx, y: ly, team: Emu.team(), label: nameOf(p.k) + ' (' + lx + ', ' + ly + ')' }); }],
-      ['📂 Open in map editor', () => { closeMenu(); MapsTab.api.open(g, n); }],
+      ['📖 ' + T('Story here'), () => { closeMenu(); StoryView.setPlace(p.k); App.show('story'); }],
       ['🌍 Build the world from this map', () => { closeMenu(); S.root = p.k; S.rootChosen = true; S.lastPos.clear(); S.floating.clear(); S.fitted = false; draw(); }],
       ['🗑 Delete map', () => askDelete(p), true],
     ].filter(Boolean);
@@ -632,6 +634,7 @@ const WorldTab = (() => {
     ctx.imageSmoothingEnabled = false;
     const { list, warn } = placed(); S.list = list; S.warn = warn;
     if (!S.fitted) { fit(list); S.fitted = true; }
+    if (S.zoomSel) { const zs = ZOOMS.find(v => Math.abs(v - S.zoom) < 1e-3); S.zoomSel.options[0].textContent = Math.round(S.zoom * 100) + '%'; S.zoomSel.value = zs ? String(zs) : 'cur'; }
     for (const p of list) {
       const [sx, sy] = W2S(p.x, p.y), sw = p.w * 16 * z, sh = p.h * 16 * z;
       if (sx > cv.width || sy > cv.height || sx + sw < 0 || sy + sh < 0) continue;
@@ -763,6 +766,7 @@ const WorldTab = (() => {
   }
   function drawMini(list) {
     const mc = S.mini; if (!mc) return;
+    mc.style.display = list.length > 1 ? '' : 'none';    // one map alone (a house, a cave): nothing to find your way in
     const b = bounds(list); if (!isFinite(b.x0)) return;
     const W = mc.width, H = mc.height, s = Math.min(W / (b.x1 - b.x0), H / (b.y1 - b.y0));
     const c = mc.getContext('2d'); c.clearRect(0, 0, W, H); c.fillStyle = 'rgba(0,0,0,.55)'; c.fillRect(0, 0, W, H);
@@ -791,7 +795,11 @@ const WorldTab = (() => {
     if (!inX || !inY || !(l || r || t || b)) return null;
     return { l: l && inY, r: r && inY, t: t && inX, b: b && inX };
   }
-  function activate(k) { if (S.active !== k) { S.active = k; S.blocking = null; side(); } playBtn(); }
+  function activate(k) {
+    if (S.active !== k) { S.active = k; S.blocking = null; side(); }
+    const ml = document.querySelector('.wv-maplist'); if (ml && k) ml.value = k;   // the map list follows the selection
+    playBtn();
+  }
   // "Play from here": grey until a map is selected; then click a spot on the map
   function playBtn() {
     const b = $('#wv-play'); if (!b) return;
@@ -1457,11 +1465,10 @@ const WorldTab = (() => {
       h('option', {}, '— ' + all.length + ' objects on this map —'),
       ...all.map((x, i) => { const [a, b] = MapsTab.api.evXY(x); return h('option', { value: i, selected: S.selEv && S.selEv.off === x.off }, Objects.tooltip(g, n, x).slice(0, 70) + ' (' + a + ',' + b + ')'); }));
   }
-  // select a door (warp) of another map: in the world view if that map is shown, otherwise in the map editor
+  // select a door (warp) of another map: in this world if that map is shown, otherwise that map on its own
   function jumpTo(k2, w) {
     const p = (S.list || []).find(q => q.k === k2 && !q.floating);
-    const [g, n] = parse(k2);
-    if (!p) { toast(nameOf(k2) + ' is not part of the connected world: opening it in the map editor'); MapsTab.api.open(g, n, { kind: 'warp', i: w }); return; }
+    if (!p) { goTo(k2, { kind: 'warp', i: w }); render(S.root_el); return; }
     activate(k2); S.mode = 'events'; S.tab = 'objects';
     S.selEv = (events(k2).warp || [])[w] || null;
     const [ex, ey] = S.selEv ? MapsTab.api.evXY(S.selEv) : [p.w / 2, p.h / 2], cv = S.cv;
@@ -1476,6 +1483,30 @@ const WorldTab = (() => {
     const p = (S.list || []).find(q => q.k === k), cv = S.cv; if (!p || !cv) return;
     if (fitMap) S.zoom = Math.max(0.3, Math.min(3, Math.min(cv.width / (p.w * 16), cv.height / (p.h * 16)) * 0.8));
     S.panX = (p.x + x + 0.5) * 16 - cv.width / S.zoom / 2; S.panY = (p.y + y + 0.5) * 16 - cv.height / S.zoom / 2;
+  }
+  // open a map from outside the big picture (the map list, search, the "show on the map" buttons of other screens): the
+  // world it is part of, or, for a map that is not (a house, a cave), that map on its own with whatever is joined to it.
+  // It becomes the selected map, centred, with an object selected if one is asked for
+  function goTo(k, sel) {
+    if (!hdrOf(k)) return;
+    if (!placed().list.some(q => q.k === k)) { S.root = k; S.rootChosen = true; S.lastPos.clear(); S.floating.clear(); S.trail = []; }
+    S.active = k; S.blocking = null; S.selEv = null; S.addKind = null;
+    if (sel) { S.selEv = (events(k)[sel.kind] || [])[sel.i] || null; if (S.selEv) { S.mode = 'events'; S.tab = 'objects'; } }
+    S.focus = { k }; S.fitted = true;
+  }
+  function applyFocus() {
+    const f = S.focus, cv = S.cv; if (!f || !cv || !cv.isConnected) return;
+    S.focus = null;
+    const box = cv.parentElement; cv.width = box.clientWidth; cv.height = box.clientHeight;
+    S.list = placed().list;
+    const p = S.list.find(q => q.k === f.k); if (!p) return;
+    const [x, y] = S.selEv ? MapsTab.api.evXY(S.selEv) : [p.w / 2 - 0.5, p.h / 2 - 0.5];
+    centerOn(f.k, x, y, true);
+  }
+  function setZoom(z) {                                   // around the middle of the view
+    const cv = S.cv; if (!cv) return;
+    const cx = S.panX + cv.width / S.zoom / 2, cy = S.panY + cv.height / S.zoom / 2;
+    S.zoom = z; S.panX = cx - cv.width / z / 2; S.panY = cy - cv.height / z / 2; draw();
   }
   function goThroughDoor(k, w) {
     closeMenu();
@@ -1509,6 +1540,7 @@ const WorldTab = (() => {
   function side() {
     const el = $('#wv-side'); if (!el) return;
     el.innerHTML = '';
+    windows();
     el.append(h('div', { style: { display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '4px', marginBottom: '8px' } },
       h('button', { class: S.mode === 'manage' ? 'sel' : '', style: { whiteSpace: 'nowrap' }, onclick: () => { S.mode = 'manage'; S.addKind = null; render(S.root_el); } }, '🧭 General map management'),
       h('span', { class: 'muted', style: { fontSize: '12px' } }, 'Change the world on the big map: click a map to select it, drag it to move it (connections to maps it leaves are removed, maps it touches are connected). In every mode the name tag drags the map. Right click a map for everything you can do with it. Esc or a click on the empty area deselects.')));
@@ -1522,13 +1554,13 @@ const WorldTab = (() => {
       h('div', { class: 'muted' }, d.w + '×' + d.h + ' ' + T('blocks · game buffer') + ' ' + used + ' / ' + LIMIT + (used > LIMIT * 0.9 ? ' ' + T('(near the limit)') : '')),
       sharers ? h('div', { class: 'warn' }, 'Layout shared with ' + sharers + ' other map(s): resizing gives this map its own copy') : '',
       h('div', { class: 'row wrap', style: { margin: '6px 0' } },
-        h('button', { onclick: () => { const [g, n] = parse(k); MapsTab.api.open(g, n); } }, 'Open in map editor'),
+        h('button', { title: T('What happens on this map in the story of the game, in order'), onclick: () => { StoryView.setPlace(k); App.show('story'); } }, '📖 ' + T('Story here')),
         h('button', { onclick: () => { S.root = k; S.rootChosen = true; S.lastPos.clear(); S.floating.clear(); S.fitted = false; draw(); } }, 'Build the world from this map')),
       h('div', { class: 'muted' }, T('Connections:') + ' ' + (conns(h0).filter(c => c.dir >= 1 && c.dir <= 4).map(c => T(DIR_NAME[c.dir]) + ' → ' + nameOf(key(c.g, c.n)) + ' (' + c.off + ')').join(' · ') || 'none')));
-    const tabs = [['blocks', '🖌 Blocks'], ['stamps', '🏠 Stamps'], ['coll', '⛔ Collision'], ['objects', '👤 Objects'], ['header', '⚙ Header'], ['wild', '🌿 Wild']];
-    el.append(h('div', { class: 'tabs small', style: { marginTop: '8px' } }, ...tabs.map(([t, l]) => h('button', { class: S.tab === t ? 'sel' : '', onclick: () => {
-      S.tab = t; if (TAB_MODE[t]) S.mode = TAB_MODE[t]; S.addKind = null; render(S.root_el); } }, l))));
-    const [g, n] = parse(k);
+    // the six buttons open floating windows: Blocks, Stamps, Collision and Objects are the tool of the map (one at a
+    // time, it sets the mode); Header and Wild only show the map's data and can stay open beside it
+    el.append(h('div', { class: 'tabs small wv-wintabs', style: { marginTop: '8px' } }, ...WIN_TABS.map(([t, l]) => h('button', {
+      class: (WIN_INFO.includes(t) ? S.infoWins.has(t) : toolWin() === t) ? 'sel' : '', onclick: () => openWin(t) }, l))));
     if (['resize', 'connect'].includes(S.mode)) {
       const help = {
         resize: 'Drag an edge or corner of the selected map (yellow handles) to grow or shrink it, like a window. New area gets the map\'s border pattern; people, doors and signs move with the content. Shrinking stops at the nearest object (shown in red).',
@@ -1536,37 +1568,112 @@ const WorldTab = (() => {
         connect: 'Blue ✕ = a connection: click to remove it. To connect two maps that touch: select one, then click the other.' }[S.mode];
       el.append(h('p', { class: 'warn', style: { marginTop: '6px' } }, help));
     }
-    if (S.tab === 'blocks') el.append(blocksTab(k));
-    else if (S.tab === 'stamps') el.append(stampsTab(k));
-    else if (S.tab === 'coll') {
+    el.append(seamPanel(k));
+    addMapBox(el);
+    if (TownMap.supported()) el.append(townPanel());
+  }
+
+  // ---------- floating windows: what the side tabs show, in windows that can be moved and resized ----------
+  const WIN_TABS = [['blocks', '🖌 Blocks'], ['stamps', '🏠 Stamps'], ['coll', '⛔ Collision'], ['objects', '👤 Objects'], ['header', '⚙ Header'], ['wild', '🌿 Wild']];
+  const WIN_INFO = ['header', 'wild'];
+  // the tool window follows the mode, whoever set it (the toolbar, the map menu, a click on an object, another screen)
+  const toolWin = () => S.mode === 'paint' ? (S.tab === 'stamps' ? 'stamps' : 'blocks') : S.mode === 'coll' ? 'coll' : S.mode === 'events' ? 'objects' : null;
+  function openWin(t) {
+    if (WIN_INFO.includes(t)) { if (S.infoWins.has(t)) S.infoWins.delete(t); else S.infoWins.add(t); }
+    else { S.tab = t; S.mode = TAB_MODE[t]; S.addKind = null; }
+    S.winTop = t; render(S.root_el);
+  }
+  function closeWin(t) {
+    if (WIN_INFO.includes(t)) S.infoWins.delete(t); else { S.mode = 'manage'; S.addKind = null; S.brush = null; }   // back to the normal control
+    render(S.root_el);
+  }
+  const winPlace = t => { try { return JSON.parse(localStorage.getItem('ember-win-' + t) || 'null'); } catch (e) { return null; } };
+  const winSave = (t, el) => { try { localStorage.setItem('ember-win-' + t, JSON.stringify({ x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight })); } catch (e) { /* private mode */ } };
+  function winFrame(t, i) {
+    let f = S.frames.get(t); if (f && f.el.isConnected) return f;
+    const p = winPlace(t), W = window.innerWidth, H = window.innerHeight;
+    const w = Math.min(p ? p.w : 340, W - 20), hh = Math.min(p ? p.h : Math.round(H * 0.6), H - 20);
+    const x = Math.max(0, Math.min(W - 80, p ? p.x : document.documentElement.dir === 'rtl' ? 20 + i * 360 : W - 380 - i * 360)), y = Math.max(0, Math.min(H - 40, p ? p.y : 120));   // side by side, first time, over the far side from the menu
+    const body = h('div', { class: 'wv-win-body' });
+    const el = h('div', { class: 'wv-win', 'data-win': t, style: { left: x + 'px', top: y + 'px', width: w + 'px', height: hh + 'px', zIndex: ++S.winZ } },
+      h('div', { class: 'wv-win-bar', onpointerdown: e => {
+        if (e.target.closest('button')) return;
+        e.preventDefault(); el.style.zIndex = ++S.winZ;
+        const ox = e.clientX - el.offsetLeft, oy = e.clientY - el.offsetTop;
+        const mv = ev => { el.style.left = Math.max(-el.offsetWidth + 60, Math.min(window.innerWidth - 60, ev.clientX - ox)) + 'px'; el.style.top = Math.max(0, Math.min(window.innerHeight - 30, ev.clientY - oy)) + 'px'; };
+        const up = () => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); winSave(t, el); };
+        window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up);
+      } }, h('b', {}, WIN_TABS.find(q => q[0] === t)[1]), h('span', { class: 'muted wv-win-map' }, S.active ? nameOf(S.active) + ' ' + S.active : ''),
+        h('button', { class: 'wv-win-x', title: T('Close'), onclick: () => closeWin(t) }, '✕')),
+      body);
+    el.addEventListener('pointerdown', () => { el.style.zIndex = ++S.winZ; S.winTop = t; });
+    new ResizeObserver(() => { if (el.isConnected) winSave(t, el); }).observe(el);       // the size the user gave it
+    S.root_el.append(el);                       // inside the maps screen: leaving the screen takes the windows away
+    f = { el, body }; S.frames.set(t, f); return f;
+  }
+  function windows() {
+    const k = S.active, want = k && !S.pending ? [toolWin(), ...S.infoWins].filter(Boolean) : [];
+    for (const [t, f] of S.frames) if (!want.includes(t) || !f.el.isConnected) { f.el.remove(); S.frames.delete(t); }
+    want.forEach((t, i) => {
+      const f = winFrame(t, i), top = f.body.scrollTop;
+      f.el.querySelector('.wv-win-map').textContent = nameOf(k) + ' ' + k;
+      f.body.replaceChildren(winContent(t, k)); f.body.scrollTop = top;
+    });
+    const top = S.frames.get(S.winTop); if (top) top.el.style.zIndex = ++S.winZ;   // the one opened or clicked last stays in front
+  }
+  function winContent(t, k) {
+    const [g, n] = parse(k), el = h('div');
+    if (t === 'blocks') el.append(blocksTab(k));
+    else if (t === 'stamps') el.append(stampsTab(k));
+    else if (t === 'coll') {
       el.append(h('div', { class: 'fields', style: { marginTop: '6px' } },
         h('label', { class: 'field' }, 'Collision', makeSelect(['0 walkable', '1 blocked', '2', '3'], S.selColl, v => S.selColl = v)),
         h('label', { class: 'field' }, 'Elevation', makeSelect([...Array(16)].map((_, i) => 'level ' + i + (i === 0 ? ' (transition)' : i === 15 ? ' (bridge / multi)' : i === 1 ? ' (water / surf)' : i === 3 ? ' (normal ground)' : '')), S.selElev, v => S.selElev = v))),
         MapsTab.api.COLL_LEGEND(),
         h('p', { class: 'muted' }, 'The selected map shows its collision on the world. Left drag paints collision + elevation, right click picks them from the map. The status line shows the values under the mouse.'));
-    } else if (S.tab === 'objects') {
-      const pick = kind => { S.addKind = S.addKind === kind ? null : kind; side(); };
-      el.append(h('div', { class: 'row wrap', style: { margin: '6px 0' } },
-        ...Objects.TEMPLATES.map(([kd, l]) => h('button', { class: S.addKind === kd ? 'sel' : '', onclick: () => pick(kd) }, l)),
-        S.selEv ? h('button', { onclick: async () => {
-          const e2 = S.selEv; if (!(await ask(Tf('Delete this {what}?', { what: T(Objects.info(g, n, e2).type) }), { danger: true }))) return;
-          op('delete ' + e2.kind, () => { MapsTab.api.deleteEvent(g, n, e2.kind, e2.i); S.touched.add(k); }, { t: 'delev', k, kind: e2.kind, i: e2.i });
-          S.selEv = null; draw(); side(); } }, '🗑 Delete selected') : null),
-        S.addKind ? h('p', { class: 'warn' }, 'Click on the selected map where the new ' + Objects.TEMPLATES.find(t => t[0] === S.addKind)[1].slice(2).toLowerCase() + ' goes.') : '',
-        objectsList(k, g, n));
-      if (S.selEv) {
-        const e0 = S.selEv;
-        el.append(Objects.panel(e0, { g, n,
-          commit: (label, fn, log) => { const ok = op(label, () => { fn(); S.touched.add(k); }, log || { t: 'raw', label }); cache.clear(); return ok; },
-          refresh: () => { S.selEv = Object.values(events(k)).flat().find(q => q.kind === e0.kind && q.i === e0.i) || null; draw(); side(); },
-          jump: (dg, dn, w) => jumpTo(key(dg, dn), w) }));
-      } else el.append(h('p', { class: 'muted' }, 'Click a person, sign or door on the selected map (or pick it in the list) to see who it is and edit it. Hover over any object for a quick description.'));
-    } else if (S.tab === 'header') el.append(MapsTab.api.headerPanelFor(g, n));
-    else if (S.tab === 'wild') el.append(h('h4', {}, 'Wild Pokémon'), Wild.panel(g, n, () => { if (S.highlight) highlight(S.highlight.sp); draw(); }));
-    if (S.tab !== 'blocks' && S.tab !== 'stamps') el.append(paletteSection(k));
-    el.append(seamPanel(k));
-    addMapBox(el);
-    if (TownMap.supported()) el.append(townPanel());
+    } else if (t === 'objects') el.append(objectsWin(k, g, n));
+    else if (t === 'header') el.append(MapsTab.api.headerPanelFor(g, n));
+    else if (t === 'wild') el.append(Wild.panel(g, n, () => { if (S.highlight) highlight(S.highlight.sp); draw(); }));
+    return el;
+  }
+  // the Objects window: a tab for each kind of object (people, trainers, item balls, signs, hidden items, doors,
+  // triggers) with the ones on this map, a button that adds one of that kind, and the selected one to edit
+  const OBJ_TABS = [['all', 'All'], ['npc', '👤 People'], ['trainer', '⚔ Trainers'], ['item', '● Item balls'], ['sign', '📋 Signs'], ['hidden', '✨ Hidden items'], ['warp', '🚪 Doors'], ['coord', '⚡ Triggers']];
+  function objKind(g, n, e) {
+    if (e.kind === 'warp' || e.kind === 'coord') return e.kind;
+    return { trainer: 'trainer', 'item ball': 'item', 'hidden item': 'hidden', sign: 'sign' }[Objects.info(g, n, e).type] || 'npc';
+  }
+  function objectsWin(k, g, n) {
+    const out = h('div'), all = Object.values(events(k)).flat(), kinds = new Map(all.map(e => [e, objKind(g, n, e)]));
+    if (S.selEv && S.objSeen !== S.selEv.off) { S.objSeen = S.selEv.off; if (S.objTab !== 'all') S.objTab = kinds.get(all.find(e => e.off === S.selEv.off)) || S.objTab; }   // a new selection shows its tab
+    const tab = S.objTab || 'all', list = all.filter(e => tab === 'all' || kinds.get(e) === tab);
+    out.append(h('div', { class: 'tabs small wv-objtabs' }, ...OBJ_TABS.map(([t, l]) => {
+      const c = t === 'all' ? all.length : all.filter(e => kinds.get(e) === t).length;
+      return h('button', { class: tab === t ? 'sel' : '', onclick: () => { S.objTab = t; S.addKind = null; side(); } }, T(l), h('span', { class: 'muted' }, ' ' + c));
+    })));
+    const pick = kind => { S.addKind = S.addKind === kind ? null : kind; side(); };
+    const adds = Objects.TEMPLATES.filter(([kd]) => tab === 'all' || kd === tab);
+    out.append(h('div', { class: 'row wrap', style: { margin: '6px 0' } },
+      ...adds.map(([kd, l]) => h('button', { class: S.addKind === kd ? 'sel' : '', onclick: () => pick(kd) }, l)),
+      S.selEv ? h('button', { onclick: async () => {
+        const e2 = S.selEv; if (!(await ask(Tf('Delete this {what}?', { what: T(Objects.info(g, n, e2).type) }), { danger: true }))) return;
+        op('delete ' + e2.kind, () => { MapsTab.api.deleteEvent(g, n, e2.kind, e2.i); S.touched.add(k); }, { t: 'delev', k, kind: e2.kind, i: e2.i });
+        S.selEv = null; draw(); side(); } }, '🗑 Delete selected') : null),
+      S.addKind ? h('p', { class: 'warn' }, 'Click on the selected map where the new ' + Objects.TEMPLATES.find(q => q[0] === S.addKind)[1].slice(2).toLowerCase() + ' goes.') : '');
+    out.append(list.length ? h('div', { class: 'wv-objlist' }, ...list.map(e => {
+      const [x, y] = MapsTab.api.evXY(e), on = S.selEv && S.selEv.off === e.off;
+      return h('button', { class: on ? 'sel' : '', dir: 'auto', title: Objects.tooltip(g, n, e), onclick: () => {
+        S.selEv = e; S.objSeen = e.off; const p = (S.list || []).find(q => q.k === k); if (p) centerOn(k, x, y, false); draw(); side(); } },
+        Objects.tooltip(g, n, e).slice(0, 60) + ' (' + x + ',' + y + ')');
+    })) : h('p', { class: 'muted' }, T('Nothing of this kind on this map yet.')));
+    if (S.selEv) {
+      const e0 = S.selEv;
+      out.append(Objects.panel(e0, { g, n,
+        commit: (label, fn, log) => { const ok = op(label, () => { fn(); S.touched.add(k); }, log || { t: 'raw', label }); cache.clear(); return ok; },
+        refresh: () => { S.selEv = Object.values(events(k)).flat().find(q => q.kind === e0.kind && q.i === e0.i) || null; draw(); side(); },
+        jump: (dg, dn, w) => jumpTo(key(dg, dn), w) }));
+    } else out.append(h('p', { class: 'muted' }, 'Click a person, sign or door on the selected map (or pick it in the list) to see who it is and edit it. Hover over any object for a quick description.'));
+    return out;
   }
   // the block palette: click = one block, drag = a rectangle of blocks; plus the current brush
   function blocksTab(k) {
@@ -1801,6 +1908,8 @@ const WorldTab = (() => {
       S.trail.length > 1 ? h('button', { onclick: () => goBack(true) }, '🌍 ' + Tf('Back to the world map ({a})', { a: trailName(S.trail[0]) })) : null,
       h('button', { onclick: () => undo() }, '↶ Undo (Ctrl+Z)'),
       h('button', { onclick: () => { S.fitted = false; draw(); } }, 'Fit all'),
+      h('label', {}, T('Zoom') + ' ', S.zoomSel = h('select', { onchange: e => { if (e.target.value !== 'cur') setZoom(+e.target.value); } },
+        h('option', { value: 'cur' }, Math.round(S.zoom * 100) + '%'), ...ZOOMS.map(z => h('option', { value: z }, (z < 1 ? (z === 0.5 ? '½' : '¼') : z) + '×')))),
       h('label', {}, h('input', { type: 'checkbox', checked: S.showNames, onchange: e => { S.showNames = e.target.checked; draw(); } }), ' names'),
       h('label', {}, h('input', { type: 'checkbox', checked: S.showEvents, onchange: e => { S.showEvents = e.target.checked; draw(); } }), ' people & doors'),
       h('label', { title: T('A frame the size of the game screen (15×10 squares) around the mouse: what the player sees standing there') }, h('input', { type: 'checkbox', checked: !!S.playerView, onchange: e => { S.playerView = e.target.checked; draw(); } }), ' 👁 ' + T('Player view')),
@@ -1812,13 +1921,31 @@ const WorldTab = (() => {
       S.highlight ? h('span', { class: 'hl-chip' }, '🌿 ' + (App.getLists().species[S.highlight.sp] || '') + ' (' + S.highlight.areas.size + ' areas) ',
         h('button', { class: 'mu-x', onclick: () => { S.highlight = null; render(root); } }, '✕')) : '',
       '');
-    root.append(h('div', { class: 'cols wv-cols' },
+    // the list of every map (the outside world and the maps inside): a click opens it here, the button folds the list away
+    const fold = v => { S.listFolded = v; try { localStorage.setItem('ember-maplist-folded', v ? '1' : ''); } catch (e) { /* private mode */ } render(root); };
+    if (S.listFolded == null) { try { S.listFolded = !!localStorage.getItem('ember-maplist-folded'); } catch (e) { S.listFolded = false; } }
+    const mlist = h('select', { size: 30, class: 'maplist wv-maplist', onchange: e => { goTo(e.target.value); render(root); } });
+    const fill = () => {
+      mlist.innerHTML = ''; const q = (S.filter || '').toLowerCase(), g = game();
+      g.mapGroups.forEach((maps, gi) => maps.forEach((hp, mi) => {
+        const k = key(gi, mi), label = k + ' ' + Game.mapName(rom(), g, rom().u8[hp + 20]);
+        if (!q || label.toLowerCase().includes(q)) mlist.append(h('option', { value: k, selected: k === S.active }, label));
+      }));
+    };
+    fill();
+    const listPanel = S.listFolded
+      ? h('div', { class: 'panel wv-listfold' }, h('button', { title: T('Show the map list'), onclick: () => fold(false) }, '☰'))
+      : h('div', { class: 'panel maplistp wv-listp' },
+        h('div', { class: 'row' }, h('input', { type: 'search', placeholder: 'Filter maps…', value: S.filter || '', style: { flex: 1, minWidth: 0 }, oninput: e => { S.filter = e.target.value; fill(); } }),
+          h('button', { title: T('Hide the map list'), onclick: () => fold(true) }, '◀')),
+        mlist);
+    root.append(h('div', { class: 'cols wv-cols' }, listPanel,
       h('div', { class: 'panel wv-main' }, tb, h('div', { id: 'wv-warn', class: 'warn', style: { minHeight: '18px', fontSize: '12px' } }),
         h('div', { class: 'wv-box' }, cv, mini, h('div', { id: 'wv-pos', class: 'wv-pos' })),     // the square under the mouse: over the map, so nothing moves
         h('div', { class: 'muted', style: { fontSize: '12px' } }, 'Wheel = zoom · Space + drag or middle button = pan · drag a name tag = move the map · drag on the black area = new map · right-drag on a map = copy blocks · right click = the map menu · Esc = deselect · Ctrl+Z = undo')),
       h('div', { class: 'panel wv-side', id: 'wv-side' })));
     bind(cv);
-    requestAnimationFrame(() => { draw(); side(); });
+    requestAnimationFrame(() => { applyFocus(); draw(); side(); });
     if (!S.keys) {
       S.keys = true;
       window.addEventListener('keydown', e => { if (S.cv && S.cv.isConnected && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); undo(); } });
@@ -1837,7 +1964,8 @@ const WorldTab = (() => {
     cache.clear();
     return { ok, notes, mode: log.mode };
   }
-  return { render, exportEdits, stamp: stampApi, undo: () => { try { undo(true); } catch (e) { /* no world view on screen: the bytes are back already */ } }, ops: () => S.log.slice(), replayOps: ops => { const e = replay(ops); cache.clear(); return e; }, highlight: sp => { highlight(sp); S.fitted = false; }, reset: keep => { cache.clear(); S.floating.clear(); S.lastPos.clear(); S.touched.clear(); S.undo = []; S.log = []; S.pending = null; S.layoutTable = null; S.brush = null; S.selEv = null;
+  return { render, exportEdits, stamp: stampApi, goTo, active: () => S.active,
+    setMode: m => { S.mode = m; if (MODE_TAB[m]) S.tab = MODE_TAB[m]; S.addKind = null; }, undo: () => { try { undo(true); } catch (e) { /* no world view on screen: the bytes are back already */ } }, ops: () => S.log.slice(), replayOps: ops => { const e = replay(ops); cache.clear(); return e; }, highlight: sp => { highlight(sp); S.fitted = false; }, reset: keep => { cache.clear(); S.floating.clear(); S.lastPos.clear(); S.touched.clear(); S.undo = []; S.log = []; S.pending = null; S.layoutTable = null; S.brush = null; S.selEv = null;
       if (!keep) { S.active = null; S.fitted = false; S.rootChosen = false; } },
     _test: { S, exportData, createMap, updateTownMap, freeSections, replay, crc32, placed, resizeMap, moveMap, connect, disconnect, conns, op, undo, layoutTable, dims, checkSeams, applySeamFix, seamDialog, seamList, seamSide } };
 })();

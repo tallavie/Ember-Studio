@@ -239,6 +239,17 @@ const TestSuite = (() => {
       MapsTab.api.open(3, 0); await wait(200); MapsTab.api.setMode('coll'); await wait(200); MapsTab.api.setMode('events'); await wait(200);
       MapsTab.api.openWorld(); await wait(1500); MapsTab.api.openTiles(3, 0); await wait(400);
     });
+    await test('maps: the world view is the maps screen, its map list opens inside maps on their own and the world again', async () => {
+      MapsTab.api.openWorld(); await wait(1200);           // (the test before ends on Blocks & tiles)
+      assert(document.querySelector('.wv-maplist') && document.querySelectorAll('#main > .tabs button').length === 2, 'the world view with its map list, no map editor tab');
+      const pick = async k => { const s = document.querySelector('.wv-maplist'); s.value = k; s.dispatchEvent(new Event('change')); await wait(900); };
+      await pick('1.3'); const W = WorldTab._test.S;
+      assert(WorldTab.active() === '1.3' && W.list.length >= 1 && W.list.every(p => p.k !== '3.0'), 'Mt. Moon on its own');
+      await pick('3.0'); assert(WorldTab.active() === '3.0' && W.list.length > 10, 'the outside world again: ' + W.list.length + ' maps');
+      MapsTab.api.open(3, 0, { kind: 'obj', i: 0 }); await wait(900);
+      assert(W.mode === 'events' && W.selEv && W.selEv.i === 0, 'an object from another screen is selected');
+      return W.list.length + ' maps in the world';
+    });
     await test('world view: no warnings on the original game', async () => {
       MapsTab.api.openWorld(); await wait(1500);
       const w = (document.getElementById('wv-warn') || {}).textContent || '';
@@ -321,9 +332,21 @@ const TestSuite = (() => {
     };
     await test('side bar: every screen but Hebrew gets a picture from the open game', () => {
       const keys = Object.keys(App.navArtCache || {}), nav = $$('#nav canvas.nav-art').length;
-      assert(keys.length === 12 && nav === 12, keys.length + ' pictures, ' + nav + ' in the side bar');
+      assert(keys.length === 13 && nav === 12, keys.length + ' pictures, ' + nav + ' in the side bar');
       assert(!App.navArtCache.hebrew && /א/.test($('#nav button[data-tab=hebrew] .nav-ic').textContent), 'Hebrew keeps its letter');
-      return keys.length + ' pictures';
+      assert($('#brandIc canvas') && /^data:image\/png/.test($('#favicon').href), 'the Fire Stone next to the name and in the browser tab');
+      return keys.length + ' pictures (with the Fire Stone)';
+    });
+    await test('search: hovering a result keeps the row (so a mouse click lands), the click opens the Pokémon at the top', async () => {
+      const was = App.tab; Search.open(); const inp = $('.sr-input'); inp.value = 'mew'; inp.oninput();
+      const rows = $$('.sr-row'), mew = rows.find(x => x.querySelector('.sr-title').textContent === 'MEW');
+      assert(mew, 'MEW is found: ' + rows.map(x => x.textContent).join(' | '));
+      mew.dispatchEvent(new MouseEvent('mouseenter'));
+      assert(mew.isConnected && mew.classList.contains('sel') && $$('.sr-row.sel').length === 1, 'hovering only marks the row');
+      mew.click(); await new Promise(r => setTimeout(r, 300));
+      assert(!$('.sr-box') && App.tab === 'pokemon' && /MEW/.test($('#main').textContent), 'the Pokémon screen with MEW');
+      assert(document.scrollingElement.scrollTop === 0 && $('#main').scrollTop === 0, 'the page is not scrolled down');
+      App.show(was || 'home'); return 'MEW opened by mouse';
     });
     await test('stamps: the buildings of FireRed, a Pokémon Center with its door into a copied inside', () => stampCheck([3, 0], 2, 12));
     await test('stamps: the same in Emerald', async () => {

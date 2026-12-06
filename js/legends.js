@@ -170,8 +170,8 @@ const Legends = (() => {
       const xIn = h('input', { type: 'number', value: r.s16(o + 4), style: { width: '60px' }, onchange: e => { r.w16(o + 4, +e.target.value); back(); } });
       const yIn = h('input', { type: 'number', value: r.s16(o + 6), style: { width: '60px' }, onchange: e => { r.w16(o + 6, +e.target.value); back(); } });
       where.append(h('div', { class: 'row wrap' }, h('span', {}, mapName(x.g, x.n)), h('label', {}, 'x ', xIn), h('label', {}, 'y ', yIn),
-        h('button', { onclick: () => MapsTab.api.open(x.g, x.n, { kind: 'obj', i: x.obj }) }, '🗺 ' + T('Open in the map editor'))),
-        h('p', { class: 'muted' }, T('In the map editor you can also drag it to another spot.')));
+        h('button', { onclick: () => MapsTab.api.open(x.g, x.n, { kind: 'obj', i: x.obj }) }, '🗺 ' + T('Show on the map'))),
+        h('p', { class: 'muted' }, T('On the map you can also drag it to another spot.')));
     } else where.append(h('div', {}, mapName(x.g, x.n)));
     box.append(look, where);
     return box;

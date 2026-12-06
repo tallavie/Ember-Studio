@@ -1,5 +1,6 @@
 // Search everything (Ctrl+K): maps, Pokémon, legendaries, trainers, items, moves, the editor's own screens, and the
-// game's text. Type, move with the arrows, Enter opens the place.
+// game's text. Type, move with the arrows, Enter opens the place (or click a result; hovering only marks
+// the row, it does not redraw the list, so the click lands on the same row).
 'use strict';
 
 const Search = (() => {
@@ -40,7 +41,7 @@ const Search = (() => {
     const go = e => { close(); try { e.go(); } catch (x) { toast(x.message, 'err'); } };
     const draw = () => {
       box.innerHTML = '';
-      list.forEach((e, k) => box.append(h('div', { class: 'sr-row' + (k === cur ? ' sel' : ''), onmouseenter: () => { cur = k; draw(); }, onclick: () => go(e) },
+      list.forEach((e, k) => box.append(h('div', { class: 'sr-row' + (k === cur ? ' sel' : ''), onmouseenter: ev => { cur = k; box.querySelectorAll('.sr-row.sel').forEach(r => r.classList.remove('sel')); ev.currentTarget.classList.add('sel'); }, onmousedown: ev => ev.preventDefault(), onclick: () => go(e) },
         h('span', { class: 'sr-ic' }, e.icon), h('span', { class: 'sr-title', dir: 'auto' }, e.title), h('span', { class: 'sr-sub muted', dir: 'auto' }, e.sub))));
       const q = inp.value.trim();
       if (q && !list.length) box.append(h('div', { class: 'muted', style: { padding: '14px' } }, T('Nothing found.')));

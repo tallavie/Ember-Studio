@@ -1,6 +1,11 @@
 // Hebrew interface, part 14: the pixel editor's tools and the picture import window (js/pixeleditor.js; see js/i18n.js).
 'use strict';
 Object.assign(I18N.dicts.he, {
+  // the map list beside the world view (js/world.js)
+  'Show the map list': 'הצגת רשימת המפות', 'Hide the map list': 'הסתרת רשימת המפות', 'On the map you can also drag it to another spot.': 'במפה אפשר גם לגרור אותו למקום אחר.',
+  // the Objects window: a tab for each kind
+  '⚔ Trainers': '⚔ מאמנים', '● Item balls': '● כדורי חפץ', '📋 Signs': '📋 שלטים', '✨ Hidden items': '✨ חפצים נסתרים', '🚪 Doors': '🚪 דלתות', '⚡ Triggers': '⚡ טריגרים',
+  'Nothing of this kind on this map yet.': 'אין עדיין דבר כזה במפה הזו.',
   'Pen': 'עט', 'Eraser': 'מחק', 'Fill': 'מילוי', 'Pick a colour': 'דגימת צבע', 'Line': 'קו', 'Rectangle': 'מלבן', 'Ellipse': 'אליפסה', 'Select': 'בחירה',
   'Replace a colour everywhere': 'החלפת צבע בכל התמונה', 'Clean lines': 'קווים נקיים', 'Filled': 'מלא',
   'Flip': 'היפוך', 'Remove background': 'הסרת רקע', 'Import picture': 'ייבוא תמונה', 'More tools': 'עוד כלים', 'Fewer tools': 'פחות כלים', 'Zoom': 'זום', 'Grid': 'רשת',

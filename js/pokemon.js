@@ -246,7 +246,8 @@ const PokemonTab = (() => {
     };
     fill();
     const inp = h('input', { type: 'search', placeholder: 'search name / number', value: filter, oninput: e => { filter = e.target.value; fill(); } });
-    setTimeout(() => { const r = box.querySelector('.sel'); if (r) r.scrollIntoView({ block: 'center' }); }, 0);
+    // only the list scrolls to the chosen Pokémon (scrollIntoView would also scroll the page down)
+    setTimeout(() => { const r = box.querySelector('.sel'); if (r) box.scrollTop += r.getBoundingClientRect().top - box.getBoundingClientRect().top - (box.clientHeight - r.offsetHeight) / 2; }, 0);
     return h('div', { class: 'panel monlistp' },
       h('button', { class: view === 'gifts' ? 'sel' : '', style: { width: '100%', marginBottom: '6px' }, onclick: () => { view = 'gifts'; render(root); } }, '🎁 Starters & gift Pokémon'),
       h('button', { class: view === 'legends' ? 'sel' : '', style: { width: '100%', marginBottom: '6px' }, onclick: () => { view = 'legends'; render(root); } }, '🐉 ' + T('Legendaries in the world')),

@@ -5,21 +5,24 @@
 const DocShot = (() => {
   const wait = ms => new Promise(r => setTimeout(r, ms));
   const $b = text => [...document.querySelectorAll('button')].find(b => b.textContent.includes(T(text)));
+  // the Objects window, tall enough to show the settings of the selected object
+  const tallObjects = () => { const w = document.querySelector('.wv-win[data-win=objects]'); if (w) { w.style.top = '20px'; w.style.height = '870px'; } return '.wv-win[data-win=objects]'; };
   const S = {
     home: async () => { Project.close(); App.projectUI(); App.show('home'); return null; },
     'wizard-basics': async () => { await Wizard._test.show(0); return '.wiz'; },
     'wizard-starters': async () => { await Wizard._test.show(2); return '.wiz'; },
     'wizard-gyms': async () => { await Wizard._test.show(4); return '.wiz'; },
     header: async () => { App.show('home'); return 'header'; },
-    'map-editor': async () => { MapsTab.api.open(3, 0); await wait(300); return null; },
-    'map-collision': async () => { MapsTab.api.open(3, 0); await wait(200); MapsTab.api.setMode('coll'); return null; },
-    'map-objects': async () => { MapsTab.api.open(3, 0, { kind: 'obj', i: 0 }); return null; },
-    'object-trainer': async () => { const r = App.rom, ev = MapsTab.api.readEvents(r.ptr(App.game.mapGroups[3][0] + 4)).obj; const k = ev.findIndex(e => { try { return Objects.info(3, 0, e).type === 'trainer'; } catch (x) { return false; } }); MapsTab.api.open(3, 0, { kind: 'obj', i: Math.max(0, k) }); return '.mapside'; },
-    'object-item': async () => { const r = App.rom, ev = MapsTab.api.readEvents(r.ptr(App.game.mapGroups[3][0] + 4)).obj; const k = ev.findIndex(e => { try { return Objects.info(3, 0, e).type === 'item ball'; } catch (x) { return false; } }); MapsTab.api.open(3, 0, { kind: 'obj', i: Math.max(0, k) }); return '.mapside'; },
+    // the maps screen: the list on the left, the world, and the Blocks window floating over it
+    'map-editor': async () => { MapsTab.api.open(3, 0); await wait(600); MapsTab.api.setMode('paint'); await wait(400); return null; },
+    'map-collision': async () => { MapsTab.api.open(3, 0); await wait(600); MapsTab.api.setMode('coll'); await wait(400); return null; },
+    'map-objects': async () => { MapsTab.api.open(3, 0, { kind: 'obj', i: 0 }); await wait(600); return null; },
+    'object-trainer': async () => { const r = App.rom, ev = MapsTab.api.readEvents(r.ptr(App.game.mapGroups[3][0] + 4)).obj; const k = ev.findIndex(e => { try { return Objects.info(3, 0, e).type === 'trainer'; } catch (x) { return false; } }); MapsTab.api.open(3, 0, { kind: 'obj', i: Math.max(0, k) }); await wait(600); return tallObjects(); },
+    'object-item': async () => { const r = App.rom, ev = MapsTab.api.readEvents(r.ptr(App.game.mapGroups[3][0] + 4)).obj; const k = ev.findIndex(e => { try { return Objects.info(3, 0, e).type === 'item ball'; } catch (x) { return false; } }); MapsTab.api.open(3, 0, { kind: 'obj', i: Math.max(0, k) }); await wait(600); return tallObjects(); },
     'object-blocks': async () => { MapsTab.api.open(3, 0, { kind: 'bg', i: 0 }); await wait(400); const b = $b('Write it with blocks') || $b('Edit the blocks'); if (b) b.click(); await wait(500); return '.bl-modal'; },
     'sprite-gallery': async () => { MapsTab.api.open(3, 0, { kind: 'obj', i: 0 }); await wait(300); const b = $b('🖼 Change sprite…'); if (b) b.click(); await wait(500); return '.ob-modal'; },
     world: async () => { MapsTab.api.openWorld(); await wait(1500); const W = WorldTab._test.S, p = (W.list || []).find(q => q.k === '3.0'); if (p) { W.active = '3.0'; W.zoom = 0.6; W.panX = (p.x + 10) * 16 - W.cv.width / W.zoom / 2; W.panY = (p.y + 5) * 16 - W.cv.height / W.zoom / 2; WorldTab.render(W.root_el); } return null; },
-    'world-wild': async () => { MapsTab.api.openWorld(); await wait(1500); const W = WorldTab._test.S, p = (W.list || []).find(q => q.k === '3.19'); if (p) { W.active = '3.19'; W.tab = 'wild'; W.mode = 'paint'; W.zoom = 1; W.panX = (p.x + 10) * 16 - W.cv.width / W.zoom / 2; W.panY = (p.y + 20) * 16 - W.cv.height / W.zoom / 2; WorldTab.render(W.root_el); } return null; },
+    'world-wild': async () => { MapsTab.api.openWorld(); await wait(1500); const W = WorldTab._test.S, p = (W.list || []).find(q => q.k === '3.19'); if (p) { W.active = '3.19'; W.infoWins.add('wild'); W.mode = 'manage'; W.zoom = 1; W.panX = (p.x + 10) * 16 - W.cv.width / W.zoom / 2; W.panY = (p.y + 20) * 16 - W.cv.height / W.zoom / 2; WorldTab.render(W.root_el); } return null; },
     tiles: async () => { MapsTab.api.openTiles(3, 0); await wait(400); return null; },
     story: async () => { App.show('story'); await wait(300); const st = document.querySelectorAll('.st-step'); if (st[1]) st[1].click(); await wait(400); return null; },
     'story-choice': async () => { App.show('story'); await wait(300); const st = document.querySelectorAll('.st-step'); if (st[2]) st[2].click(); await wait(400); return null; },

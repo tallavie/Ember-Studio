@@ -53,6 +53,40 @@ def free_port():
         finally: s.close()
 
 
+_icons = {}                                       # the window's own icons, to put back when the game closes
+
+
+def window_icon(png):
+    """the window (and its taskbar button) shows this PNG; b'' puts the program's own icon back. Win32 through ctypes:
+    the PNG goes into a one-image .ico file, loaded at the big and small icon sizes and sent with WM_SETICON."""
+    import ctypes, tempfile, struct
+    from ctypes import wintypes
+    u = ctypes.windll.user32
+    u.SendMessageW.restype = ctypes.c_void_p; u.SendMessageW.argtypes = [wintypes.HWND, wintypes.UINT, ctypes.c_void_p, ctypes.c_void_p]
+    u.LoadImageW.restype = ctypes.c_void_p; u.LoadImageW.argtypes = [ctypes.c_void_p, wintypes.LPCWSTR, wintypes.UINT, ctypes.c_int, ctypes.c_int, wintypes.UINT]
+    found = []
+    def each(hwnd, _):
+        pid = wintypes.DWORD(); u.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        if pid.value == os.getpid() and u.IsWindowVisible(hwnd):
+            buf = ctypes.create_unicode_buffer(200); u.GetWindowTextW(hwnd, buf, 200)
+            if buf.value.startswith('Ember Studio'): found.append(hwnd)
+        return True
+    u.EnumWindows(ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)(each), 0)
+    WM_SETICON, WM_GETICON = 0x80, 0x7F
+    for hwnd in found:
+        if hwnd not in _icons: _icons[hwnd] = (u.SendMessageW(hwnd, WM_GETICON, 1, 0), u.SendMessageW(hwnd, WM_GETICON, 0, 0))
+        if not png:
+            big, small = _icons[hwnd]
+        else:
+            path = os.path.join(tempfile.gettempdir(), 'ember_window_icon.ico')
+            with open(path, 'wb') as f:                    # ICONDIR + one ICONDIRENTRY (0 = 256 or "from the PNG") + the PNG
+                f.write(struct.pack('<HHH', 0, 1, 1) + struct.pack('<BBBBHHII', 0, 0, 0, 0, 1, 32, len(png), 22) + png)
+            big = u.LoadImageW(None, path, 1, u.GetSystemMetrics(11), u.GetSystemMetrics(12), 0x10)    # SM_CXICON, LR_LOADFROMFILE
+            small = u.LoadImageW(None, path, 1, u.GetSystemMetrics(49), u.GetSystemMetrics(50), 0x10)  # SM_CXSMICON
+            if not big: continue
+        u.SendMessageW(hwnd, WM_SETICON, 1, big); u.SendMessageW(hwnd, WM_SETICON, 0, small)
+
+
 def main():
     if len(sys.argv) > 2 and sys.argv[1] == '--run-script':
         run_script(sys.argv[2], sys.argv[3:]); return
@@ -80,6 +114,7 @@ def main():
         if not r: return ''
         return r[0] if isinstance(r, (list, tuple)) else r
     server.dialog_hook = dialog
+    server.icon_hook = window_icon
     webview.start(private_mode=False, storage_path=os.path.join(os.environ.get('LOCALAPPDATA', os.path.expanduser('~')), 'EmberStudio', 'webview'))
 
 

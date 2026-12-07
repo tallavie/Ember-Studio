@@ -34,7 +34,7 @@ const MusicTab = {
     root.innerHTML = '';
     if (M4A.songTable(rom) < 0) { root.append(h('div', { class: 'panel err' }, 'Song table not found in this ROM.')); return; }
     if (!this.songs) this.songs = M4A.songList(rom, App.game);
-    if (!this.song) this.load((this.songs.find(s => s.index === this.want) || this.songs.find(s => s.index === 300) || this.songs.find(s => s.player === 0) || this.songs[0]).index);
+    if (!this.song) this.load((this.songs.find(s => s.index === this.want) || this.songs.find(s => s.index === 300 && s.tracks > 0) || this.songs.find(s => s.player === 0 && s.tracks > 0) || this.songs[0]).index);
     this.root = root;
     const prev = App.prev && App.prev !== 'music' && App.tabs[App.prev] ? App.prev : 'graphics';
     const back = prev === 'home' ? 'Game' : App.tabs[prev][0].replace(/^\p{Extended_Pictographic}\S* /u, '');

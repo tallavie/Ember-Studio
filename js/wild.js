@@ -104,6 +104,7 @@ const Wild = (() => {
     r.wptr(hd.off + K.off, r.writeNew(info));
   }
   // after History moved the game: the table is where the game points now
+  function reset() { refs.clear(); locks.clear(); }                 // another game: its own table, its own locks
   function sync() { for (const p of refs) { const v = rom().ptr(p); if (v >= 0) { App.game.offsets.wild = v; return; } } }
   function remove(g, n, kind) { const hd = headerFor(g, n); if (hd) rom().w32(hd.off + KINDS[kind].off, 0); }
   // every area where a Pokémon appears: [{g, n, kind, pct, min, max}]
@@ -167,5 +168,5 @@ const Wild = (() => {
     return box;
   }
 
-  return { KINDS, RATES, steps, headers, read, write, remove, sync, toSimple, fromSimple, setPct, whereFound, panel };
+  return { KINDS, RATES, steps, headers, read, write, remove, sync, reset, toSimple, fromSimple, setPct, whereFound, panel };
 })();

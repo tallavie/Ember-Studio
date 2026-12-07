@@ -131,7 +131,7 @@ const App = {
     rom.readOnly = this.game.access === 'view';
     this.lists = null;
     if (this.game.rtl && Font.rtlStatus() === 'on') { this.settings.rtl = 'engine'; this.saveSettings(); }
-    TextTab.reset(); MapsTab.reset(!!opts.fromDisk); Graphics.reset(); MusicTab.reset(); if (typeof Project !== 'undefined') Project.resetData();
+    TextTab.reset(); MapsTab.reset(!!opts.fromDisk); Graphics.reset(); MusicTab.reset(); if (typeof Wild !== 'undefined') Wild.reset(); if (typeof Project !== 'undefined') Project.resetData();
     this.romVersion++;
     rom.onChange(() => { this.romVersion++; this.lastEdit = Date.now(); this.dirtyUI(); this.scheduleAutosave(); });
     try { this.navArtLoad(); } catch (e) { console.warn(e); this.navArtCache = null; }

@@ -217,7 +217,7 @@ const Font = (() => {
         try { patchAll(); toast('Hebrew fonts, RTL patch and keyboard installed'); } catch (e) { toast(e.message, 'err'); }
         render(root);
       } }, 'Do all steps'), ' ',
-        h('button', { class: 'primary', onclick: () => App.patchToNewFile() }, '⬇ Patch game → new .gba file')),
+        h('button', { class: 'primary', onclick: () => App.turnOnHebrew() }, 'Turn on Hebrew')),
       h('details', {}, h('summary', {}, 'How the RTL patch works'),
         h('p', {}, 'The patch hooks the game\'s glyph drawing routine (CopyGlyphToWindow at 0x08004DA0). A "segment" is a run of text between line breaks or position codes. ' +
           'If a segment contains Hebrew, each glyph is drawn at its mirrored position inside that segment, so Hebrew is printed from right to left — including the letter-by-letter typing animation — ' +

@@ -330,12 +330,37 @@ const TestSuite = (() => {
       assert(crc(r.u8) === crc(keep) && G().mapGroups[d.g].length === groups[d.g], 'undo');
       return list.length + ' buildings (' + pc.count + ' Pokémon Centers)';
     };
-    await test('side bar: every screen but Hebrew gets a picture from the open game', () => {
-      const keys = Object.keys(App.navArtCache || {}), nav = $$('#nav canvas.nav-art').length;
-      assert(keys.length === 13 && nav === 12, keys.length + ' pictures, ' + nav + ' in the side bar');
-      assert(!App.navArtCache.hebrew && /א/.test($('#nav button[data-tab=hebrew] .nav-ic').textContent), 'Hebrew keeps its letter');
-      assert($('#brandIc canvas') && /^data:image\/png/.test($('#favicon').href), 'the Fire Stone next to the name and in the browser tab');
-      return keys.length + ' pictures (with the Fire Stone)';
+    await test('the frame: five areas with pictures from the open game, a place opens inside its area, the Game board, the Game menu, History and Check', async () => {
+      const keys = Object.keys(App.navArtCache || {});
+      assert(keys.length === 13, keys.length + ' pictures read from the game');
+      App.show('home');
+      const areas = $$('#nav [data-area]').length, pics = $$('#nav canvas.nav-art').length;
+      assert(areas === 5 && pics >= 6, areas + ' areas, ' + pics + ' pictures in the areas pill');
+      assert($('#brandIc canvas') && /^data:image\/png/.test($('#favicon').href), 'the Fire Stone in the gem and in the browser tab');
+      assert($$('.gb-area').length === 5 && $$('.gb-place').length === 9, 'the Game board: ' + $$('.gb-area').length + ' areas, ' + $$('.gb-place').length + ' places');
+      App.show('trainers');
+      const cur = $('#nav .cur');
+      assert(cur && cur.dataset.area === 'cast' && cur.querySelector('[data-tab=trainers].on') && cur.querySelector('[data-tab=pokemon]'), 'Cast does not open with its places');
+      App.show('maps'); App.show('home');
+      assert($('#nav [data-area=cast]').dataset.tab === 'trainers', 'an area does not remember its last place');
+      $('#btnFile').click();
+      const items = $$('.fr-pop .mi').map(b => b.textContent);
+      assert(items.length >= 6 && items.some(t => t.includes(T('Download as .gba'))) && items.some(t => t.includes(T('Download as IPS'))), 'the Game menu: ' + items.length);
+      Frame.closePop();
+      const o = PokemonTab._api.base(1) + 1, v = R().u8[o];
+      R().w8(o, v ^ 3); await wait(30);
+      $('#btnHist').click();
+      assert($('#sidepanel[data-kind=history]') && $$('#sidepanel .hs-row').length >= 2, 'the History panel');
+      $('#btnUndo').click(); Frame.update(true);
+      assert(R().u8[o] === v && !$('#backbar').hidden && $('#sidepanel .hs-row.grey'), 'stepped back: the banner and the greyed step');
+      $('#backbar button').click(); Frame.update(true);
+      assert(R().u8[o] === (v ^ 3) && $('#backbar').hidden, 'back to now');
+      History.back(); await wait(30);
+      $('#btnCheck').click();
+      const n = Frame.check.res ? Frame.check.res.filter(x => x.sev === 'err' || x.sev === 'warn').length : -1;
+      assert($('#sidepanel[data-kind=check]') && n >= 0, 'the Check panel');
+      Frame.closeSide(); App.show('home');
+      return areas + ' areas, ' + pics + ' pictures, check: ' + n + ' warnings in ' + Frame.check.ms + ' ms';
     });
     await test('search: hovering a result keeps the row (so a mouse click lands), the click opens the Pokémon at the top', async () => {
       const was = App.tab; Search.open(); const inp = $('.sr-input'); inp.value = 'mew'; inp.oninput();

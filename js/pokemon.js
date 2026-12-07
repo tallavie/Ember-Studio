@@ -540,7 +540,7 @@ const PokemonTab = (() => {
         : h('p', {}, 'None found.'));
   }
 
-  return { render, select: s => { sel = s; view = 'mon'; }, legends: () => { view = 'legends'; }, wizard: () => { view = 'wizard'; }, iconCanvas, learnset, evolutions,
+  return { render, select: s => { sel = s; view = 'mon'; }, get sel() { return view === 'mon' ? sel : null; }, legends: () => { view = 'legends'; }, wizard: () => { view = 'wizard'; }, iconCanvas, learnset, evolutions,
     // for scripts that build Pokémon (tools/kl): the same writes the tabs make
     _api: { base, learnset, writeLearnset, evolutions, writeEvolutions, setName, savePicture, savePalette, icon, dexNum, dexEntry, trainersWith, tmBit,
       total, stageOf, averages, valid, preEvo, picture, hueShift, moveInfo, spriteCanvas, battlePreview, TYPE_COLORS, GROWTH, EGG, COLORS, STATS,

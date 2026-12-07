@@ -16,7 +16,8 @@ const History = (() => {
     data: new Map(), touched: new Set(), lists: new Map(),
     saveTimer: null, saving: false, unsaved: false, listeners: [], persist: true, warned: false,
   };
-  const tr = s => (typeof T === 'function' ? T(s) : s);
+  // a step's name: 'Pokémon · CHARIZARD' = the screen (translated) · the thing, as the game spells it
+  const tr = s => { if (typeof T !== 'function') return s; const [a, ...b] = String(s).split(' · '); return [T(a), ...b].join(' · '); };
 
   // ---------- a hash that can follow small edits: the sum of one mixed value per byte ----------
   function mix(i, b) {
@@ -71,6 +72,7 @@ const History = (() => {
     setTimeout(() => { if (S.pending) close(); }, 0);
   }
   function defaultLabel() {
+    if (typeof App !== 'undefined' && App.stepLabel) { try { const l = App.stepLabel(); if (l) return l; } catch (e) { /* the screen does not know */ } }
     const t = typeof App !== 'undefined' && App.tabs && App.tabs[App.tab];
     return t ? t[0].replace(/^\p{Extended_Pictographic}\S* /u, '') : 'Editor';
   }
@@ -368,7 +370,7 @@ const History = (() => {
 
   return {
     attach, detach, back, forward, goTo, flush, begin, end, step, label, snapshot, restoreSnapshot, deleteSnapshot,
-    seedData, touchData, trackList, onChange, info, list, snaps, save, storeFor,
+    seedData, touchData, trackList, onChange, info, list, snaps, save, storeFor, labelText: tr,
     get pendingSave() { return S.unsaved || S.saving || S.pending; },
     set persist(v) { S.persist = !!v; }, get persist() { return S.persist; },
     _test: { S, hashAll, diffRuns, enc, dec, close },

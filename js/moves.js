@@ -107,5 +107,5 @@ const MovesTab = (() => {
       h('p', { class: 'muted' }, T('Which move each TM / HM teaches. Which Pokémon can use it is set on each Pokémon (Pokémon tab → Moves). HMs also open paths on the map (Cut, Surf, Strength…), so change them carefully.')), tms,
       h('h3', {}, '🎓 ' + T('Move tutors')), h('p', { class: 'muted' }, T('The moves the tutors around the region teach.')), tut);
   }
-  return { render, info, select: m => { sel = m; } };
+  return { render, info, select: m => { sel = m; }, get sel() { return view === 'moves' ? sel : null; } };
 })();

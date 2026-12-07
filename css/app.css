@@ -1,40 +1,16 @@
-:root {
-  --bg: #f3f4f8; --panel: #ffffff; --ink: #1d2230; --muted: #6b7280; --line: #dde1ea;
-  --accent: #3b5bdb; --accent-ink: #fff; --ok: #198754; --warn: #b7791f; --err: #c92a2a; --sel: #e7ecff;
-}
-@media (prefers-color-scheme: dark) {
-  :root { --bg: #14161c; --panel: #1d2029; --ink: #e6e8ef; --muted: #9aa1b1; --line: #2f3443; --accent: #6d8bff; --sel: #283255; }
-}
+/* the colours (--bg, --panel, --ink, --muted, --line, --accent, --sel…) are set in css/frame.css: the editor is dark only */
 * { box-sizing: border-box; }
 body { margin: 0; font: 14px/1.4 system-ui, "Segoe UI", Arial, sans-serif; background: var(--bg); color: var(--ink); }
-header { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 12px; padding: 8px 14px; background: var(--panel); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
-.brand { font-weight: 700; white-space: nowrap; }
-.brand-ic canvas { width: 24px; height: 24px; vertical-align: -6px; }   /* the Fire Stone of the open game */
-header .right { margin-left: auto; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-nav { display: flex; gap: 4px; flex-wrap: wrap; }
-main { padding: 12px 14px 60px; flex: 1; min-width: 0; }
-/* the shell: a side bar with the tabs in groups */
-.shell { display: flex; align-items: stretch; }
-#side { position: sticky; top: var(--hdr, 50px); height: calc(100vh - var(--hdr, 50px)); width: 200px; flex: none; overflow-y: auto; background: var(--panel); border-inline-end: 1px solid var(--line); padding: 8px; transition: width .18s ease; }
-#side #nav { flex-direction: column; flex-wrap: nowrap; gap: 1px; }
-#side .nav-group { font-size: 11px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); margin: 14px 10px 4px; white-space: nowrap; }
-#side #nav button { display: flex; align-items: center; gap: 10px; width: 100%; text-align: start; border: none; background: transparent; padding: 7px 10px; border-radius: 8px; white-space: nowrap; }
-#side #nav button:hover:not(:disabled) { background: var(--bg); }
-#side #nav button.sel { background: var(--sel); color: var(--accent); font-weight: 600; }
-#side .nav-ic { width: 22px; text-align: center; font-size: 16px; flex: none; }
+main { padding: 12px 14px 60px; min-width: 0; }
 .nav-ic .nav-art, .sr-ic .nav-art { width: 24px; height: 24px; display: block; margin: -3px auto; }   /* a screen's picture from the open game */
-#side.folded { width: 56px; }
-#side.folded .nav-label, #side.folded .nav-group { display: none; }
-#side.folded .nav-group + button { margin-top: 10px; }
 .iconbtn { border: none; background: transparent; font-size: 18px; padding: 2px 8px; }
-.searchbtn { display: flex; align-items: center; gap: 8px; min-width: 220px; color: var(--muted); border-radius: 8px; }
-.searchbtn kbd, .kbd { font: 11px ui-monospace, monospace; border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; margin-inline-start: auto; }
+.kbd { font: 11px ui-monospace, monospace; border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; margin-inline-start: auto; }
 [hidden] { display: none !important; }
 button, .btn { font: inherit; padding: 5px 11px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--ink); cursor: pointer; display: inline-block; }
 button:hover:not(:disabled), .btn:hover { border-color: var(--accent); }
 button:disabled { opacity: .45; cursor: default; }
 button.primary, .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
-button.sel, nav button.sel { background: var(--sel); border-color: var(--accent); font-weight: 600; }
+button.sel { background: var(--sel); border-color: var(--accent); font-weight: 600; }
 input, select, textarea { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 5px; padding: 4px 6px; }
 textarea { width: 100%; resize: vertical; font-family: "Segoe UI", Arial, sans-serif; font-size: 15px; }
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin-bottom: 12px; }
@@ -563,7 +539,4 @@ html:not([dir="rtl"]) .cs-who { direction: ltr; justify-content: flex-start; }
 .monwiz .wizdone { border: 1px solid #40c057; border-radius: 8px; padding: 10px; background: rgba(64,192,87,.08); }
 
 /* History in the header (js/history.js) */
-.histbar { display: inline-flex; align-items: center; gap: 2px; }
-.histbar[hidden] { display: none; }
-.histbar .iconbtn:disabled { opacity: .35; }
 #histinfo { font-size: 12px; margin-inline: 6px 4px; white-space: nowrap; }

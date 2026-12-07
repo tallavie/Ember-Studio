@@ -12,7 +12,7 @@ const DocShot = (() => {
     'wizard-basics': async () => { await Wizard._test.show(0); return '.wiz'; },
     'wizard-starters': async () => { await Wizard._test.show(2); return '.wiz'; },
     'wizard-gyms': async () => { await Wizard._test.show(4); return '.wiz'; },
-    header: async () => { App.show('home'); return 'header'; },
+    header: async () => { App.show('home'); return null; },
     // the maps screen: the list on the left, the world, and the Blocks window floating over it
     'map-editor': async () => { MapsTab.api.open(3, 0); await wait(600); MapsTab.api.setMode('paint'); await wait(400); return null; },
     'map-collision': async () => { MapsTab.api.open(3, 0); await wait(600); MapsTab.api.setMode('coll'); await wait(400); return null; },

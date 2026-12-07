@@ -296,5 +296,5 @@ const TrainersTab = (() => {
     return h('div', { class: 'panel tr-card' }, head, picSec, teamSec, battleSec, whereSec);
   }
 
-  return { render, info, curve, movesAt, writeTeam, picCanvas, get PICS() { return O().trainerPics; }, get PALS() { return O().trainerPals; }, get PIC_COUNT() { return App.game.trainerPicCount; }, select: id => { sel = id; }, get COUNT() { return App.game.trainerCount; } };
+  return { render, info, curve, movesAt, writeTeam, picCanvas, get sel() { return sel || null; }, get PICS() { return O().trainerPics; }, get PALS() { return O().trainerPals; }, get PIC_COUNT() { return App.game.trainerPicCount; }, select: id => { sel = id; }, get COUNT() { return App.game.trainerCount; } };
 })();

@@ -614,6 +614,43 @@ const TestSuite = (() => {
       } finally { if (History.info().cur > st0) History.goTo(st0); App.show('home'); }
       return 'price, add, order, remove, replace, item';
     });
+    await test('story board: a level typed in place is one step named after the beat, Undo keeps the beat and the view; a line kept with Ctrl+Enter is one step; skipping a beat is one step that puts the story into the game, Undo takes both back; the plus adds your own step after it', async () => {
+      const st0 = History.info().cur, m = StoryMap.get(), b = m.timeline.find(x => x.main && x.events.some(e => e.gives.some(g => g.k === 'mon' && g.lvlAt >= 0)));
+      assert(b, 'no beat of the story gives a Pokémon');
+      const x = b.events.flatMap(e => e.gives).find(g => g.k === 'mon' && g.lvlAt >= 0), v = R().u8[x.lvlAt];
+      const hash = () => { const u = R().u8; let k = 0; for (let i = 0; i < u.length; i++) k = (k * 31 + u[i]) | 0; return k; };
+      const skipped = () => ((StoryTab.story().original || {}).skip || []).includes(b.id);
+      let no = null;
+      try {
+        StoryTab.select(b.id); App.show('story'); await wait(300);
+        assert($('.bd-bnode[data-beat="' + b.id + '"]') && $$('.bd-beat').length > 0 && $$('.bd-ch').length > 1, 'the board of ' + b.title);
+        $('button[data-edit="glv0_0"]').click(); await wait(30);
+        const inp = $('input[data-edit="glv0_0"]'); inp.value = String(v + 3); inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await wait(150);
+        const l = History.list()[st0];
+        assert(History.info().cur === st0 + 1 && R().u8[x.lvlAt] === v + 3 && l && l.label.startsWith('Story · ' + StoryBoard.label(b) + ': '), 'one step with the beat: ' + (l && l.label));
+        const v1 = JSON.stringify(StoryBoard.board.state());
+        History.back(); await wait(150);
+        assert(R().u8[x.lvlAt] === v && StoryBoard.beat.id === b.id && JSON.stringify(StoryBoard.board.state()) === v1, 'Undo: the level, the same beat, the same view');
+        const ta = $('textarea[data-line="0"]'), t0 = ta.value, h0 = hash();
+        ta.value = t0 + ' Hi'; ta.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true })); await wait(200);
+        assert(History.info().cur === st0 + 1 && $('textarea[data-line="0"]').value === t0 + ' Hi', 'a line: one step');
+        History.back(); await wait(150);
+        assert($('textarea[data-line="0"]').value === t0 && hash() === h0, 'Undo: the line as it was');
+        $('[data-sw="skip"]').click(); await wait(400);
+        assert(History.info().cur === st0 + 1 && skipped() && hash() !== h0 && StoryTab.story().meta, 'skip: one step, and in the game');
+        History.back(); await wait(300);
+        assert(!skipped() && hash() === h0, 'Undo: the skip list and the game as they were');
+        no = m.timeline.find(x => x.main && !StoryTab._api.skippable(x, m));
+        if (no) { StoryTab.select(no.id); App.show('story'); await wait(300); $('[data-sw="skip"]').click(); await wait(100); assert($('[data-sw="skip"]').disabled && History.info().cur === st0 && !((StoryTab.story().original || {}).skip || []).includes(no.id), 'a beat whose script cannot be pointed elsewhere: no switch'); }
+        StoryTab.place(b.g + '.' + b.n); App.show('story'); await wait(300);
+        assert(StoryBoard.beat.g === b.g && StoryBoard.beat.n === b.n && StoryTab.view === 'board', 'Story here (from a map): a beat on that map');
+        StoryTab.select(b.id); App.show('story'); await wait(300);
+        $('.bd-plus[data-after="' + b.id + '"]').click(); await wait(300);
+        assert(StoryTab.view === 'editor' && $('.bl-pal') && StoryTab.story().chapters.some(c => c.anchor === b.id), 'the plus: your own step after it, in the editor');
+        $('.bl-pal-back').click();
+      } finally { StoryTab.setView('board'); if (History.info().cur > st0) History.goTo(st0); App.show('home'); }
+      return StoryBoard.label(b) + ': level, line, skip' + (no ? ', not ' + no.title : '') + ', place, plus';
+    });
     await test('map workbench: a stroke is one History step, two quick strokes are two; Undo keeps it open; Esc returns to the world view as it was', async () => {
       const st = History.info().cur, S = WorldTab._test.S;
       MapsTab.api.open(3, 0); await wait(900);

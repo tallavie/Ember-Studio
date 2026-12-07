@@ -173,6 +173,7 @@ const App = {
     else if (this.tab === 'items' && ItemsTab.sel) what = L.items[ItemsTab.sel];
     else if (this.tab === 'items' && ItemsTab.selShop != null && typeof ShopBoard !== 'undefined') what = ShopBoard.title(ItemsTab.selShop);
     else if (this.tab === 'moves' && MovesTab.sel) what = (L.moves || [])[MovesTab.sel];
+    else if (this.tab === 'story' && typeof StoryBoard !== 'undefined' && StoryBoard.cur) what = StoryBoard.cur;
     else if (this.tab === 'maps' && WorldTab.active && WorldTab.active()) { const [g, n] = String(WorldTab.active()).split('.').map(Number), hp = (this.game.mapGroups[g] || [])[n]; if (hp != null) what = Game.mapName(this.rom, this.game, this.rom.u8[hp + 20]); }
     return what ? screen + ' · ' + what : screen;
   },

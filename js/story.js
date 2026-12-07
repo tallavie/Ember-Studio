@@ -295,6 +295,24 @@ const StoryTab = (() => {
   // the game's own moments: skipping one, or making one wait until a line of your steps is done. The pointer that leads
   // into the moment (a goto_if, the person's script...) now leads to a small script of ours; when the moment starts
   // right after a command (no pointer to change), its first commands move into our script and a goto takes their place.
+  // can the way into this event of the game be pointed at our script (see redirect below)? starts: where events begin
+  function canRedirect(ev, starts) {
+    const r = R(), LEN = Gifts.LEN, TL = Gifts.TRAINER_LEN, ref = ev.ref;
+    if (!ref || ref.at < 0) return false;
+    if (ref.type !== 'fall') return r.ptr(ref.at) >= 0;
+    let n = 0; while (n < 5) { const op = r.u8[ev.start + n], l = op === 0x5C ? TL[r.u8[ev.start + n + 1]] : LEN[op]; if (!l || op === 0x02 || op === 0x03 || op === 0x05) return false; n += l; }
+    for (const x of starts) if (x > ev.start && x < ev.start + n) return false;     // something jumps into the middle
+    return true;
+  }
+  // fn on the game as it is without our story (a copy, when the story is in the game), like StoryMap reads it
+  function onClean(fn) {
+    const s = story(); if (!s.meta) return fn();
+    const keep = App.rom, c = new Rom(keep.u8.slice().buffer, 'story-check.gba'); c.freeStart = keep.freeStart; c.freeEnd = keep.freeEnd; c._hint = keep._hint;
+    App.rom = c;
+    try { undoPrevious(Object.assign({}, s)); return fn(); } catch (e) { console.warn(e); return null; } finally { App.rom = keep; }
+  }
+  // can this moment be skipped: every way into it can be pointed elsewhere (sm: StoryMap.get())
+  function skippable(b, sm) { const starts = new Set(sm.events.map(e => e.start)); return !!onClean(() => b.events.every(ev => canRedirect(ev, starts))); }
   function hookOriginal(s, sm, lines, meta) {
     const r = R(), C = Script.C, LEN = Gifts.LEN, TL = Gifts.TRAINER_LEN;
     const skip = new Set((s.original && s.original.skip) || []), gifts = !(s.original && s.original.noGifts);
@@ -328,7 +346,7 @@ const StoryTab = (() => {
           for (const e of e0.eff) { if (e.k === 'flag') (e.set ? C.setflag : C.clearflag)(a, e.f); else if (e.k === 'var' && e.n >= 0) C.setvar(a, e.v, e.n); else if (e.k === 'addvar') a.b(0x17).h(e.v).h(e.n); }
           if (gifts) for (const g of e0.gives) { if (g.k === 'mon') C.givemon(a, g.sp, g.lvl); else if (g.k === 'item' && !g.found) a.b(0x44).h(g.item).h(g.qty || 1); }
           C.releaseall(a); C.end(a);
-        })) missed++;
+        })) { missed++; meta.missed = meta.missed || []; if (!meta.missed.includes(b.id)) meta.missed.push(b.id); }
         continue;
       }
       const line = lines.find(l => l.holds && l.holds.id === b.id && l.end > 0);
@@ -354,7 +372,52 @@ const StoryTab = (() => {
   // ---------- UI ----------
   let selBeat = null;                                     // a moment of the game's own story (StoryView)
   const openChapters = new Set([0]);
+  // the story as a board (js/storyboard.js) when the game's own story can be read; the screen of before is Editor
+  let view = 'board';
   function render(el) {
+    root = el;
+    if (view === 'board' && typeof StoryBoard !== 'undefined') {
+      let m = null; try { m = StoryMap.get(); } catch (e) { console.error(e); }
+      if (m && m.timeline && m.timeline.length) { el.innerHTML = ''; StoryBoard.render(el, m, nav(el)); return; }
+    }
+    Frame.context(null);
+    renderEditor(el);
+    let m = null; try { m = StoryMap.get(); } catch (e) { m = null; }
+    if (m && m.timeline && m.timeline.length && typeof StoryBoard !== 'undefined') el.append(StoryBoard.fixedLadder(nav(el)));
+  }
+  const nav = el => ({
+    get sel() { return selBeat; },
+    setSel: id => { selBeat = id; },
+    go: id => { selBeat = id; selPath = null; render(el); },
+    rerender: () => render(el),
+    editor: path => {
+      view = 'editor';
+      if (path) { selPath = path; selBeat = null; }
+      else if (selBeat) { try { const b = StoryMap.get().beats.find(x => x.id === selBeat); if (b) openChapters.add(b.chapter); } catch (e) { /* no story */ } }
+      render(el);
+    },
+    board: () => { view = 'board'; render(el); },
+    addAfter: b => { view = 'editor'; root = el; addAfter(b, StoryMap.get(), story()); },
+    test: b => testBeat(b, StoryMap.get(), story()),
+    skip: (b, on, label) => skipBeat(b, on, label),
+  });
+  // skip a moment of the game, or let it play again: one History step that puts the story into the game at once (when
+  // your own steps all have their places; otherwise it waits with your story). Returns null, or why it is not in the game.
+  function skipBeat(b, on, label) {
+    const s = story(), probs = problems(s);
+    if (on) { let sm = null; try { sm = StoryMap.get(); } catch (e) { sm = null; } if (sm && !skippable(b, sm)) return T('This moment cannot be skipped: its script is unusual.'); }
+    let err = null;
+    History.step(label, () => {
+      s.original = s.original || { skip: [] }; s.original.skip = s.original.skip || [];
+      const k = s.original.skip.indexOf(b.id);
+      if (on && k < 0) s.original.skip.push(b.id);
+      if (!on && k >= 0) s.original.skip.splice(k, 1);
+      save(s);
+      if (!probs.length) { try { apply(); } catch (e) { console.error(e); err = e.message; } }
+    });
+    return probs.length ? T('It waits with your story: it goes into the game once your own steps all have their places (Editor).') : err;
+  }
+  function renderEditor(el) {
     root = el; el.innerHTML = '';
     const s = story(), rer = () => { save(s); render(root); };
     if (justAdded) { const p = pathOf(s, justAdded); if (p) { selPath = p; selBeat = null; } justAdded = null; }
@@ -594,5 +657,12 @@ const StoryTab = (() => {
     box.append(h('div', { class: 'st-field' }, h('label', {}, '+ ' + T('Add a character')), pickBox));
     return box;
   }
-  return { render, apply, story, flatten, undoOn: st => undoPrevious(st) };
+  return { render, apply, story, flatten, undoOn: st => undoPrevious(st),
+    get view() { return view; }, setView: v => { view = v; }, select: id => { selBeat = id; selPath = null; view = 'board'; },
+    place: k => {
+      let m = null; try { m = StoryMap.get(); } catch (e) { m = null; }
+      const at = x => x.g + '.' + x.n === k, b = m && m.timeline && (m.timeline.find(x => x.main && at(x)) || m.timeline.find(at));
+      if (b) { selBeat = b.id; selPath = null; view = 'board'; } else { StoryView.setPlace(k); view = 'editor'; }
+    },
+    _api: { story, save, problems: () => problems(story()), skippable, TYPES, get selBeat() { return selBeat; } } };
 })();

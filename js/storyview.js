@@ -195,5 +195,5 @@ const StoryView = (() => {
     return box;
   }
 
-  return { bar, timeline, byPlace, flowchart, editor, get view() { return view; }, setView: v => { view = v; }, setPlace, icon, mapLabel };
+  return { bar, timeline, byPlace, flowchart, editor, get view() { return view; }, setView: v => { view = v; }, setPlace, icon, mapLabel, condText, effText };
 })();

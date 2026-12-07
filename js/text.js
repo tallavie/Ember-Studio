@@ -705,6 +705,6 @@ const TextTab = (() => {
   }
 
   return { search: q => { state.q = q; state.tool = 'find'; state.only = 'all'; page = 0; }, render, preview, saveAt, layout, applyNamePack, applyTranslation, wrapText, scanRom,
-    replaceAll, encodeDialogue, encodeOpts, reset: () => { entries = null; UI = null; }, stale: () => { stale = true; },
+    replaceAll, encodeDialogue, encodeOpts, widest, boxWidth: box, reset: () => { entries = null; UI = null; }, stale: () => { stale = true; },
     _test: { get entries() { return entries; }, sync, state, get scanning() { return scanning; } } };
 })();

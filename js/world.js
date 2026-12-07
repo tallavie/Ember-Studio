@@ -437,7 +437,7 @@ const WorldTab = (() => {
         if (S.mode === 'coll') { S.selColl = (b >> 10) & 3; S.selElev = b >> 12; } else { S.selBlock = b & 0x3FF; S.brush = null; S.mode = 'paint'; S.tab = 'blocks'; }
         if (!openBench(S.mode, S.tab)) render(S.root_el); }],
       p.floating ? null : ['▶ ' + T('Play from here'), () => { closeMenu(); Emu.playFrom({ g, n, x: lx, y: ly, team: Emu.team(), label: nameOf(p.k) + ' (' + lx + ', ' + ly + ')' }); }],
-      ['📖 ' + T('Story here'), () => { closeMenu(); StoryView.setPlace(p.k); App.show('story'); }],
+      ['📖 ' + T('Story here'), () => { closeMenu(); StoryTab.place(p.k); App.show('story'); }],
       wb ? null : ['🌍 Build the world from this map', () => { closeMenu(); S.root = p.k; S.rootChosen = true; S.lastPos.clear(); S.floating.clear(); S.fitted = false; draw(); }],
       wb ? null : ['🗑 Delete map', () => askDelete(p), true],
     ].filter(Boolean);
@@ -1559,7 +1559,7 @@ const WorldTab = (() => {
       h('div', { class: 'muted' }, d.w + '×' + d.h + ' ' + T('blocks · game buffer') + ' ' + used + ' / ' + LIMIT + (used > LIMIT * 0.9 ? ' ' + T('(near the limit)') : '')),
       sharers ? h('div', { class: 'warn' }, 'Layout shared with ' + sharers + ' other map(s): resizing gives this map its own copy') : '',
       h('div', { class: 'row wrap', style: { margin: '6px 0' } },
-        h('button', { title: T('What happens on this map in the story of the game, in order'), onclick: () => { StoryView.setPlace(k); App.show('story'); } }, '📖 ' + T('Story here')),
+        h('button', { title: T('What happens on this map in the story of the game, in order'), onclick: () => { StoryTab.place(k); App.show('story'); } }, '📖 ' + T('Story here')),
         h('button', { onclick: () => { S.root = k; S.rootChosen = true; S.lastPos.clear(); S.floating.clear(); S.fitted = false; draw(); } }, 'Build the world from this map')),
       h('div', { class: 'muted' }, T('Connections:') + ' ' + (conns(h0).filter(c => c.dir >= 1 && c.dir <= 4).map(c => T(DIR_NAME[c.dir]) + ' → ' + nameOf(key(c.g, c.n)) + ' (' + c.off + ')').join(' · ') || 'none')));
     // the six buttons open floating windows: Blocks, Stamps, Collision and Objects are the tool of the map (one at a
@@ -1996,7 +1996,7 @@ const WorldTab = (() => {
       sharers ? h('div', { class: 'wb-hint warn' }, Tf('Its layout is shared with {n} other maps: resizing gives this map its own copy', { n: sharers })) : '',
       h('div', { class: 'wb-hint' }, T('Joins') + ': ', document.createTextNode(joins.map(c => T(DIR_NAME[c.dir]) + ' → ' + nameOf(key(c.g, c.n))).join(' · ') || T('none'))),
       h('div', { class: 'row', style: { gap: '6px', flexWrap: 'wrap' } },
-        h('button', { class: 'fr-btn', title: T('What happens on this map in the story of the game, in order'), onclick: () => { StoryView.setPlace(k); App.show('story'); } }, T('Story here'))),
+        h('button', { class: 'fr-btn', title: T('What happens on this map in the story of the game, in order'), onclick: () => { StoryTab.place(k); App.show('story'); } }, T('Story here'))),
       seamPanel(k));
     // the view: zoom, fit, what is drawn on the map
     const chk = (label, on, fn) => h('label', { class: 'wb-row' }, h('span', {}, T(label)), h('input', { type: 'checkbox', checked: on, onchange: e => { fn(e.target.checked); draw(); } }));

@@ -218,7 +218,7 @@ const MapsTab = (() => {
       h('label', { title: T('A frame the size of the game screen (15×10 squares) around the mouse: what the player sees standing there') }, h('input', { type: 'checkbox', checked: playerView, onchange: e => { playerView = e.target.checked; pv.hidden = true; } }), ' 👁 ' + T('Player view')),
       h('button', { onclick: () => { const u = undo.pop(); if (u) { App.rom.write(u.off, u.data); redraw(); } } }, '↶ Undo'),
       h('button', { class: pickPlay ? 'sel' : '', title: 'Click a spot on the map: the game starts there', onclick: () => { pickPlay = !pickPlay; render(root); } }, '▶ Play from here'),
-      h('button', { title: 'What happens on this map in the story of the game, in order', onclick: () => { StoryView.setPlace(cur.gi + '.' + cur.mi); App.show('story'); } }, '📖 ' + T('Story here')),
+      h('button', { title: 'What happens on this map in the story of the game, in order', onclick: () => { StoryTab.place(cur.gi + '.' + cur.mi); App.show('story'); } }, '📖 ' + T('Story here')),
       h('button', { title: 'The Pokémon the player gets in the test', onclick: () => Emu.teamDialog() }, '🎒'),
       h('span', { class: 'muted', id: 'mapPos' }));
     const cv = h('canvas', { class: 'pixel mapcanvas' });

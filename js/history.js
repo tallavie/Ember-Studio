@@ -260,10 +260,10 @@ const History = (() => {
       snaps: S.snaps.map(s => Object.assign({}, s, { r: serRuns(s.r) })),
     });
   }
-  async function readStore(st) {
+  async function readStore(st, suffix = '') {
     try {
-      if (st.kind === 'file') { if (!(await Host.exists(st.path)).file) return null; return JSON.parse(await Host.readText(st.path)); }
-      if (st.kind === 'idb') { const v = await DB.get(st.key); return v ? JSON.parse(v) : null; }
+      if (st.kind === 'file') { if (!(await Host.exists(st.path + suffix)).file) return null; return JSON.parse(await Host.readText(st.path + suffix)); }
+      if (st.kind === 'idb') { const v = await DB.get(st.key + suffix); return v ? JSON.parse(v) : null; }
     } catch (e) { console.warn('history: could not read', e); }
     return null;
   }
@@ -300,7 +300,7 @@ const History = (() => {
   async function attach(rom, opts = {}) {
     clearTimeout(S.saveTimer);
     if (S.rom && S.unsaved && S.store) { try { await writeStore(S.store, serialize()); } catch (e) { console.warn(e); } }
-    Object.assign(S, { rom: null, shadow: null, steps: [], cur: 0, snaps: [], pending: false, group: 0, label: null, applying: false, store: null, nextId: 1, unsaved: false, fields: null });
+    Object.assign(S, { rom: null, shadow: null, steps: [], cur: 0, snaps: [], pending: false, group: 0, label: null, applying: false, store: null, nextId: 1, unsaved: false, forceSave: false, fields: null });
     S.data.clear(); S.touched.clear();
     if (!rom || rom.readOnly) { changed(); return { restored: 0 }; }
     S.rom = rom; S.shadow = new Uint8Array(rom.u8); S.fields = romFields(rom);
@@ -310,15 +310,32 @@ const History = (() => {
     rom.onChange(() => { if (S.rom === rom && !S.applying) schedule(); });
     const st = S.persist ? storeFor(rom, opts) : null;
     let restored = 0, archived = false;
+    // where the opened game is in a saved history: the step it was left on, else the latest step with the same bytes, else -1
+    const where = saved => {
+      if (!saved || saved.format !== FORMAT || !Array.isArray(saved.steps)) return -1;
+      const hs = [saved.base.h, ...saved.steps.map(s => s.h)], ns = [saved.base.n, ...saved.steps.map(s => s.n)];
+      const here = k => hs[k] === S.hash && ns[k] === rom.u8.length;
+      if (here(saved.cur)) return saved.cur;
+      for (let i = hs.length - 1; i >= 0; i--) if (here(i)) return i;
+      return -1;
+    };
+    const valid = x => x && x.format === FORMAT && Array.isArray(x.steps) && (x.steps.length || (x.snaps || []).length);
     if (st) {
-      const saved = await readStore(st);
+      let saved = await readStore(st);
       if (S.rom !== rom) return { restored: 0 };                     // another game was opened meanwhile
-      if (saved && saved.format === FORMAT && Array.isArray(saved.steps)) {
+      if (valid(saved) && where(saved) < 0) {
+        // not this game's history. Two ROMs of one name (a clean one and a patched one) take turns: the one put aside
+        // last may be this game's, so they swap. Otherwise the other history goes aside without covering an older one.
+        const old = await readStore(st, '.old');
+        if (S.rom !== rom) return { restored: 0 };
+        try {
+          if (where(old) >= 0) { await writeStore(st, JSON.stringify(saved), '.old'); saved = old; S.forceSave = true; }
+          else { await writeStore(st, JSON.stringify(saved), valid(old) ? '.old-' + Date.now() : '.old'); saved = null; archived = true; }
+        } catch (e) { console.warn(e); saved = null; }
+      }
+      if (valid(saved)) {
         const steps = saved.steps.map(s => Object.assign({}, s, { r: deRuns(s.r), d: s.d || [], L: s.L || [] }));
-        const hs = [saved.base.h, ...steps.map(s => s.h)], ns = [saved.base.n, ...steps.map(s => s.n)];
-        const here = k => hs[k] === S.hash && ns[k] === rom.u8.length;
-        let k = here(saved.cur) ? saved.cur : -1;
-        if (k < 0) for (let i = hs.length - 1; i >= 0; i--) if (here(i)) { k = i; break; }
+        const k = where(saved);
         if (k >= 0) {
           S.steps = steps; S.cur = k; S.baseHash = saved.base.h; S.baseSize = saved.base.n; S.nextId = saved.next || steps.length + 1;
           S.snaps = (saved.snaps || []).map(s => Object.assign({}, s, { r: deRuns(s.r) }));
@@ -328,14 +345,13 @@ const History = (() => {
             if (real !== S.hash) { console.warn('history: the replayed game differs from the saved one'); S.hash = real; }
           }
           restored = S.cur;
-        } else {                                                     // this is not the game the history was made on
-          try { await writeStore(st, JSON.stringify(saved), '.old'); archived = true; } catch (e) { console.warn(e); }
         }
       }
     }
     S.store = st;
     changed(false);
-    if (archived) { S.forceSave = true; scheduleSave(); }
+    if (archived) S.forceSave = true;
+    if (S.forceSave) scheduleSave();
     return { restored, steps: S.steps.length, archived, where: st && st.where };
   }
   function detach() { clearTimeout(S.saveTimer); Object.assign(S, { rom: null, shadow: null, steps: [], cur: 0, snaps: [], store: null }); changed(); }

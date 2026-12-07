@@ -495,10 +495,35 @@ const TestSuite = (() => {
         try { await App.load(other.buffer, 'hist2.gba'); } finally { window.toast = keepToast; }
         assert(warned, 'no warning that the old history was put aside');
         assert(History.info().steps === 0 && crc(R().u8) === crc(other), 'given to another ROM');
+        R().w8(o + 8, 55); await tick(); await History.save();             // the other ROM gets a history of its own
+        await App.load(b.slice().buffer, 'hist2.gba');                     // the first one again: they take turns, nothing lost
+        assert(History.info().steps === 2 && crc(R().u8) === want, 'the first history was lost: ' + JSON.stringify(History.info()));
+        await History.save();
+        await App.load(other.slice().buffer, 'hist2.gba');
+        assert(History.info().steps === 1 && R().u8[o + 8] === 55, 'the second history was lost: ' + JSON.stringify(History.info()));
         return 'ok';
       } finally {
         History.persist = false;
         await DB.del('history:hist2.gba').catch(() => {}); await DB.del('history:hist2.gba.old').catch(() => {});
+        await App.load(histKeep, 'base.gba');
+      }
+    });
+    await test('History: a ROM opened by its path keeps it in <rom>.history beside it, and the ROM file is never written', async () => {
+      const b = await Host.readFile(baseRom), p = out + '/history-' + lang + '-' + Date.now() + '/fr.gba';
+      await Host.writeFile(p, b);
+      History.persist = true;
+      try {
+        await FileLink.openPath(p);
+        assert(History.info().where === 'file' && History.info().steps === 0, 'not kept beside the file: ' + JSON.stringify(History.info()));
+        const o = PokemonTab._api.base(3) + 1; R().w8(o, 99); await tick(); R().w8(o + 1, 98); await tick();
+        const want = crc(R().u8); await History.save();
+        assert((await Host.exists(p + '.history')).file, 'no fr.gba.history');
+        assert(crc(await Host.readFile(p)) === crc(b), 'the ROM file itself was written');
+        await FileLink.openPath(p);
+        assert(History.info().steps === 2 && crc(R().u8) === want, 'not brought back from the file: ' + JSON.stringify(History.info()));
+        return 'fr.gba.history ' + ((await Host.readFile(p + '.history')).length >> 10) + ' KB';
+      } finally {
+        History.persist = false; FileLink.detach();
         await App.load(histKeep, 'base.gba');
       }
     });
@@ -545,6 +570,22 @@ const TestSuite = (() => {
       const want = crc(R().u8); await Project.save(true);
       R().dirty = false; await Project.open(dir);
       assert(crc(R().u8) === want, 'reopened ' + crc(R().u8) + ', saved ' + want);
+    });
+    const tick = () => wait(20);
+    await test('project: History keeps what was not saved yet, and brings it back when the project is opened again', async () => {
+      History.persist = true;
+      try {
+        await Project.save(true); R().dirty = false; await Project.open(dir);
+        const t = G().offsets.trainers + 415 * 40, v = R().u8[t + 2];
+        R().w8(t + 2, v ^ 0x11); await tick(); const want = crc(R().u8);
+        await History.save();
+        assert((await Host.exists(dir + '/history.json')).file, 'no history.json in the project');
+        R().dirty = false; await Project.open(dir);                        // reopened without "Save"
+        assert(crc(R().u8) === want, 'the unsaved change did not come back: ' + JSON.stringify(History.info()));
+        History.back(); assert(R().u8[t + 2] === v, 'one step back');
+        History.forward(); await Project.save(true);
+        return History.info().steps + ' steps';
+      } finally { History.persist = false; }
     });
     await test('project: a new Pokémon survives save and reopen', async () => {
       const W = MonWizard.api, cv = h('canvas', { width: 120, height: 120 }), c = cv.getContext('2d');

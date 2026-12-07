@@ -378,7 +378,7 @@ const MapsTab = (() => {
     if (view === 'tiles') TilesetTab.render(body); else WorldTab.render(body);
   }
   const setEvXYRaw = (e, x, y) => { const o = e.off + (e.kind === 'obj' ? 4 : 0), u = App.rom.u8; u[o] = x & 255; u[o + 1] = (x >> 8) & 255; u[o + 2] = y & 255; u[o + 3] = (y >> 8) & 255; };
-  return { render: renderTab, reset: keep => { cur = null; tsCache.clear(); mtCache.clear(); if (typeof WorldTab !== 'undefined') WorldTab.reset(keep); },
+  return { render: renderTab, clearCaches: () => { tsCache.clear(); mtCache.clear(); }, reset: keep => { cur = null; tsCache.clear(); mtCache.clear(); if (typeof WorldTab !== 'undefined') WorldTab.reset(keep); },
     api: { loadMap, metatileCanvas, readEvents, evXY, setEvXY, setEvXYRaw, collisionCell, COLL_LEGEND, addEvent, deleteEvent,
       // a map from anywhere (search, "show on the map"): the world view, that map selected (and an object, if given)
       open: (g, n, sel) => { selGroup = g; selMap = n; view = 'world'; WorldTab.goTo(g + '.' + n, sel); App.show('maps'); },

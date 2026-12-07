@@ -442,6 +442,66 @@ const TestSuite = (() => {
       await App.load(b.slice().buffer, 'em.gba');
       try { return monCheck(); } finally { await App.load(keep, 'base.gba'); }
     });
+
+    // ---------- History (js/history.js): every change a step, back / forward, snapshots, kept beside the ROM ----------
+    const histKeep = R().u8.slice().buffer, tick = () => wait(20);
+    await test('History: a change is one step; typing is one step; a new edit after going back deletes the later steps', async () => {
+      const b = await Host.readFile(baseRom); await App.load(b.slice().buffer, 'hist.gba');
+      const o = PokemonTab._api.base(6) + 1, v = R().u8[o];
+      assert(History.info().on && History.info().steps === 0, 'not a fresh history');
+      R().w8(o, v + 6); await tick();
+      History.label('Defense'); R().w8(o + 1, 80); await tick(); History.label('Defense'); R().w8(o + 1, 81); await tick();
+      assert(History.info().steps === 2, 'typing in one field should be one step: ' + History.info().steps);
+      History.back(); History.back(); assert(R().u8[o] === v && History.info().cur === 0, 'back');
+      History.forward(); assert(R().u8[o] === v + 6 && R().u8[o + 1] !== 81, 'forward');
+      R().w8(o + 2, 99); await tick();
+      const i = History.info(); assert(i.steps === 2 && i.cur === 2 && !i.canForward, 'the greyed step was not deleted: ' + JSON.stringify(i));
+      History.goTo(0); assert(crc(R().u8) === crc(b), 'the start is not the ROM as opened');
+      return 'ok';
+    });
+    await test('History: the world view edit log, project data, a ROM grown to 32 MB, a snapshot', async () => {
+      App.show('maps'); await wait(500);
+      const W = WorldTab._test, n0 = W.S.log.length, o = PokemonTab._api.base(7) + 1;
+      W.op('test op', () => R().w8(o, 50), { t: 'raw', label: 'test op' }); await tick();
+      assert(W.S.log.length === n0 + 1, 'the op was not logged');
+      History.back(); assert(W.S.log.length === n0 && R().u8[o] !== 50, 'back did not take the op off the log');
+      History.forward(); assert(W.S.log.length === n0 + 1 && R().u8[o] === 50, 'forward did not put it back');
+      const s = Project.getData('story', () => ({ format: 'ember-story-1', chapters: [{ id: 'a', title: 'One', steps: [] }], characters: [] }));
+      const t0 = s.chapters[0].title; s.chapters[0].title = 'Changed'; Project.setData('story', s); await tick();
+      History.back(); assert(Project.getData('story').chapters[0].title === t0, 'the story did not go back');
+      History.forward(); assert(Project.getData('story').chapters[0].title === 'Changed', 'the story did not come forward');
+      const free = R().freeStart;
+      MusicTab.expandRom(); await tick(); assert(R().u8.length === 0x2000000, 'not grown');
+      History.back(); assert(R().u8.length === 0x1000000 && R().freeStart === free, 'not back to 16 MB');
+      const id = History.snapshot('test'), q = PokemonTab._api.base(9) + 1, v = R().u8[q];
+      R().w8(q, v ^ 1); await tick(); History.restoreSnapshot(id);
+      assert(R().u8[q] === v && History.info().snaps === 1, 'the snapshot did not come back');
+      App.show('home');
+      return History.info().steps + ' steps';
+    });
+    await test('History: kept, and found again when the same ROM is opened; another ROM of that name does not get it', async () => {
+      const b = await Host.readFile(baseRom);
+      History.persist = true;
+      try {
+        await DB.del('history:hist2.gba').catch(() => {});
+        await App.load(b.slice().buffer, 'hist2.gba');
+        const o = PokemonTab._api.base(25) + 1; R().w8(o, 77); await tick(); R().w8(o + 4, 66); await tick();
+        const want = crc(R().u8); await History.save();
+        await App.load(b.slice().buffer, 'hist2.gba');
+        assert(History.info().steps === 2 && crc(R().u8) === want, 'not brought back: ' + JSON.stringify(History.info()));
+        const other = b.slice(); other[0x100000] ^= 0xFF;
+        const keepToast = window.toast; let warned = '';                  // "the old history was put aside" is expected here
+        window.toast = m => { warned = m; };
+        try { await App.load(other.buffer, 'hist2.gba'); } finally { window.toast = keepToast; }
+        assert(warned, 'no warning that the old history was put aside');
+        assert(History.info().steps === 0 && crc(R().u8) === crc(other), 'given to another ROM');
+        return 'ok';
+      } finally {
+        History.persist = false;
+        await DB.del('history:hist2.gba').catch(() => {}); await DB.del('history:hist2.gba.old').catch(() => {});
+        await App.load(histKeep, 'base.gba');
+      }
+    });
   }
 
   // chapter 1 of the test game (the same one the guide shows) + the first gym leader

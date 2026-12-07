@@ -116,6 +116,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 if not os.path.isdir(p): return self.reply({'error': 'not a folder: ' + p}, 404)
                 return self.reply([{'name': n, 'dir': os.path.isdir(os.path.join(p, n))} for n in sorted(os.listdir(p))])
             if path == '/api/exists': return self.reply({'file': os.path.isfile(q['path']), 'dir': os.path.isdir(q['path'])})
+            if path == '/api/stat':                           # a watched ROM: has it changed on disk?
+                p = q['path']
+                if not os.path.isfile(p): return self.reply({'error': 'not found: ' + p}, 404)
+                st = os.stat(p); return self.reply({'t': int(st.st_mtime * 1000), 's': st.st_size})
             if path == '/api/rom/find':                       # the base ROM with this CRC, if it was registered before
                 p = load_settings().get('roms', {}).get(q['crc'])
                 return self.reply({'path': p if p and os.path.isfile(p) else None})

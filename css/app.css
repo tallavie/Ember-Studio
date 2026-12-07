@@ -561,3 +561,9 @@ html:not([dir="rtl"]) .cs-who { direction: ltr; justify-content: flex-start; }
 .monwiz .dexprev.bad { border-color: #e03030; }
 .monwiz .wiznote { margin-top: 8px; padding: 6px 8px; border-inline-start: 3px solid #e0a030; background: rgba(224,160,48,.08); font-size: 13px; }
 .monwiz .wizdone { border: 1px solid #40c057; border-radius: 8px; padding: 10px; background: rgba(64,192,87,.08); }
+
+/* History in the header (js/history.js) */
+.histbar { display: inline-flex; align-items: center; gap: 2px; }
+.histbar[hidden] { display: none; }
+.histbar .iconbtn:disabled { opacity: .35; }
+#histinfo { font-size: 12px; margin-inline: 6px 4px; white-space: nowrap; }

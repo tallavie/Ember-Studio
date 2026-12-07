@@ -28,14 +28,14 @@ else if (window.isSecureContext && 'serviceWorker' in navigator) {
   <div class="right">
     <span id="romname" class="muted"></span>
     <span id="watching" class="muted"></span>
+    <span id="histbar" class="histbar" hidden><button id="btnUndo" class="iconbtn" disabled>↶</button><button id="btnRedo" class="iconbtn" disabled>↷</button><span id="histinfo" class="muted"></span></span>
     <span id="dirty" class="warn"></span>
     <button id="btnProjSave" class="needproj primary" hidden title="Ctrl+S">💾 Save</button>
     <button id="btnProjBuild" class="needproj" hidden title="Makes out/game.gba in the project folder">🔨 Build</button>
     <button id="btnProjPlay" class="needproj" hidden title="Build the game and play it in mGBA">▶ Build & play</button>
-    <button id="btnSaveFile" class="needrom romonly" hidden>💾 Save to file</button>
     <button id="btnPatch" class="needrom romonly" disabled title="Adds Hebrew fonts, the right-to-left engine and the Hebrew keyboard, then saves a NEW .gba file">🔧 Patch game → new .gba</button>
-    <button id="btnIPS" class="needrom romonly" disabled title="Patch file with all your changes (share this instead of the ROM)">IPS patch</button>
-    <button id="btnDownload" class="needrom romonly primary" disabled>Download ROM</button>
+    <button id="btnIPS" class="needrom romonly" disabled title="A small patch file with all your changes (share this instead of the ROM)">Download as IPS</button>
+    <button id="btnDownload" class="needrom romonly primary" disabled title="A new .gba file with all your changes. Your original file is never changed.">Download as .gba</button>
     <button id="btnPlay" class="needrom" disabled title="Play the game as it is now, inside the editor">🎮 Play</button>
     <button id="btnHelp" title="Open the user guide (PDF)">❓ Guide</button>
     <button id="btnLang" title="Interface language">English</button>
@@ -61,8 +61,10 @@ else if (window.isSecureContext && 'serviceWorker' in navigator) {
 <script src="js/i18n_he12.js"></script>
 <script src="js/i18n_he13.js"></script>
 <script src="js/i18n_he14.js"></script>
+<script src="js/i18n_he15.js"></script>
 <script src="js/rom.js"></script>
 <script src="js/host.js"></script>
+<script src="js/history.js"></script>
 <script src="js/charmap.js"></script>
 <script src="js/game.js"></script>
 <script src="js/rtl_patch.js"></script>

@@ -124,6 +124,7 @@ const App = {
     if (original) rom.original = new Uint8Array(original);
     if (!/^BP[EGR]/.test(rom.code) && !(await ask(Tf('Header code "{code}" is not a Gen 3 Pokémon game. Load anyway?', { code: rom.code })))) return;
     if (!opts.project && typeof Project !== 'undefined' && Project.cur) { Project.close(); this.projectUI(); }
+    if (opts.project) History.detach();                 // Project.open attaches the history once the game is built
     this.rom = rom;
     this.game = Game.detect(rom);
     rom.readOnly = this.game.access === 'view';
@@ -136,9 +137,35 @@ const App = {
     try { this.navArtLoad(); } catch (e) { console.warn(e); this.navArtCache = null; }
     this.navArtApply();
     $$('.needrom').forEach(b => b.disabled = false);
+    if (!opts.project) {
+      const hr = await History.attach(rom, { path: opts.path });
+      if (hr.restored) toast(Tf('{n} changes from last time are back (History)', { n: hr.restored }));
+      else if (hr.archived) toast(T('This ROM is not the one its history was made on: the old history was put aside'), 'err');
+    }
     this.show(this.tab === 'home' ? 'home' : this.tab);
   },
-  dirtyUI() { $('#dirty').textContent = '● unsaved changes (autosaved in browser)'; },
+  dirtyUI() { $('#dirty').textContent = typeof Project !== 'undefined' && Project.cur ? T('● not saved in the project yet') : ''; },
+  // something is not kept yet: a project with unsaved changes, or History still writing
+  unsaved() { return !!this.rom && ((typeof Project !== 'undefined' && Project.cur && this.rom.dirty) || History.pendingSave); },
+  // after History moved the game back or forward: forget what the screens read from the ROM and draw the screen again
+  afterHistory() {
+    if (!this.rom) return;
+    this.lists = null; this.romVersion++;
+    const g = this.game;
+    try { if (g && g.offsets && g.offsets.mapGroups >= 0) g.mapGroups = Game.readMapGroups(this.rom, g.offsets.mapGroups); } catch (e) { console.warn(e); }
+    TextTab.reset(); Graphics.reset(); MusicTab.reset();
+    if (typeof MapsTab !== 'undefined' && MapsTab.clearCaches) MapsTab.clearCaches();
+    if (typeof WorldTab !== 'undefined' && WorldTab.refresh) WorldTab.refresh();
+    this.show(this.tab);
+  },
+  histUI() {
+    const i = History.info(), bar = $('#histbar'); if (!bar) return;
+    bar.hidden = !i.on;
+    $('#btnUndo').disabled = !i.canBack; $('#btnRedo').disabled = !i.canForward;
+    const inf = $('#histinfo');
+    inf.textContent = !i.steps ? '' : i.cur < i.steps ? Tf('step {n} of {all}', { n: i.cur, all: i.steps }) : Tf('{n} steps', { n: i.steps });
+    inf.title = i.where === 'file' ? T('Kept next to the ROM') + ': ' + i.path : i.where === 'project' ? T('Kept in the project') : i.where === 'browser' ? T('Kept in this browser') : '';
+  },
   scheduleAutosave() {
     clearTimeout(this._as);
     this._as = setTimeout(() => DB.put(DB.LAST, { name: this.rom.name, data: this.rom.u8.buffer.slice(0), original: this.rom.original.buffer.slice(0), time: Date.now(), stamp: FileLink.stamp }).catch(e => console.warn(e)), 2000);
@@ -151,7 +178,16 @@ const App = {
   async patchToNewFile() {
     if (!this.rom) return;
     if (!this.game.rtl) { toast('Hebrew patch supports Emerald (US) and FireRed (US) v1.1 only — this ROM is ' + this.game.name, 'err'); return; }
-    try { Font.patchAll(); } catch (e) { toast(e.message, 'err'); return; }
+    History.begin('Hebrew patch');
+    try { await this.hebrewPatch(); } catch (e) { return; } finally { History.end(); }
+    const base = this.rom.name.replace(/\.gba$/i, '').replace(/_(he|hebrew)$/i, '');
+    download(this.rom.u8, base + '_hebrew.gba');
+    this.rom.dirty = false; $('#dirty').textContent = '';
+    toast('Created ' + base + '_hebrew.gba — your original file was not changed');
+    this.show(this.tab);
+  },
+  async hebrewPatch() {
+    try { Font.patchAll(); } catch (e) { toast(e.message, 'err'); throw e; }
     if (window.HEBREW_NAMES) TextTab.applyNamePack();
     const pack = (window.TRANSLATIONS || {})[this.game.patchKey];
     if (pack) {
@@ -161,11 +197,6 @@ const App = {
       toast('Translated ' + rep.applied + ' strings' + (rep.errors.length ? ', ' + rep.errors.length + ' errors (see console)' : ''));
       if (rep.errors.length) console.warn(rep.errors);
     }
-    const base = this.rom.name.replace(/\.gba$/i, '').replace(/_(he|hebrew)$/i, '');
-    download(this.rom.u8, base + '_hebrew.gba');
-    this.rom.dirty = false; $('#dirty').textContent = '';
-    toast('Created ' + base + '_hebrew.gba — your original file was not changed');
-    this.show(this.tab);
   },
   downloadIPS() {
     try { download(this.rom.makeIPS(), this.rom.name.replace(/\.gba$/i, '') + '_he.ips'); }
@@ -199,7 +230,7 @@ const App = {
       card('📂', 'Open project', 'Continue a game you are making', guard(() => Project.openDialog())),
       card('📥', 'Turn a ROM into a project', 'An existing hack or translation becomes a project you can keep building', guard(() => Project.importRom())));
     cards.append(card('🧩', 'Open a hack from a patch', 'An IPS, UPS, BPS or xdelta patch + your clean ROM: see what kind of hack it is and what it changed', () => $('#patchfile').click()));
-    cards.append(card('🎮', 'Open a ROM file', 'Edit a .gba file directly (advanced: no project, no rebuilds)', () => FileLink.supported ? FileLink.pick() : $('#romfile').click()));
+    cards.append(card('🎮', 'Open a ROM file', 'Edit a .gba file directly (advanced: no project, no rebuilds)', () => (Host.ok || FileLink.supported) ? FileLink.pick() : $('#romfile').click()));
     const fileIn = h('input', { id: 'romfile', type: 'file', accept: '.gba,.bin', hidden: true, onchange: e => e.target.files[0] && App.openFile(e.target.files[0]) });
     const patchIn = h('input', { id: 'patchfile', type: 'file', accept: '.ips,.ups,.bps,.xdelta,.vcdiff,.delta', hidden: true, onchange: e => e.target.files[0] && HackScan.openPatch(e.target.files[0]) });
     root.append(hero, cards, fileIn, patchIn);
@@ -240,7 +271,8 @@ const App = {
     root.ondrop = e => { e.preventDefault(); e.stopPropagation(); App.dropFile(e); };
   },
   async openFile(file, handle) {
-    if (this.rom && this.rom.dirty && !(await ask(T('Discard unsaved changes to the current ROM?'), { danger: true }))) return;
+    if (this.rom && Project.cur && this.rom.dirty && !(await ask(T('Discard unsaved changes to the current ROM?'), { danger: true }))) return;
+    await History.save();
     await this.load(await file.arrayBuffer(), file.name);
     if (handle) await FileLink.attach(handle, file); else FileLink.detach();
     toast('Loaded ' + file.name);
@@ -293,7 +325,19 @@ window.addEventListener('DOMContentLoaded', async () => {
     else window.open('docs/Ember-Studio-Guide-' + (I18N.lang === 'he' ? 'he' : 'en') + '.pdf', '_blank');
   };
   $('#btnLang').textContent = I18N.lang === 'he' ? 'English' : 'עברית';
-  $('#btnLang').onclick = async () => { if (App.rom && App.rom.dirty && !(await ask(T('Switching the language reloads the editor. Your work is autosaved in the browser — continue?')))) return; I18N.set(I18N.lang === 'he' ? 'en' : 'he'); location.reload(); };
+  $('#btnLang').onclick = async () => { if (App.rom && Project.cur && App.rom.dirty && !(await ask(T('Switching the language reloads the editor. Your work is autosaved in the browser — continue?')))) return; await History.save(); I18N.set(I18N.lang === 'he' ? 'en' : 'he'); location.reload(); };
+  // History: the buttons, Ctrl+Z / Ctrl+Y (Ctrl+Shift+Z) everywhere, unless a text field or an editor with its own undo has them
+  $('#btnUndo').onclick = () => History.back(); $('#btnRedo').onclick = () => History.forward();
+  $('#btnUndo').title = T('Step back (Ctrl+Z)'); $('#btnRedo').title = T('Step forward (Ctrl+Y)');
+  History.onChange(() => App.histUI());
+  window.addEventListener('keydown', e => {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || !App.rom) return;
+    const k = e.code, t = e.target, tag = t && t.tagName;
+    if (k !== 'KeyZ' && k !== 'KeyY') return;
+    if (tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable) || (tag === 'INPUT' && !['range', 'checkbox', 'radio', 'button'].includes(t.type))) return;
+    if (document.querySelector('.modal-back')) return;
+    setTimeout(() => { if (e.defaultPrevented) return; if (k === 'KeyY' || e.shiftKey) History.forward(); else History.back(); }, 0);
+  });
   $('#btnProjSave').onclick = () => Project.save();
   $('#btnPlay').onclick = () => Emu.playNow();
   $('#btnProjBuild').onclick = () => Project.build(false);
@@ -302,13 +346,13 @@ window.addEventListener('DOMContentLoaded', async () => {
   $('#btnDownload').onclick = () => App.download();
   $('#btnIPS').onclick = () => App.downloadIPS();
   $('#btnPatch').onclick = () => App.patchToNewFile();
-  window.addEventListener('beforeunload', e => { if (App.rom && App.rom.dirty) { e.preventDefault(); e.returnValue = ''; } });
+  window.addEventListener('beforeunload', e => { if (App.unsaved()) { History.save(); e.preventDefault(); e.returnValue = ''; } });
   document.addEventListener('dragover', e => e.preventDefault());
   document.addEventListener('drop', e => { e.preventDefault(); App.dropFile(e); });
-  $('#btnSaveFile').onclick = () => FileLink.save();
   App.projectUI();
   App.show('home');
   const q = new URLSearchParams(location.search);
+  if (q.get('testsuite') || q.get('docshot') || q.get('selftest') || q.get('nohistory')) History.persist = false;   // tests and guide pictures start from the clean ROM
   if (q.get('selftest')) selfTest(q.get('selftest'), q.get('rom'));
   if (q.get('docshot')) DocShot.run(q);
   if (q.get('testsuite')) { const t = document.createElement('script'); t.src = 'tests/suite.js'; t.onload = () => TestSuite.run(q); document.body.append(t); }   // tests/run_all.py

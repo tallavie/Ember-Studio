@@ -15,12 +15,21 @@ const Project = (() => {
       let v = null;
       if (!cur) { try { v = JSON.parse(localStorage.getItem('ember-data-' + (App.rom ? App.rom.name : '') + '-' + name) || 'null'); } catch (e) { v = null; } }
       data.set(name, v || (typeof def === 'function' ? def() : def));
+      if (typeof History !== 'undefined') History.seedData(name, data.get(name));
     }
     return data.get(name);
   }
   function setData(name, v) {
-    data.set(name, v); dirtyData.add(name);
-    if (!cur) { try { localStorage.setItem('ember-data-' + (App.rom ? App.rom.name : '') + '-' + name, JSON.stringify(v)); } catch (e) { /* full */ } }
+    putData(name, v);
+    if (typeof History !== 'undefined') History.touchData(name);
+  }
+  // History: read a data file as it is now, and put back an older version (undefined = it was not there)
+  function peekData(name) { return data.has(name) ? data.get(name) : undefined; }
+  function putData(name, v) {
+    const key = 'ember-data-' + (App.rom ? App.rom.name : '') + '-' + name;
+    if (v === undefined) { data.delete(name); if (!cur) { try { localStorage.removeItem(key); } catch (e) { /* no storage */ } } }
+    else { data.set(name, v); if (!cur) { try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) { /* full */ } } }
+    dirtyData.add(name);
     if (App.rom) { App.rom.dirty = true; App.dirtyUI(); }
   }
 
@@ -76,6 +85,8 @@ const Project = (() => {
         const errors = WorldTab.replayOps(fileOps);
         toast(T('The custom build changed: the map edits were replayed') + (errors ? ' (' + errors + ' ' + T('failed') + ')' : ''), errors ? 'err' : 'ok');
       }
+      const hr = await History.attach(App.rom, { project: dir });
+      if (hr.restored) toast(Tf('History: back to step {n} of {all}', { n: hr.restored, all: hr.steps }));
       Host.addRecent(dir).catch(() => {});
       App.projectUI();
       toast(T('Opened project') + ' ' + (pj.name || dir));
@@ -95,7 +106,7 @@ const Project = (() => {
         const pk = PokeExport.collect();
         if (Object.keys(pk.species).length || Object.keys(pk.wild).length || pk.gifts.length) await Host.writeJSON(joinPath(d, 'data', 'pokemon_edits.json'), pk);
       } catch (e) { console.warn('pokemon layer', e); }
-      for (const f of dirtyData) await Host.writeJSON(joinPath(d, 'data', f + '.json'), data.get(f));
+      for (const f of dirtyData) if (data.has(f)) await Host.writeJSON(joinPath(d, 'data', f + '.json'), data.get(f));
       dirtyData.clear();
       const ops = cur.fileOps.concat(WorldTab.ops());
       if (ops.length) await Host.writeJSON(joinPath(d, 'data', 'world_ops.json'), { format: 'ember-world-ops-1', ops });
@@ -174,5 +185,6 @@ const Project = (() => {
     document.body.append(back);
   }
 
-  return { get cur() { return cur; }, close() { cur = null; data.clear(); dirtyData.clear(); }, getData, setData, resetData: () => { if (!cur) { data.clear(); dirtyData.clear(); } }, open, openDialog, save, build, create, importRom, crc32, makePatch, FR_US_11 };
+  return { get cur() { return cur; }, close() { cur = null; data.clear(); dirtyData.clear(); }, getData, setData, peekData, putData, eachData: fn => { for (const [k, v] of data) fn(k, v); },
+    popFileOps: n => (cur ? cur.fileOps.splice(Math.max(0, cur.fileOps.length - n)).length : 0), resetData: () => { if (!cur) { data.clear(); dirtyData.clear(); } }, open, openDialog, save, build, create, importRom, crc32, makePatch, FR_US_11 };
 })();

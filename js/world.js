@@ -124,6 +124,7 @@ const WorldTab = (() => {
   // ---------- undo: record the old bytes of every ROM write made during one edit ----------
   function op(label, fn, log, town) {
     const r = rom(), rec = [];
+    if (typeof History !== 'undefined') History.label(label);
     const wrap = (name, len) => { const orig = Rom.prototype[name]; r[name] = function (o, v) { rec.push([o, this.u8.slice(o, o + (len || v.length))]); return orig.call(this, o, v); }; };
     wrap('w8', 1); wrap('w16', 2); wrap('w32', 4); wrap('write', 0);
     let ok = true;
@@ -950,7 +951,7 @@ const WorldTab = (() => {
           const [wx, wy] = S2W(ev.clientX - r.left, ev.clientY - r.top), cx = Math.floor(wx) - p.x, cy = Math.floor(wy) - p.y;
           if (B && S.mode === 'paint') { if ((cx - lx) % B.w || (cy - ly) % B.h) return; }          // a copied area repeats like tiles
           stamp(cx, cy); draw();
-        }, () => { if (rec.length) { S.undo.push({ label: (S.mode === 'coll' ? 'collision ' : 'paint ') + nameOf(p.k), rec }); S.log.push({ t: 'paintfull', k: p.k, cells: cellsLog }); r2.changed(); S.touched.add(p.k); } });
+        }, () => { if (rec.length) { const lbl = (S.mode === 'coll' ? 'collision ' : 'paint ') + nameOf(p.k); S.undo.push({ label: lbl, rec }); S.log.push({ t: 'paintfull', k: p.k, cells: cellsLog }); if (typeof History !== 'undefined') History.label(lbl); r2.changed(); S.touched.add(p.k); } });
         return;
       }
       if (S.mode === 'events') {
@@ -1906,7 +1907,7 @@ const WorldTab = (() => {
       h('div', { class: 'tabs small' }, ...MODES.map(([m, l]) => h('button', { class: S.mode === m ? 'sel' : '', onclick: () => { S.mode = m; if (MODE_TAB[m]) S.tab = MODE_TAB[m]; S.addKind = null; render(root); } }, l))),
       S.trail.length ? h('button', { class: 'sel', title: T('Back through the door you came in by'), onclick: () => goBack(false) }, '↩ ' + Tf('Back to {a}', { a: trailName(S.trail[S.trail.length - 1]) })) : null,
       S.trail.length > 1 ? h('button', { onclick: () => goBack(true) }, '🌍 ' + Tf('Back to the world map ({a})', { a: trailName(S.trail[0]) })) : null,
-      h('button', { onclick: () => undo() }, '↶ Undo (Ctrl+Z)'),
+      h('button', { onclick: () => History.back() }, '↶ Undo (Ctrl+Z)'),
       h('button', { onclick: () => { S.fitted = false; draw(); } }, 'Fit all'),
       h('label', {}, T('Zoom') + ' ', S.zoomSel = h('select', { onchange: e => { if (e.target.value !== 'cur') setZoom(+e.target.value); } },
         h('option', { value: 'cur' }, Math.round(S.zoom * 100) + '%'), ...ZOOMS.map(z => h('option', { value: z }, (z < 1 ? (z === 0.5 ? '½' : '¼') : z) + '×')))),
@@ -1948,7 +1949,7 @@ const WorldTab = (() => {
     requestAnimationFrame(() => { applyFocus(); draw(); side(); });
     if (!S.keys) {
       S.keys = true;
-      window.addEventListener('keydown', e => { if (S.cv && S.cv.isConnected && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); undo(); } });
+      // Ctrl+Z is History's now (js/main.js): it goes back over map edits like any other change
       window.addEventListener('resize', () => draw());
       window.addEventListener('keydown', e => { if (e.code === 'Space' && S.cv && S.cv.isConnected && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { S.space = true; e.preventDefault(); } });
       window.addEventListener('keyup', e => { if (e.code === 'Space') S.space = false; });
@@ -1964,7 +1965,19 @@ const WorldTab = (() => {
     cache.clear();
     return { ok, notes, mode: log.mode };
   }
-  return { render, exportEdits, stamp: stampApi, goTo, active: () => S.active,
+  // History keeps the edit log (saved with a project as world_ops.json) in step with the bytes; going back past what a
+  // project already saved takes the ops off the saved list instead
+  if (typeof History !== 'undefined') History.trackList('world.log', {
+    get: () => S.log,
+    pop: n => { const k = Math.min(n, S.log.length); S.log.length -= k; if (n > k && typeof Project !== 'undefined' && Project.popFileOps) Project.popFileOps(n - k); },
+    push: a => { for (const x of a) S.log.push(x); },
+  });
+  // after History moved the game: the map table and every picture may have changed
+  function refresh() {
+    try { if (rom() && game()) game().mapGroups = Game.readMapGroups(rom(), game().offsets.mapGroups); } catch (e) { console.warn(e); }
+    cache.clear(); S.layoutTable = null; S.selEv = null; S.pending = null;
+  }
+  return { render, exportEdits, stamp: stampApi, goTo, active: () => S.active, refresh,
     setMode: m => { S.mode = m; if (MODE_TAB[m]) S.tab = MODE_TAB[m]; S.addKind = null; }, undo: () => { try { undo(true); } catch (e) { /* no world view on screen: the bytes are back already */ } }, ops: () => S.log.slice(), replayOps: ops => { const e = replay(ops); cache.clear(); return e; }, highlight: sp => { highlight(sp); S.fitted = false; }, reset: keep => { cache.clear(); S.floating.clear(); S.lastPos.clear(); S.touched.clear(); S.undo = []; S.log = []; S.pending = null; S.layoutTable = null; S.brush = null; S.selEv = null;
       if (!keep) { S.active = null; S.fitted = false; S.rootChosen = false; } },
     _test: { S, exportData, createMap, updateTownMap, freeSections, replay, crc32, placed, resizeMap, moveMap, connect, disconnect, conns, op, undo, layoutTable, dims, checkSeams, applySeamFix, seamDialog, seamList, seamSide } };

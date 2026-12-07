@@ -169,8 +169,9 @@ const App = {
     const screen = t[0].replace(/^\p{Extended_Pictographic}\S* /u, ''), L = this.getLists();
     let what = null;
     if (this.tab === 'pokemon' && PokemonTab.sel) what = L.species[PokemonTab.sel];
-    else if (this.tab === 'trainers' && TrainersTab.sel) { const x = Objects.trainer(TrainersTab.sel); what = x && ((Objects.classNames()[x.cls] || '') + ' ' + x.name).trim(); }
+    else if (this.tab === 'trainers' && TrainersTab.sel) what = TrainersTab.label(TrainersTab.sel);
     else if (this.tab === 'items' && ItemsTab.sel) what = L.items[ItemsTab.sel];
+    else if (this.tab === 'items' && ItemsTab.selShop != null && typeof ShopBoard !== 'undefined') what = ShopBoard.title(ItemsTab.selShop);
     else if (this.tab === 'moves' && MovesTab.sel) what = (L.moves || [])[MovesTab.sel];
     else if (this.tab === 'maps' && WorldTab.active && WorldTab.active()) { const [g, n] = String(WorldTab.active()).split('.').map(Number), hp = (this.game.mapGroups[g] || [])[n]; if (hp != null) what = Game.mapName(this.rom, this.game, this.rom.u8[hp + 20]); }
     return what ? screen + ' · ' + what : screen;

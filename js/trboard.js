@@ -18,7 +18,7 @@ const TrBoard = (() => {
   const P = Board.keeper();
   let B = null, nav = null, cur = 0;
   // the trainer as the game calls them ("LEADER BROCK"), and the start of every History step about them
-  const label = id => { const t = Objects.trainer(id); return t ? ((Objects.classNames()[t.cls] || '') + ' ' + t.name).trim() : '#' + id; };
+  const label = id => TrainersTab.label(id);
   const prefix = id => 'Trainers · ' + label(id);
   const mon = sp => L().species[sp] || '#' + sp;
   // an edit: one History step with the trainer's name, then the board drawn again (it keeps where it was looking)
@@ -222,11 +222,11 @@ const TrBoard = (() => {
       if (!q) { Board.closeMenu(); return; }
       const hits = [];
       for (let id = 1; id < A().COUNT && hits.length < 12; id++) {
-        const lb = label(id); if (!lb || lb === '#' + id) continue;
+        const lb = TrainersTab.plain(id); if (!lb || !Objects.trainer(id).name.trim()) continue;
         if (lb.toLowerCase().includes(q) || String(id) === q || A().where(id).some(a => A().mapLabel(a.g, a.n).toLowerCase().includes(q))) hits.push(id);
       }
       first = hits[0] || 0;
-      Board.menu(inp, hits.map(id => ({ label: label(id), game: true, pic: scaled(A().picCanvas(R().u8[A().base(id) + 3]), 24), end: '#' + id, go: () => nav.go(id) })), { focus: false });
+      Board.menu(inp, hits.map(id => ({ label: TrainersTab.plain(id), game: true, pic: scaled(A().picCanvas(R().u8[A().base(id) + 3]), 24), end: '#' + id, go: () => nav.go(id) })), { focus: false });
     });
     inp.placeholder = T('Name, class, # or map…');
     inp.addEventListener('keydown', e => { if (e.key === 'Enter' && first) { e.preventDefault(); Board.closeMenu(); nav.go(first); } });

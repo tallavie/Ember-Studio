@@ -6,7 +6,7 @@
 const ItemsTab = (() => {
   const R = () => App.rom, G = () => App.game, O = () => App.game.offsets, L = () => App.getLists();
   const POCKETS = ['', 'Items', 'Key items', 'Poké Balls', 'TMs & HMs', 'Berries'];
-  let view = 'items', sel = 13, selShop = 0, query = '', pocket = 0, root = null, openIcon = true, badge = 0;
+  let view = 'items', sel = 13, selShop = 0, query = '', pocket = 0, root = null, openIcon = true, badge = 0, shopView = 'board';   // shopView: 'board' (js/shopboard.js) or 'editor' (the list of before)
 
   const base = i => O().items + i * 44;
   function info(i) {
@@ -73,12 +73,23 @@ const ItemsTab = (() => {
     root = el; el.innerHTML = '';
     if (O().items < 0) { el.append(h('div', { class: 'panel err' }, T('The item table was not found in this ROM.'))); return; }
     if (DataTable.view('items') === 'table') { table(el); return; }
+    if (view === 'shops' && shopView === 'board' && typeof ShopBoard !== 'undefined' && shops().length) { if (selShop >= shops().length) selShop = 0; ShopBoard.render(el, selShop, nav(el)); return; }
     Frame.context(DataTable.viewSwitch('items'));
     el.append(h('div', { class: 'tabs' }, h('button', { class: view === 'items' ? 'sel' : '', onclick: () => { view = 'items'; render(root); } }, '🎒 ' + T('Items')),
-      h('button', { class: view === 'shops' ? 'sel' : '', onclick: () => { view = 'shops'; render(root); } }, '🛒 ' + T('Shops')),
+      h('button', { class: view === 'shops' ? 'sel' : '', onclick: () => { view = 'shops'; shopView = 'board'; render(root); } }, '🛒 ' + T('Shops')),
       badgeSheet() ? h('button', { class: view === 'badges' ? 'sel' : '', onclick: () => { view = 'badges'; render(root); } }, '🏅 ' + T('Gym badges')) : ''));
     if (view === 'badges' && badgeSheet()) renderBadges(el); else if (view === 'shops') renderShops(el); else renderItems(el);
+    if (view === 'shops' && typeof ShopBoard !== 'undefined') el.append(ShopBoard.fixedLadder(nav(el)));
   }
+  // a shop as a board (js/shopboard.js) and the list of every shop of before, the ladder's last stop
+  const nav = el => ({
+    go: k => { selShop = k; view = 'shops'; shopView = 'board'; render(el); },
+    rerender: () => render(el),
+    board: () => { view = 'shops'; shopView = 'board'; render(el); },
+    editor: () => { view = 'shops'; shopView = 'editor'; render(el); },
+    item: i => { DataTable.peek('items', 'card'); sel = i; view = 'items'; query = ''; pocket = 0; render(el); },
+    places: v => { view = v; render(el); },
+  });
   // ---------- Table view (spec 5.2): every item in rows; the price typed in place or changed for many at once ----------
   function table(el) {
     const r = R, nm = i => info(i).name;
@@ -88,7 +99,7 @@ const ItemsTab = (() => {
       return descs.get(i);
     };
     const open = i => { DataTable.peek('items', 'card'); sel = i; view = 'items'; App.show('items'); };
-    const go = v => { DataTable.peek('items', 'card'); view = v; App.show('items'); };
+    const go = v => { DataTable.peek('items', 'card'); view = v; if (v === 'shops') shopView = 'board'; App.show('items'); };
     const def = {
       key: 'items', place: 'Items', ids: () => ids, sort: ['no', 1],
       show: i => {
@@ -342,7 +353,7 @@ const ItemsTab = (() => {
       h('div', { class: 'tr-sec' }, h('h4', {}, '✨ ' + T('What it does')), effectSection(i, it, rer)),
       h('div', { class: 'tr-sec' }, h('h4', {}, T('Description (in the bag)')), it.desc >= 0 ? Objects.textBubble(it.desc, { commit: (l, fn) => { try { fn(); return true; } catch (x) { toast(x.message, 'err'); return false; } }, refresh: rer }) : h('p', { class: 'muted' }, '—')),
       h('div', { class: 'tr-sec' }, h('h4', {}, T('Sold in')), sold.length ? h('div', {}, ...sold.map(s => h('div', { class: 'row' }, h('span', { dir: 'auto' }, s.where.map(w => mapLabel(w.g, w.n)).join(', ')),
-        h('button', { onclick: () => { view = 'shops'; selShop = shops().indexOf(s); render(root); } }, T('Open shop'))))) : h('p', { class: 'muted' }, T('Not sold in any shop.'))),
+        h('button', { onclick: () => { view = 'shops'; shopView = 'board'; selShop = shops().indexOf(s); render(root); } }, T('Open shop'))))) : h('p', { class: 'muted' }, T('Not sold in any shop.'))),
       h('div', { class: 'tr-sec' }, h('h4', {}, T('Found on the maps')), found.length ? h('div', {}, ...found.map(f => h('div', { class: 'row' }, h('span', { dir: 'auto' }, (f.hidden ? '✨ ' + T('hidden') + ' · ' : '● ') + mapLabel(f.g, f.n)),
         h('button', { onclick: () => MapsTab.api.open(f.g, f.n, { kind: f.kind, i: f.i }) }, T('Show on the map'))))) : h('p', { class: 'muted' }, T('Not lying around on any map.'))),
       h('details', { class: 'hdr' }, h('summary', {}, T('Advanced')), h('div', { class: 'fields' },
@@ -372,5 +383,9 @@ const ItemsTab = (() => {
     el.append(h('div', { class: 'cols it-cols' }, left, card));
   }
   return { render, info, shops, icon, get sel() { return view === 'items' && DataTable.view('items') === 'card' ? sel : null; },
-    select: i => { sel = i; view = 'items'; query = ''; pocket = 0; DataTable.peek('items', 'card'); } };
+    select: i => { sel = i; view = 'items'; query = ''; pocket = 0; DataTable.peek('items', 'card'); },
+    selectShop: k => { selShop = k; view = 'shops'; shopView = 'board'; },
+    get shopView() { return view === 'shops' ? shopView : null; }, get selShop() { return view === 'shops' ? selShop : null; },
+    // for the shop board (js/shopboard.js)
+    _api: { base, info, shops, writeShop, icon, mapLabel, townName: (g, n) => Game.mapName(R(), G(), R().u8[G().mapGroups[g][n] + 20]), hasBadges: () => !!badgeSheet() } };
 })();

@@ -246,3 +246,39 @@ html[dir=rtl] .bd-tm-go .go svg { transform: scaleX(-1); }
 .bd-tm-ord { margin-inline-start: auto; display: flex; gap: 2px; }
 .bd-tm:hover .bd-x, .bd-x:focus-visible { opacity: 1; }
 .bd-add.dashed.bd-tm-add { width: 410px; margin: 0; justify-content: center; }
+
+/* Things › Items & shops (js/shopboard.js): the seller is the node, a blue line to every item on the shelf */
+.bd-shop .bd-name { font-size: 28px; }
+.bd-card.bd-si { width: 420px; display: grid; grid-template-columns: 18px 52px minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 8px 12px 8px 10px; }
+.bd-card.bd-si.warned { box-shadow: 0 0 0 1px rgba(229,169,60,.55), 0 14px 40px rgba(0,0,0,.35); }
+.bd-si-no { color: var(--ink3); font-size: 11.5px; font-variant-numeric: tabular-nums; text-align: center; }
+.bd-si-ic { width: 52px; height: 52px; border-radius: 12px; background: var(--card2); box-shadow: 0 0 0 1px var(--edge); border: 0; padding: 0; display: flex; align-items: center; justify-content: center; }
+.bd-si-ic:hover { box-shadow: 0 0 0 1.5px #5B8DEF; background: var(--card2); }
+.bd-si-ic canvas { image-rendering: pixelated; }
+.bd-si-b { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+.bd-si-nm { font-size: 13.5px; letter-spacing: .03em; display: inline-flex; align-items: center; gap: 3px; margin-inline-start: -5px; max-width: 100%; cursor: pointer; }
+.bd-si-nm bdi { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bd-si-nm svg { width: 12px; height: 12px; color: var(--ink3); flex: none; }
+.bd-si-sold { border: 0; background: none; padding: 0; color: var(--ink3); font: inherit; font-size: 11.5px; display: inline-flex; align-items: center; gap: 2px; }
+.bd-si-sold:hover { color: var(--ink); background: none; }
+.bd-si-sold svg { width: 11px; height: 11px; }
+html[dir=rtl] .bd-si-sold svg { transform: scaleX(-1); }
+.bd-si-ord { display: flex; gap: 2px; }
+.bd-si:hover .bd-x { opacity: 1; }
+.bd-si-pr { display: inline-flex; align-items: center; gap: 3px; height: 32px; border-radius: 9px; background: var(--well); box-shadow: inset 0 0 0 1px var(--edge); padding: 0 4px 0 8px; }
+html[dir=rtl] .bd-si-pr { padding: 0 8px 0 4px; }
+.bd-si-pr.free { box-shadow: inset 0 0 0 1px rgba(229,169,60,.6); }
+.bd-coin { width: 13px; height: 13px; color: #E5A93C; flex: none; }
+.bd-price { font-size: 14px; min-width: 44px; text-align: end; }
+.bd-si-pr .bd-in { width: 8ch !important; }
+.bd-add.dashed.bd-si-add { width: 420px; margin: 0; justify-content: center; }
+.bd-shop + .bd-tm-head, .bd-tm-head:has(+ .bd-si) { width: 420px; }
+/* the other shops, under where it stands */
+.bd-osh-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px 6px; }
+.bd-osh { display: flex; flex-direction: column; align-items: center; gap: 5px; width: auto; min-width: 0; border: 0; background: none; padding: 0; color: var(--ink2); font: inherit; font-size: 11px; }
+.bd-osh .bx { width: 60px; height: 60px; border-radius: 12px; background: var(--card); box-shadow: 0 0 0 1px var(--edge); display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.bd-osh:hover .bx { box-shadow: 0 0 0 1px #4A5057; background: #212428; }
+.bd-osh:hover { color: var(--ink); background: none; }
+.bd-osh canvas { image-rendering: pixelated; }
+.bd-osh bdi { max-width: 88px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.bd-osh small { color: var(--ink3); font-size: 10.5px; }

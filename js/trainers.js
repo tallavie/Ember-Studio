@@ -64,8 +64,11 @@ const TrainersTab = (() => {
   const big = (cv, s = 2) => { if (!cv) return h('span'); const c = h('canvas', { width: cv.width, height: cv.height, class: 'pixel' }); c.getContext('2d').drawImage(cv, 0, 0); c.style.width = cv.width * s + 'px'; return c; };
   // the battle picture: 64×64 pixels, 16 colours of its own (colour 0 is see-through); one picture can belong to many trainers
   function picData(pic) {
-    const r = R(), g = LZ.decompress(r.u8, r.ptr(O().trainerPics + pic * 8)), p = LZ.decompress(r.u8, r.ptr(O().trainerPals + pic * 8));
-    return g && p ? { px: Gfx.tilesToPixels(g.data, 64, 64), pal: Gfx.readPal(p.data, 0) } : null;
+    if (O().trainerPics < 0 || O().trainerPals < 0) return null;
+    try {
+      const r = R(), g = LZ.decompress(r.u8, r.ptr(O().trainerPics + pic * 8)), p = LZ.decompress(r.u8, r.ptr(O().trainerPals + pic * 8));
+      return g && p ? { px: Gfx.tilesToPixels(g.data, 64, 64), pal: Gfx.readPal(p.data, 0) } : null;
+    } catch (e) { return null; }
   }
   function writePic(pic, px, pal) {
     const r = R();
@@ -95,6 +98,13 @@ const TrainersTab = (() => {
     Objects.refresh();
   }
   const where = id => (Objects.usage().trainerAt.get(id) || []);
+  let labCount = null, labVer = -1;
+  const plain = id => { const t = Objects.trainer(id); return t ? ((Objects.classNames()[t.cls] || '') + ' ' + t.name).trim() : ''; };
+  function label(id) {
+    if (labVer !== App.romVersion) { labCount = new Map(); labVer = App.romVersion; for (let k = 1; k < App.game.trainerCount; k++) { const l = plain(k); labCount.set(l, (labCount.get(l) || 0) + 1); } }
+    const t = Objects.trainer(id), l = plain(id);
+    return !t || !t.name.trim() || labCount.get(l) > 1 ? (l ? l + ' ' : '') + '#' + id : l;
+  }
   const mapLabel = (g, n) => Game.mapName(R(), G(), R().u8[G().mapGroups[g][n] + 20]) + ' ' + g + '.' + n;
   const leaderCls = () => { const p = Project.getData('progress', null); return [LEADER].concat(p && p.leaderClasses || []); };
   const group = t => leaderCls().includes(t.cls) ? 'leader' : t.cls === ELITE || t.cls === CHAMPION ? 'elite' : RIVALS.includes(t.cls) ? 'rival' : 'other';
@@ -190,6 +200,7 @@ const TrainersTab = (() => {
     if (O().trainers < 0) { el.append(h('div', { class: 'panel err' }, T('The trainer table was not found in this ROM.'))); return; }
     if (!sel) { const first = ids('map')[0]; sel = first || 1; }
     if (view === 'board' && typeof TrBoard !== 'undefined') { TrBoard.render(el, sel, nav(el)); return; }
+    Frame.context(null);
     const classes = Objects.classNames();
     const listEl = h('div', { class: 'tr-list' });
     const fill = () => {
@@ -315,7 +326,7 @@ const TrainersTab = (() => {
     return h('div', { class: 'panel tr-card' }, head, picSec, teamSec, battleSec, whereSec);
   }
 
-  return { render, info, curve, movesAt, writeTeam, picCanvas, get sel() { return sel || null; }, get PICS() { return O().trainerPics; }, get PALS() { return O().trainerPals; }, get PIC_COUNT() { return App.game.trainerPicCount; }, select: id => { sel = id; view = 'board'; }, get COUNT() { return App.game.trainerCount; },
+  return { render, info, curve, movesAt, writeTeam, picCanvas, label, plain, get sel() { return sel || null; }, get PICS() { return O().trainerPics; }, get PALS() { return O().trainerPals; }, get PIC_COUNT() { return App.game.trainerPicCount; }, select: id => { sel = id; view = 'board'; }, get COUNT() { return App.game.trainerCount; },
     get view() { return view; },
     // for the board (js/trboard.js)
     _api: { base, info, where, mapLabel, group, picUsers, picData, picCanvas, movesAt, writeTeam, ids, MUSIC, AI_PRESETS, AI_BITS,

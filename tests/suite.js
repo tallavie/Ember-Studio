@@ -577,6 +577,43 @@ const TestSuite = (() => {
       } finally { if (History.info().cur > st0) History.goTo(st0); App.show('home'); }
       return 'level, first move, add, order, Pokémon';
     });
+    await test('shop board: a price typed in place is one step and shows in the other shops; an item added moves the list and every script with it, Undo brings both back; order, remove and replace are one step each; the icon opens the item', async () => {
+      const A = ItemsTab._api, st0 = History.info().cur, all = A.shops(), ptrs = s => s.at.map(a => R().ptr(a)).join();
+      const k = all.findIndex(s => s.items.some(i => all.filter(x => x.items.includes(i)).length > 1));
+      assert(k >= 0, 'no shop shares an item with another');
+      const open = async j => { ItemsTab.selectShop(j); App.show('items'); await wait(250); };
+      const pick = async (sel, q) => { $(sel).click(); await wait(60); const f = $('.bd-menu-find'); f.value = q; f.dispatchEvent(new Event('input')); await wait(30); $$('.bd-menu .mi')[0].click(); await wait(150); };
+      try {
+        await open(k);
+        const s = A.shops()[k], name = ShopBoard.title(k), j = s.items.findIndex(i => all.filter(x => x.items.includes(i)).length > 1), i = s.items[j], v = R().r16(A.base(i) + 16);
+        assert($('.bd-node[data-shop="' + k + '"]') && $$('.bd-si').length === s.items.length, 'the board of ' + name);
+        $('button[data-edit="price' + j + '"]').click(); await wait(30);
+        const inp = $('input[data-edit="price' + j + '"]'); inp.value = String(v + 7); inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await wait(80);
+        const l = History.list()[st0];
+        assert(History.info().cur === st0 + 1 && R().r16(A.base(i) + 16) === v + 7 && l && l.label.startsWith('Items & shops · ' + name), 'one step with the shop: ' + (l && l.label));
+        const k2 = A.shops().findIndex((x, n) => n !== k && x.items.includes(i));
+        await open(k2);
+        assert($('button[data-edit="price' + A.shops()[k2].items.indexOf(i) + '"]').textContent === String(v + 7), 'the other shop shows the new price');
+        await open(k); const v1 = JSON.stringify(ShopBoard.board.state()); History.back(); await wait(100);
+        assert(R().r16(A.base(i) + 16) === v && ItemsTab.selShop === k && $('.bd-node[data-shop="' + k + '"]') && JSON.stringify(ShopBoard.board.state()) === v1, 'Undo: the price, the same shop, the same view');
+        const list0 = s.list, p0 = ptrs(s), n0 = s.items.length, items0 = s.items.join(), c0 = History.info().cur;
+        await pick('.bd-si-add', 'nugget');
+        const s1 = A.shops()[k];
+        assert(History.info().cur === c0 + 1 && s1.items.length === n0 + 1 && s1.list !== list0 && s1.at.every(a => R().ptr(a) === s1.list) && ShopBoard.title(k) === name, 'Add: one step, the list moved and its scripts with it');
+        History.back(); await wait(100);
+        assert(A.shops()[k].list === list0 && ptrs(A.shops()[k]) === p0 && A.shops()[k].items.join() === items0 && $$('.bd-si').length === n0, 'Undo: the list and its scripts as they were');
+        $('[data-ord="down0"]').click(); await wait(150);
+        assert(History.info().cur === c0 + 1 && A.shops()[k].items[1] === s.items[0], 'Move down: one step'); History.back(); await wait(100);
+        $('[data-ord="x1"]').click(); await wait(150);
+        assert(History.info().cur === c0 + 1 && A.shops()[k].items.length === n0 - 1, 'Remove: one step'); History.back(); await wait(100);
+        await pick('[data-pick="it0"]', 'max potion');
+        assert(History.info().cur === c0 + 1 && App.getLists().items[A.shops()[k].items[0]] === 'MAX POTION', 'Replace: one step'); History.back(); await wait(100);
+        assert(A.shops()[k].items.join() === items0, 'Undo: the shelf as it was');
+        $('.bd-si-ic').click(); await wait(250);
+        assert(App.tab === 'items' && ItemsTab.sel === s.items[0] && $('.tr-card'), 'the icon opens the item');
+      } finally { if (History.info().cur > st0) History.goTo(st0); App.show('home'); }
+      return 'price, add, order, remove, replace, item';
+    });
     await test('map workbench: a stroke is one History step, two quick strokes are two; Undo keeps it open; Esc returns to the world view as it was', async () => {
       const st = History.info().cur, S = WorldTab._test.S;
       MapsTab.api.open(3, 0); await wait(900);

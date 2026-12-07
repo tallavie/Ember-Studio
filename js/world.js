@@ -420,7 +420,8 @@ const WorldTab = (() => {
   function closeMenu() { if (S.menu) { S.menu.remove(); S.menu = null; } }
   function mapMenu(p, lx, ly, cx, cy) {
     closeMenu();
-    const go = (mode, tab) => () => { closeMenu(); activate(p.k); S.mode = mode; if (tab) S.tab = tab; S.addKind = null; render(S.root_el); };
+    const go = (mode, tab) => () => { closeMenu(); activate(p.k); if (BENCH_MODES.includes(mode) && openBench(mode, tab)) return; S.mode = mode; if (tab) S.tab = tab; S.addKind = null; render(S.root_el); };
+    const wb = benchOn();
     const [g, n] = parse(p.k), sel = S.active === p.k;
     const door = (events(p.k).warp || []).find(w => { const [x, y] = MapsTab.api.evXY(w); return x === lx && y === ly; });
     const dt = door && doorTarget(door), last = S.trail[S.trail.length - 1];
@@ -428,16 +429,17 @@ const WorldTab = (() => {
       door ? ['🚪 ' + Tf('Go through the door to {a}', { a: dt.g === 127 ? T('the previous map') : hdrOf(key(dt.g, dt.n)) ? nameOf(key(dt.g, dt.n)) + ' ' + key(dt.g, dt.n) : key(dt.g, dt.n) }), () => goThroughDoor(p.k, door)] : null,
       last ? ['↩ ' + Tf('Back to {a}', { a: trailName(last) }), () => goBack(false)] : null,
       S.trail.length > 1 ? ['🌍 ' + Tf('Back to the world map ({a})', { a: trailName(S.trail[0]) }), () => goBack(true)] : null,
-      sel ? ['✖ Deselect', () => deselect()] : ['✔ Select this map', () => { closeMenu(); activate(p.k); draw(); }],
-      ['🧭 General map management', go('manage')],
+      sel ? (wb ? null : ['✖ Deselect', () => deselect()]) : ['✔ Select this map', () => { closeMenu(); activate(p.k); if (wb) benchUpdate(); else draw(); }],
+      wb ? null : ['🧭 General map management', go('manage')],
       ['🖌 Paint', go('paint', 'blocks')], ['⛔ Collision', go('coll', 'coll')], ['👤 People & doors', go('events', 'objects')],
-      ['↔ Resize: drag an edge', () => { go('resize')(); toast(T('Drag an edge or a corner of the yellow frame to make the map bigger or smaller')); }], ['🔗 Connections', go('connect')],
+      ['↔ Resize: drag an edge', () => { go('resize')(); toast(T('Drag an edge or a corner of the yellow frame to make the map bigger or smaller')); }], wb ? null : ['🔗 Connections', go('connect')],
       ['🎯 Pick this block', () => { closeMenu(); const b = rom().r16(entry(p.k).m.blocks + (ly * p.w + lx) * 2); activate(p.k);
-        if (S.mode === 'coll') { S.selColl = (b >> 10) & 3; S.selElev = b >> 12; } else { S.selBlock = b & 0x3FF; S.brush = null; S.mode = 'paint'; S.tab = 'blocks'; } render(S.root_el); }],
+        if (S.mode === 'coll') { S.selColl = (b >> 10) & 3; S.selElev = b >> 12; } else { S.selBlock = b & 0x3FF; S.brush = null; S.mode = 'paint'; S.tab = 'blocks'; }
+        if (!openBench(S.mode, S.tab)) render(S.root_el); }],
       p.floating ? null : ['▶ ' + T('Play from here'), () => { closeMenu(); Emu.playFrom({ g, n, x: lx, y: ly, team: Emu.team(), label: nameOf(p.k) + ' (' + lx + ', ' + ly + ')' }); }],
       ['📖 ' + T('Story here'), () => { closeMenu(); StoryView.setPlace(p.k); App.show('story'); }],
-      ['🌍 Build the world from this map', () => { closeMenu(); S.root = p.k; S.rootChosen = true; S.lastPos.clear(); S.floating.clear(); S.fitted = false; draw(); }],
-      ['🗑 Delete map', () => askDelete(p), true],
+      wb ? null : ['🌍 Build the world from this map', () => { closeMenu(); S.root = p.k; S.rootChosen = true; S.lastPos.clear(); S.floating.clear(); S.fitted = false; draw(); }],
+      wb ? null : ['🗑 Delete map', () => askDelete(p), true],
     ].filter(Boolean);
     const m = h('div', { class: 'wv-menu', style: { position: 'fixed', left: cx + 'px', top: cy + 'px', zIndex: 1000, background: 'var(--panel, #1b1e27)', border: '1px solid var(--line, #444)', borderRadius: '6px', padding: '4px', boxShadow: '0 6px 18px rgba(0,0,0,.45)', display: 'flex', flexDirection: 'column', minWidth: '190px' } },
       h('div', { class: 'muted', style: { padding: '4px 8px', fontSize: '12px' } }, nameOf(p.k) + ' ' + p.k + ' · (' + lx + ', ' + ly + ')'),
@@ -630,8 +632,8 @@ const WorldTab = (() => {
   function draw() {
     const cv = S.cv; if (!cv || !cv.isConnected) return;
     const box = cv.parentElement; cv.width = box.clientWidth; cv.height = box.clientHeight;
-    const ctx = cv.getContext('2d'), z = S.zoom, dark = matchMedia('(prefers-color-scheme: dark)').matches;
-    ctx.fillStyle = dark ? '#0d0f14' : '#cfd5e2'; ctx.fillRect(0, 0, cv.width, cv.height);
+    const ctx = cv.getContext('2d'), z = S.zoom;
+    ctx.fillStyle = '#101214'; ctx.fillRect(0, 0, cv.width, cv.height);
     ctx.imageSmoothingEnabled = false;
     const { list, warn } = placed(); S.list = list; S.warn = warn;
     if (!S.fitted) { fit(list); S.fitted = true; }
@@ -806,7 +808,8 @@ const WorldTab = (() => {
     const b = $('#wv-play'); if (!b) return;
     if (!S.active) S.pickPlay = false;
     b.disabled = !S.active; b.classList.toggle('sel', !!S.pickPlay);
-    b.textContent = S.pickPlay ? '👆 ' + T('Click a spot on the map') : '▶ ' + T('Play from here');
+    if (b.classList.contains('wb-act')) b.replaceChildren(bIcon('play', ''), T(S.pickPlay ? 'Click a spot on the map' : 'Play from here'));
+    else b.textContent = S.pickPlay ? '👆 ' + T('Click a spot on the map') : '▶ ' + T('Play from here');
     b.title = S.active ? T('Click a spot on the map: the game starts there') : T('Select a map first');
   }
   function bind(cv) {
@@ -919,10 +922,10 @@ const WorldTab = (() => {
           return;
         }
       }
-      const lk = e.button === 0 && S.showNames && labelAt(sx0, sy0);          // the name tag: drag = move the map, in any mode
+      const lk = e.button === 0 && !benchOn() && S.showNames && labelAt(sx0, sy0);   // the name tag: drag = move the map, in any mode (not in the workbench)
       if (lk) return startMove(S.list.find(q => q.k === lk), e, r, wx0, wy0);
-      if (!p) return newMapDrag(e, r, wx0, wy0);
-      if (S.mode === 'manage' || S.mode === 'move') return startMove(p, e, r, wx0, wy0);
+      if (!p) return benchOn() ? pan(0) : newMapDrag(e, r, wx0, wy0);
+      if (!benchOn() && (S.mode === 'manage' || S.mode === 'move')) return startMove(p, e, r, wx0, wy0);
       if (p.k !== S.active && S.mode !== 'events' && S.mode !== 'resize') { activate(p.k); draw(); if (S.mode !== 'move') return; }
       const lx = bx - p.x, ly = by - p.y;
       if (S.mode === 'paint' && S.brush && S.brush.doors && S.brush.doors.length) { stampWithDoors(p.k, lx, ly); return; }
@@ -951,7 +954,7 @@ const WorldTab = (() => {
           const [wx, wy] = S2W(ev.clientX - r.left, ev.clientY - r.top), cx = Math.floor(wx) - p.x, cy = Math.floor(wy) - p.y;
           if (B && S.mode === 'paint') { if ((cx - lx) % B.w || (cy - ly) % B.h) return; }          // a copied area repeats like tiles
           stamp(cx, cy); draw();
-        }, () => { if (rec.length) { const lbl = (S.mode === 'coll' ? 'collision ' : 'paint ') + nameOf(p.k); S.undo.push({ label: lbl, rec }); S.log.push({ t: 'paintfull', k: p.k, cells: cellsLog }); if (typeof History !== 'undefined') History.label(lbl); r2.changed(); S.touched.add(p.k); } });
+        }, () => { if (rec.length) { const lbl = (S.mode === 'coll' ? 'collision ' : 'paint ') + nameOf(p.k); S.undo.push({ label: lbl, rec }); S.log.push({ t: 'paintfull', k: p.k, cells: cellsLog }); if (typeof History !== 'undefined') History.label(lbl, true); r2.changed(); S.touched.add(p.k); } });
         return;
       }
       if (S.mode === 'events') {
@@ -1004,7 +1007,7 @@ const WorldTab = (() => {
       if (!S.active) activate(p.k);
       S.mode = 'paint'; S.tab = 'blocks';
       toast('Copied ' + w + '×' + h + ' blocks from ' + nameOf(p.k) + ' (with collision): click on the selected map to stamp them');
-      render(S.root_el);
+      if (!openBench('paint', 'blocks')) render(S.root_el);
     });
   }
   // a brush: cells (null = left out, nothing is painted there), the map whose tilesets draw it, the doors inside it
@@ -1539,6 +1542,7 @@ const WorldTab = (() => {
 
   // ---------- side panel ----------
   function side() {
+    if (benchOn()) { benchUpdate(); return; }                   // the workbench: its crumb, cards and canvas follow the map
     const el = $('#wv-side'); if (!el) return;
     el.innerHTML = '';
     windows();
@@ -1581,7 +1585,7 @@ const WorldTab = (() => {
   const toolWin = () => S.mode === 'paint' ? (S.tab === 'stamps' ? 'stamps' : 'blocks') : S.mode === 'coll' ? 'coll' : S.mode === 'events' ? 'objects' : null;
   function openWin(t) {
     if (WIN_INFO.includes(t)) { if (S.infoWins.has(t)) S.infoWins.delete(t); else S.infoWins.add(t); }
-    else { S.tab = t; S.mode = TAB_MODE[t]; S.addKind = null; }
+    else { if (openBench(TAB_MODE[t], t)) return; S.tab = t; S.mode = TAB_MODE[t]; S.addKind = null; }
     S.winTop = t; render(S.root_el);
   }
   function closeWin(t) {
@@ -1898,13 +1902,123 @@ const WorldTab = (() => {
   }
 
   // ---------- tab ----------
+  // ---------- the map workbench (spec 5.3, mockup b5b): paint and build one map ----------
+  // The Blocks, Stamps, Collision and People & doors windows of the world view become the tools of one workbench: the
+  // world canvas moves into its stage (the same canvas code, the same ids, so there is one owner for #wv-pos, #wv-warn
+  // and #wv-play), the tool's window is its first inspector card. It is drawn again in place, never opened twice;
+  // Back or Esc returns to the world view at the pan, zoom and map it left. Moving maps, new maps and connections stay
+  // in the world view (the Region board later).
+  const BENCH_TOOLS = [['paint', 'blocks', 'Paint blocks', 'brush'], ['paint', 'stamps', 'Stamps', 'house'], ['coll', 'coll', 'Collision', 'coll'],
+    ['events', 'objects', 'People & doors', 'person'], ['resize', null, 'Resize map', 'resize']];
+  const BENCH_MODES = ['paint', 'coll', 'events', 'resize'];
+  const BENCH_ICON = {
+    brush: '<path d="M3 13h2.5l7-7L10 3.5l-7 7z"/><path d="m8.8 4.7 2.5 2.5"/>',
+    house: '<path d="M2.5 7.5 8 3l5.5 4.5M4 6.5V13h8V6.5"/><path d="M7 13v-3h2v3"/>',
+    coll: '<circle cx="8" cy="8" r="5.5"/><path d="m4.2 11.8 7.6-7.6"/>',
+    person: '<circle cx="8" cy="5" r="2.5"/><path d="M3 13.5c.6-2.6 2.6-4 5-4s4.4 1.4 5 4"/>',
+    resize: '<path d="M2.5 8h11M2.5 8l2.5-2.5M2.5 8 5 10.5M13.5 8 11 5.5M13.5 8 11 10.5"/>',
+    play: '<path d="M2 1v8l7-4z"/>',
+  };
+  const bIcon = (k, cls) => { const t = document.createElement('template'); t.innerHTML = '<svg class="' + (cls || 'i') + '" viewBox="' + (k === 'play' ? '0 0 10 10' : '0 0 16 16') + '">' + BENCH_ICON[k] + '</svg>'; return t.content.firstChild; };
+  const benchOn = () => !!(S.bench && S.benchUI && S.benchUI.stage.isConnected);
+  function openBench(mode, tab) {
+    if (!S.active || !hdrOf(S.active) || S.pending) return false;
+    S.mode = mode; if (tab) S.tab = tab; S.addKind = null;
+    if (benchOn()) { benchUpdate(); return true; }
+    S.benchBack = { panX: S.panX, panY: S.panY, zoom: S.zoom, k: S.active };
+    S.bench = true; closeMenu();
+    const ui = S.benchUI = {
+      crumb: h('b', { class: 'g' }), job: h('span', {}),
+      stage: h('div', { class: 'wb-map' }),
+      play: h('button', { id: 'wv-play', class: 'wb-act', onclick: () => { S.pickPlay = !S.pickPlay; playBtn(); } }),
+      tray: h('div', {}, ...BENCH_TOOLS.map(([m, t, l, ic]) => h('button', { 'data-tool': t || m, onclick: () => openBench(m, t) }, bIcon(ic), h('span', {}, T(l))))),
+      tool: Workbench.card('Blocks', ''), map: Workbench.card('This map', ''), view: Workbench.card('View', ''),
+    };
+    const cv = h('canvas', { class: 'wv-canvas', tabindex: 0 }), mini = h('canvas', { class: 'wv-mini', width: 180, height: 130 });
+    S.cv = cv; S.mini = mini;
+    if (S.root_el) S.root_el.innerHTML = '';          // the world view's ids live in the workbench while it is open
+    ui.stage.append(h('div', { class: 'wv-box' }, cv, mini, h('div', { id: 'wv-pos', class: 'wv-pos' })), h('div', { id: 'wv-warn', class: 'wb-map-warn' }));
+    const tabName = (App.tabs.maps ? App.tabs.maps[0] : 'Maps & Wild').replace(/^\p{Extended_Pictographic}\S* /u, '');
+    Workbench.open({ back: tabName, crumb: [ui.crumb, ui.job], status: '', action: ui.play, tray: ui.tray, stage: ui.stage, inspector: [ui.tool, ui.map, ui.view],
+      onClose: () => closeBench(),
+      onKey: e => e.key === 'Escape' && !!(S.menu || S.pickPlay || S.drag),        // the world view's own Esc cancels those first
+      refresh: () => { if (!S.active || !hdrOf(S.active)) throw new Error('the map is not in the game any more'); cache.clear(); benchUpdate(); } });
+    bind(cv);
+    S.focus = { k: S.active };
+    benchUpdate();
+    requestAnimationFrame(() => { applyFocus(); draw(); });
+    return true;
+  }
+  // Back or Esc: the world view as it was before, the map still selected
+  function closeBench() {
+    leftBench();
+    render(S.root_el);
+  }
+  // the workbench is gone (Back, Esc, or another screen closed it): the world view's pan, zoom and control come back
+  function leftBench() {
+    const b = S.benchBack; S.bench = false; S.benchUI = null; S.pickPlay = false; S.addKind = null; S.drag = null;
+    S.mode = 'manage';
+    if (b) { S.panX = b.panX; S.panY = b.panY; S.zoom = b.zoom; if (S.active && S.active !== b.k) S.focus = { k: S.active }; }
+    S.fitted = true; S.zoomSel = null;
+  }
+  // everything in the workbench that follows the tool and the map, drawn again in place
+  function benchUpdate() {
+    const ui = S.benchUI, k = S.active; if (!ui || !k) return;
+    ui.crumb.replaceChildren(h('bdi', { dir: 'auto' }, document.createTextNode(nameOf(k))));
+    ui.job.replaceChildren(T(S.mode === 'events' ? 'People & doors' : S.mode === 'resize' ? 'Resize map' : 'Paint and build'));
+    ui.tray.querySelectorAll('button[data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === (S.mode === 'paint' ? (S.tab === 'stamps' ? 'stamps' : 'blocks') : S.mode === 'coll' ? 'coll' : S.mode === 'events' ? 'objects' : S.mode)));
+    const d = dims(k);
+    Workbench.status([Tf('{size} blocks', { size: '\u2066' + d.w + ' × ' + d.h + '\u2069' }), T('every stroke is in the game at once')].map(x => '\u2068' + x + '\u2069').join(' · '));
+    benchCards(); playBtn();
+    if (S.focus) applyFocus();
+    draw();
+  }
+  function benchCards() {
+    const ui = S.benchUI, k = S.active; if (!ui || !k) return;
+    const [g, n] = parse(k), t = toolWin();
+    const keepTop = c => { const b = c.querySelector('.palscroll, .wv-objlist'); return b ? b.scrollTop : 0; };
+    // the tool: today's window, as the first card
+    const tool = ui.tool, top = keepTop(tool);
+    const titles = { blocks: ['Blocks', 'the tiles this map is built from'], stamps: ['Stamps', 'whole buildings in one click'], coll: ['Collision', 'where the player can walk'], objects: ['People & doors', ''] };
+    const [tt, note] = S.mode === 'resize' ? ['Resize map', ''] : titles[t] || ['Blocks', ''];
+    tool.replaceChildren(h('div', { class: 'wb-ct' }, h('b', {}, T(tt)), note ? h('small', {}, T(note)) : ''),
+      S.mode === 'resize' ? h('div', { class: 'wb-hint' }, T('Drag an edge or corner of the map (yellow handles) to grow or shrink it, like a window. New area gets the map\'s border pattern; people, doors and signs move with the content. Shrinking stops at the nearest object (shown in red).'))
+        : winContent(t, k));
+    const b2 = tool.querySelector('.palscroll, .wv-objlist'); if (b2) b2.scrollTop = top;
+    // the map: its size in the game's buffer, a shared layout, where it joins, the story here
+    const r = rom(), h0 = hdrOf(k), used = (d => (d.w + 15) * (d.h + 14))(dims(k));
+    const sharers = allMaps().filter(k2 => k2 !== k && r.r16(hdrOf(k2) + 18) === r.r16(h0 + 18)).length;
+    const joins = conns(h0).filter(c => c.dir >= 1 && c.dir <= 4);
+    const kv = (a, b) => h('div', { class: 'wb-row' }, h('span', {}, T(a)), h('small', {}, b));
+    ui.map.replaceChildren(ui.map.firstChild,
+      kv('Map', k), kv('Room in the game\'s map buffer', '\u2066' + used + ' / ' + LIMIT + '\u2069'),
+      used > LIMIT * 0.9 ? h('div', { class: 'wb-hint warn' }, T('(near the limit)')) : '',
+      sharers ? h('div', { class: 'wb-hint warn' }, Tf('Its layout is shared with {n} other maps: resizing gives this map its own copy', { n: sharers })) : '',
+      h('div', { class: 'wb-hint' }, T('Joins') + ': ', document.createTextNode(joins.map(c => T(DIR_NAME[c.dir]) + ' → ' + nameOf(key(c.g, c.n))).join(' · ') || T('none'))),
+      h('div', { class: 'row', style: { gap: '6px', flexWrap: 'wrap' } },
+        h('button', { class: 'fr-btn', title: T('What happens on this map in the story of the game, in order'), onclick: () => { StoryView.setPlace(k); App.show('story'); } }, T('Story here'))),
+      seamPanel(k));
+    // the view: zoom, fit, what is drawn on the map
+    const chk = (label, on, fn) => h('label', { class: 'wb-row' }, h('span', {}, T(label)), h('input', { type: 'checkbox', checked: on, onchange: e => { fn(e.target.checked); draw(); } }));
+    S.zoomSel = h('select', { onchange: e => { if (e.target.value !== 'cur') setZoom(+e.target.value); } },
+      h('option', { value: 'cur' }, Math.round(S.zoom * 100) + '%'), ...ZOOMS.map(z => h('option', { value: z }, (z < 1 ? (z === 0.5 ? '½' : '¼') : z) + '×')));
+    ui.view.replaceChildren(ui.view.firstChild,
+      h('div', { class: 'wb-row' }, h('span', {}, T('Zoom')), S.zoomSel, h('button', { class: 'fr-btn', onclick: () => { S.focus = { k }; applyFocus(); draw(); } }, T('Fit the map'))),
+      chk('Map names', S.showNames, v => S.showNames = v), chk('People & doors on the map', S.showEvents, v => S.showEvents = v),
+      h('label', { class: 'wb-row', title: T('A frame the size of the game screen (15×10 squares) around the mouse: what the player sees standing there') }, h('span', {}, T('Player view')),
+        h('input', { type: 'checkbox', checked: !!S.playerView, onchange: e => { S.playerView = e.target.checked; draw(); } })),
+      h('div', { class: 'wb-hint' }, T('Wheel = zoom · Space + drag or the middle button = pan · right-drag copies blocks · right click = the map menu')));
+  }
+
   function render(root) {
+    if (benchOn()) { benchUpdate(); return; }                    // the map workbench is open: drawn again in place
+    if (S.bench) leftBench();                                    // another screen closed it
     if (S.romVer !== App.romVersion) { cache.clear(); waterCache.clear(); S.layoutTable = null; S.romVer = App.romVersion; }
     S.root_el = root; root.innerHTML = '';
     const cv = h('canvas', { class: 'wv-canvas', tabindex: 0 }); S.cv = cv;
     const mini = h('canvas', { class: 'wv-mini', width: 220, height: 160 }); S.mini = mini;
     const tb = h('div', { class: 'row wrap' },
-      h('div', { class: 'tabs small' }, ...MODES.map(([m, l]) => h('button', { class: S.mode === m ? 'sel' : '', onclick: () => { S.mode = m; if (MODE_TAB[m]) S.tab = MODE_TAB[m]; S.addKind = null; render(root); } }, l))),
+      h('div', { class: 'tabs small' }, ...MODES.map(([m, l]) => h('button', { class: S.mode === m ? 'sel' : '', onclick: () => { if (BENCH_MODES.includes(m) && openBench(m, MODE_TAB[m])) return; S.mode = m; if (MODE_TAB[m]) S.tab = MODE_TAB[m]; S.addKind = null; render(root); } }, l))),
       S.trail.length ? h('button', { class: 'sel', title: T('Back through the door you came in by'), onclick: () => goBack(false) }, '↩ ' + Tf('Back to {a}', { a: trailName(S.trail[S.trail.length - 1]) })) : null,
       S.trail.length > 1 ? h('button', { onclick: () => goBack(true) }, '🌍 ' + Tf('Back to the world map ({a})', { a: trailName(S.trail[0]) })) : null,
       h('button', { onclick: () => History.back() }, '↶ Undo (Ctrl+Z)'),
@@ -1953,7 +2067,7 @@ const WorldTab = (() => {
       window.addEventListener('resize', () => draw());
       window.addEventListener('keydown', e => { if (e.code === 'Space' && S.cv && S.cv.isConnected && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { S.space = true; e.preventDefault(); } });
       window.addEventListener('keyup', e => { if (e.code === 'Space') S.space = false; });
-      window.addEventListener('keydown', e => { if (e.key === 'Escape' && S.cv && S.cv.isConnected && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { if (S.menu) closeMenu(); else if (S.pickPlay) { S.pickPlay = false; playBtn(); } else if (S.active) deselect(); } });
+      window.addEventListener('keydown', e => { if (e.key === 'Escape' && S.cv && S.cv.isConnected && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { if (S.menu) closeMenu(); else if (S.pickPlay) { S.pickPlay = false; playBtn(); } else if (S.active && !benchOn()) deselect(); } });
     }
   }
   // place a stamp (js/prefabs.js) without the mouse: the same edit, one undo step (tests, scripts)
@@ -1977,7 +2091,7 @@ const WorldTab = (() => {
     try { if (rom() && game()) game().mapGroups = Game.readMapGroups(rom(), game().offsets.mapGroups); } catch (e) { console.warn(e); }
     cache.clear(); S.layoutTable = null; S.selEv = null; S.pending = null;
   }
-  return { render, exportEdits, stamp: stampApi, goTo, active: () => S.active, refresh,
+  return { render, exportEdits, stamp: stampApi, goTo, active: () => S.active, refresh, bench: (mode, tab) => openBench(mode || 'paint', tab || (mode === 'coll' ? 'coll' : mode === 'events' ? 'objects' : 'blocks')), benchOn,
     setMode: m => { S.mode = m; if (MODE_TAB[m]) S.tab = MODE_TAB[m]; S.addKind = null; }, undo: () => { try { undo(true); } catch (e) { /* no world view on screen: the bytes are back already */ } }, ops: () => S.log.slice(), replayOps: ops => { const e = replay(ops); cache.clear(); return e; }, highlight: sp => { highlight(sp); S.fitted = false; }, reset: keep => { cache.clear(); S.floating.clear(); S.lastPos.clear(); S.touched.clear(); S.undo = []; S.log = []; S.pending = null; S.layoutTable = null; S.brush = null; S.selEv = null;
       if (!keep) { S.active = null; S.fitted = false; S.rootChosen = false; } },
     _test: { S, exportData, createMap, updateTownMap, freeSections, replay, crc32, placed, resizeMap, moveMap, connect, disconnect, conns, op, undo, layoutTable, dims, checkSeams, applySeamFix, seamDialog, seamList, seamSide } };

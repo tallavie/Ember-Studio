@@ -224,7 +224,7 @@ const History = (() => {
   // ---------- grouping and labels ----------
   function begin(label) { flush(); S.group++; if (label) S.label = label; }
   function end() { if (S.group > 0 && --S.group === 0) close(); }
-  function label(l) { if (S.rom) S.label = l; }
+  function label(l, solo) { if (S.rom) { S.label = l; if (solo) S.solo = true; } }   // solo: the edit being made now is a step of its own
   // solo: never merged into the step before (a stroke of the pen is a step of its own, typing is not)
   function step(l, fn, solo) { begin(l); if (solo) S.solo = true; try { return fn(); } finally { end(); } }
 

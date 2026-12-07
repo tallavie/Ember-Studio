@@ -518,6 +518,30 @@ const TestSuite = (() => {
       } finally { Workbench.close(true); if (History.info().cur > st) History.goTo(st); App.show('home'); }
       return 'step, Undo, room given back';
     });
+    await test('map workbench: a stroke is one History step, two quick strokes are two; Undo keeps it open; Esc returns to the world view as it was', async () => {
+      const st = History.info().cur, S = WorldTab._test.S;
+      MapsTab.api.open(3, 0); await wait(900);
+      const before = { panX: S.panX, panY: S.panY, zoom: S.zoom };
+      try {
+        assert(WorldTab.bench('paint', 'blocks') && Workbench.on && WorldTab.benchOn() && S.cv.closest('.wb'), 'the workbench opens on the selected map');
+        await wait(200);
+        assert(!$('#main .wv-box') && $$('#wv-pos').length === 1 && $('.wb-tray button.on').dataset.tool === 'blocks', 'one canvas, its ids in the workbench, Paint blocks chosen');
+        const p = S.list.find(q => q.k === S.active), lay = R().ptr(App.game.mapGroups[3][0]), bl = R().ptr(lay + 12), w = R().r32(lay);
+        const at = () => R().r16(bl + (4 * w + 4) * 2), b0 = at();
+        const stroke = () => { const r = S.cv.getBoundingClientRect(), o = { bubbles: true, button: 0, clientX: r.left + ((p.x + 4.5) * 16 - S.panX) * S.zoom, clientY: r.top + ((p.y + 4.5) * 16 - S.panY) * S.zoom };
+          S.cv.dispatchEvent(new MouseEvent('mousedown', o)); window.dispatchEvent(new MouseEvent('mouseup', o)); };
+        S.selBlock = ((b0 & 0x3FF) + 1) & 0x3FF; stroke(); await wait(30);
+        S.selBlock = ((b0 & 0x3FF) + 2) & 0x3FF; stroke(); await wait(30);
+        assert(History.info().cur === st + 2 && (at() & 0x3FF) === S.selBlock, 'two strokes, two steps: ' + (History.info().cur - st));
+        History.back(); await wait(50);
+        assert(Workbench.on && WorldTab.benchOn() && (at() & 0x3FF) === ((b0 + 1) & 0x3FF), 'Undo: one stroke back, the workbench still open');
+        $('.wb-tray button[data-tool=coll]').click(); await wait(50);
+        assert(S.mode === 'coll' && $('.wb-card > .wb-ct b').textContent === T('Collision'), 'the tray changes the tool in place');
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await wait(100);
+        assert(!Workbench.on && $('.wv-maplist') && S.active === '3.0' && S.mode === 'manage' && S.panX === before.panX && S.panY === before.panY && S.zoom === before.zoom, 'Esc: the world view as it was');
+      } finally { Workbench.close(true); if (History.info().cur > st) History.goTo(st); App.show('home'); }
+      return 'two strokes, Undo, tool, Esc';
+    });
     await test('search: hovering a result keeps the row (so a mouse click lands), the click opens the Pokémon at the top', async () => {
       const was = App.tab; Search.open(); const inp = $('.sr-input'); inp.value = 'mew'; inp.oninput();
       const rows = $$('.sr-row'), mew = rows.find(x => x.querySelector('.sr-title').textContent === 'MEW');

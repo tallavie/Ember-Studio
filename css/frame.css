@@ -497,3 +497,16 @@ body.fr-stepped .wb { top: 116px; }
 .mu-card .wb-row input[type=number] { width: 70px; }
 .mu-card .wb-row input[type=range] { width: 130px; }
 .mu-card .wb-ct b { display: flex; align-items: center; gap: 6px; }
+
+/* ---------- the map workbench (b5b): the world canvas fills the stage, today's tool window is the first card ---------- */
+.wb-stage:has(> .wb-map) { padding: 0; overflow: hidden; }
+.wb-map { position: relative; height: 100%; min-height: 0; }
+.wb-map .wv-box { position: absolute; inset: 0; height: auto; border: 0; margin: 0; }
+.wb-map .wv-mini { right: 12px; bottom: 12px; border: 0; border-radius: 8px; box-shadow: 0 0 0 1px var(--edge); }
+.wb-map-warn { position: absolute; left: 12px; bottom: 12px; max-width: 60%; padding: 5px 10px; border-radius: 9px; background: rgba(20,22,24,.88); color: #E5A93C; font-size: 12px; box-shadow: 0 0 0 1px var(--edge); pointer-events: none; }
+.wb-map-warn:empty { display: none; }
+.wb-map .wv-pos { top: 10px; inset-inline-start: 12px; border-radius: 8px; background: rgba(20,22,24,.85); padding: 3px 10px; }
+.wb-card .palscroll { max-height: 42vh; border: 0; border-radius: 8px; box-shadow: 0 0 0 1px var(--edge); }
+.wb-card .wv-objtabs button { font-size: 11.5px; }
+.wb-card details.hdr summary { font-size: 12.5px; color: var(--ink2); cursor: pointer; }
+.wb-card .wb-row select { max-width: 90px; }

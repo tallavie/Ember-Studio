@@ -20,7 +20,10 @@ const PixelBench = (() => {
     function mount() {
       const d = cur.read();
       if (!d) { toast(T('This picture was not found in the game.'), 'err'); return; }
-      const ed = PixelEditor({ px: d.px, w: d.w, h: d.h, pal: d.pal, transparent: true, layout: 'bench', ground: cur.ground, name: (o.file || 'picture') + '_' + cur.k });
+      // the same picture again (History moved the game): keep the tool, colour, size and zoom
+      const was = S && S.ed && S.cur === cur ? S.ed : null;
+      const ed = PixelEditor({ px: d.px, w: d.w, h: d.h, pal: d.pal, transparent: true, layout: 'bench', ground: cur.ground, name: (o.file || 'picture') + '_' + cur.k, zoom: was ? was.zoom : undefined });
+      if (was) { ed.setTool(was.tool); ed.setSize(was.size); ed.color = was.color; }
       const thumbs = new Map();
       const strip = h('div', { class: 'pb-strip' }, ...o.pictures.map(p => {
         const pd = p === cur ? d : p.read(), cv = pd ? thumb(p, pd) : h('span');
@@ -39,7 +42,7 @@ const PixelBench = (() => {
       };
       ed.onChange(follow);
       ed.onDraw(() => {
-        try { History.step(o.label(cur), () => cur.write(ed.px, ed.pal)); } catch (x) { console.error(x); toast(x.message, 'err'); }
+        try { History.step(o.label(cur), () => cur.write(ed.px, ed.pal), true); } catch (x) { console.error(x); toast(x.message, 'err'); }
         follow(); if (o.after) o.after(cur, ed);
       });
       const seg = o.sets ? h('div', { class: 'fr-seg pb-sets' }, ...o.sets.map(([k, l]) => h('button', { class: (cur.set || 'normal') === k ? 'on' : '',
@@ -61,7 +64,8 @@ const PixelBench = (() => {
         tray: ed.parts.bar, stage, inspector: [colours, tools, files, ...(o.side ? o.side(cur, ed) : [])], onClose: o.onClose, refresh: () => mount() });
       S.ed = ed; S.cur = cur;
     }
-    const S = { go, reload: () => mount() };
+    let S = null;
+    S = { go, reload: () => mount() };
     mount();
     return S;
   }

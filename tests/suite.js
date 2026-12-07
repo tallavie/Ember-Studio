@@ -453,9 +453,14 @@ const TestSuite = (() => {
         assert(History.info().cur === st + 1, 'one step: ' + (History.info().cur - st));
         assert(/CHARIZARD/.test(History.list()[st].label), 'the step names the Pokémon: ' + History.list()[st].label);
         assert(dot(10, 10) === B.color && B.px[10 * 64 + 10] === B.color, 'the dot is in the game: ' + dot(10, 10));
-        History.back(); await wait(50);
+        B.stroke([[20, 40], [30, 44]]); await wait(30);
+        assert(History.info().cur === st + 2, 'a second stroke at once is a step of its own: ' + (History.info().cur - st));
+        PE_ACTIVE.setTool('eraser');
+        const undo = () => $('.wb-tray button[data-tool=undo]').click();       // the tray's Undo is History's
+        undo(); await wait(30); undo(); await wait(50);
         assert(Workbench.on && History.info().cur === st, 'Undo keeps the bench open: ' + Workbench.on + ', ' + (History.info().cur - st));
         assert(R().ptr(at) === p0 && dot(10, 10) === was && PE_ACTIVE.px[10 * 64 + 10] === was, 'Undo put the picture back');
+        assert(PE_ACTIVE.tool === 'eraser', 'the tool is kept: ' + PE_ACTIVE.tool);
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await wait(50);
         assert(!Workbench.on && App.tab === 'pokemon' && $('#main').textContent.includes('CHARIZARD'), 'Esc went back to the Pokémon');
       } finally { Workbench.close(true); if (History.info().cur > st) History.goTo(st); App.show('home'); }

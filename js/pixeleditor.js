@@ -66,8 +66,8 @@ function PixelEditor(opts) {
     if (palChanged) { drawSw(); opts.onPal && opts.onPal(pal); }
     changed(); commit();
   }
-  function doUndo() { if (op) return; if (float) { float = base = null; } if (!undo.length) { sel = null; drawOver(); return; } redo.push(snap()); restore(undo.pop()); }
-  function doRedo() { if (op || !redo.length) return; float = base = null; undo.push(snap()); restore(redo.pop()); }
+  function doUndo() { if (op) return; if (BENCH) { drop(); return History.back(); } if (float) { float = base = null; } if (!undo.length) { sel = null; drawOver(); return; } redo.push(snap()); restore(undo.pop()); }
+  function doRedo() { if (op) return; if (BENCH) { drop(); return History.forward(); } if (!redo.length) return; float = base = null; undo.push(snap()); restore(redo.pop()); }
 
   // ---------- colours ----------
   function drawSw() {
@@ -456,6 +456,7 @@ function PixelEditor(opts) {
     onChange(fn) { onLive.push(fn); },                 // while drawing too (for live previews)
     // for tests and scripts
     get tool() { return tool; }, setTool, set color(c) { color = c; drawSw(); }, get color() { return color; },
+    get size() { return size; }, setSize, get zoom() { return zoom; },
     get selection() { return sel && { ...sel }; }, select(r) { drop(); sel = r ? { ...r } : null; if (r) setTool('select', true); drawOver(); },
     undo: doUndo, redo: doRedo, flip: d => transform(d === 'v' ? 'v' : 'h'), rotate: () => transform('r'), nudge, copy: () => copySel(false), cut: () => copySel(true), paste, del: delSel, drop, removeBackground,
     stroke(points, t = 'pen') { setTool(t); const before = snap(), orig = new Map(); let last = null;

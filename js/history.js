@@ -101,6 +101,7 @@ const History = (() => {
   function romFields(r) { return { freeStart: r.freeStart, freeEnd: r.freeEnd }; }
   function close() {
     S.pending = false;
+    const solo = S.solo; if (!S.group) S.solo = false;
     if (S.group || !S.rom || S.applying) return;
     const r = S.rom, before = S.shadow.length;
     const runs = diffRuns(S.shadow, r.u8), d = dataDiff(), L = listDiff();
@@ -114,7 +115,7 @@ const History = (() => {
     const cut = S.cur < S.steps.length;
     if (cut) S.steps.length = S.cur;                                 // a new edit after going back deletes the later steps
     const prev = S.steps[S.cur - 1];
-    if (!cut && prev && canMerge(prev, step)) merge(prev, step);
+    if (!cut && !solo && prev && canMerge(prev, step)) merge(prev, step);
     else { S.steps.push(step); S.cur = S.steps.length; }
     changed();
   }
@@ -224,7 +225,8 @@ const History = (() => {
   function begin(label) { flush(); S.group++; if (label) S.label = label; }
   function end() { if (S.group > 0 && --S.group === 0) close(); }
   function label(l) { if (S.rom) S.label = l; }
-  function step(l, fn) { begin(l); try { return fn(); } finally { end(); } }
+  // solo: never merged into the step before (a stroke of the pen is a step of its own, typing is not)
+  function step(l, fn, solo) { begin(l); if (solo) S.solo = true; try { return fn(); } finally { end(); } }
 
   // ---------- project data and lists ----------
   function seedData(name, v) { if (S.rom && !S.data.has(name)) S.data.set(name, v === undefined ? null : JSON.stringify(v)); }

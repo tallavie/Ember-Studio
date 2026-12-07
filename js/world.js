@@ -815,10 +815,16 @@ const WorldTab = (() => {
   }
   function bind(cv) {
     cv.oncontextmenu = e => e.preventDefault();
+    // after Ctrl+A the page's text is selected, and a press on it starts the browser's own drag of that text: then no
+    // mouseup comes and a map drag never ends (QA). The press clears the selection, and the browser's drag is refused.
+    cv.ondragstart = e => e.preventDefault();
     cv.ondblclick = e => {
       if (S.mode !== 'events' && S.mode !== 'manage') return;
       const r = cv.getBoundingClientRect(), [wx, wy] = S2W(e.clientX - r.left, e.clientY - r.top), p = mapAt(Math.floor(wx), Math.floor(wy)); if (!p) return;
-      const ev = eventAt(p, Math.floor(wx) - p.x, Math.floor(wy) - p.y);
+      // a door wins a double click: a person standing on it (often one hidden until the story needs them) is chosen with
+      // one click and changed in the side panel, while a double click on a door always goes through it (QA)
+      const lx = Math.floor(wx) - p.x, ly = Math.floor(wy) - p.y;
+      const ev = events(p.k).warp.find(e => { const [x, y] = MapsTab.api.evXY(e); return x === lx && y === ly; }) || eventAt(p, lx, ly);
       if (ev && ev.kind === 'warp') goThroughDoor(p.k, ev);
       else if (ev) {
         const [g, n] = parse(p.k), [ex, ey] = MapsTab.api.evXY(ev), [sx, sy] = W2S(p.x + ex + 0.5, p.y + ey);
@@ -863,6 +869,7 @@ const WorldTab = (() => {
         : S.showNames && labelAt(sx, sy) ? 'move' : (S.mode === 'manage' || S.mode === 'move') && p ? 'grab' : S.mode === 'paint' && p && p.k === S.active ? 'crosshair' : 'default';
     };
     cv.onmousedown = e => {
+      { const sl = getSelection(); if (sl && !sl.isCollapsed) sl.removeAllRanges(); }
       const r = cv.getBoundingClientRect(), sx0 = e.clientX - r.left, sy0 = e.clientY - r.top, [wx0, wy0] = S2W(sx0, sy0);
       const bx = Math.floor(wx0), by = Math.floor(wy0), p = mapAt(bx, by);
       if (S.pickPlay && e.button === 0) {                                              // "Play from here": this spot
@@ -1600,7 +1607,11 @@ const WorldTab = (() => {
     let f = S.frames.get(t); if (f && f.el.isConnected) return f;
     const p = winPlace(t), W = window.innerWidth, H = window.innerHeight;
     const w = Math.min(p ? p.w : 340, W - 20), hh = Math.min(p ? p.h : Math.round(H * 0.6), H - 20);
-    const x = Math.max(0, Math.min(W - 80, p ? p.x : document.documentElement.dir === 'rtl' ? 20 + i * 360 : W - 380 - i * 360)), y = Math.max(0, Math.min(H - 40, p ? p.y : 120));   // side by side, first time, over the far side from the menu
+    // the first time: side by side over the map, from its far edge, so the side panel's buttons for the other windows
+    // stay free (they were under a new window when it opened at the window's edge, QA)
+    const bx = S.cv && S.cv.isConnected ? S.cv.parentElement.getBoundingClientRect() : null, rtl = document.documentElement.dir === 'rtl';
+    const x0 = bx ? (rtl ? bx.left + 12 + i * 360 : bx.right - w - 12 - i * 360) : (rtl ? 20 + i * 360 : W - 380 - i * 360), y0 = bx ? bx.top + 12 : 120;
+    const x = Math.max(0, Math.min(W - 80, p ? p.x : x0)), y = Math.max(0, Math.min(H - 40, p ? p.y : y0));
     const body = h('div', { class: 'wv-win-body' });
     const el = h('div', { class: 'wv-win', 'data-win': t, style: { left: x + 'px', top: y + 'px', width: w + 'px', height: hh + 'px', zIndex: ++S.winZ } },
       h('div', { class: 'wv-win-bar', onpointerdown: e => {
@@ -2096,6 +2107,7 @@ const WorldTab = (() => {
   }
   return { render, exportEdits, stamp: stampApi, goTo, active: () => S.active, refresh, bench: (mode, tab, back) => { const ok = openBench(mode || 'paint', tab || (mode === 'coll' ? 'coll' : mode === 'events' ? 'objects' : 'blocks')); if (ok) S.afterBench = back || null; return ok; }, benchOn,
     setMode: m => { S.mode = m; if (MODE_TAB[m]) S.tab = MODE_TAB[m]; S.addKind = null; }, undo: () => { try { undo(true); } catch (e) { /* no world view on screen: the bytes are back already */ } }, ops: () => S.log.slice(), replayOps: ops => { const e = replay(ops); cache.clear(); return e; }, highlight: sp => { highlight(sp); S.fitted = false; }, reset: keep => { cache.clear(); S.floating.clear(); S.lastPos.clear(); S.touched.clear(); S.undo = []; S.log = []; S.pending = null; S.layoutTable = null; S.brush = null; S.selEv = null;
-      if (!keep) { S.active = null; S.fitted = false; S.rootChosen = false; } },
+      // another game: nothing of the old one's way back through doors (QA: '↩ Back to…' led into the old game's map numbers)
+      if (!keep) { S.active = null; S.fitted = false; S.rootChosen = false; S.trail = []; } },
     _test: { S, exportData, createMap, updateTownMap, freeSections, replay, crc32, placed, resizeMap, moveMap, connect, disconnect, conns, op, undo, layoutTable, dims, checkSeams, applySeamFix, seamDialog, seamList, seamSide } };
 })();

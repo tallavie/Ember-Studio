@@ -23,6 +23,9 @@ const TestSuite = (() => {
 
   async function test(name, fn) {
     if (only && !only.test(name) && name !== 'load the base ROM') return;
+    // a change made outside a History step becomes a step on the next tick; in the app there is always one between two
+    // clicks, so the next test starts the way a user would: with that step already closed
+    if (typeof History !== 'undefined' && History.flush) History.flush();
     const t0 = performance.now(); errors.length = 0;
     let ok = true, msg = '';
     try { const r = await fn(); if (r) msg = String(r); } catch (e) { ok = false; msg = e.message || String(e); console.warn(name, e); }

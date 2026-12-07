@@ -5,7 +5,8 @@
 const TextTab = (() => {
   let entries = null, filtered = [], page = 0, scanning = false;
   const PER_PAGE = 60;
-  const state = { q: '', only: 'all', sub: 'strings', table: 'species' };
+  const state = { q: '', only: 'all', table: 'species', tool: 'edit', rep: '', whole: false, sel: null };
+  const txt = s => document.createTextNode(s == null ? '' : String(s));
   const SAMPLE = { 1: 'ASH', 2: 'POTION', 3: '10', 4: 'SAMPLE', 6: 'MAY', 7: 'EMERALD' };
 
   // ---------- scanning ----------
@@ -211,11 +212,12 @@ const TextTab = (() => {
       if (plain.length <= e.cap) bytes = plain;
     }
     if (e.overlap || bytes.length > e.cap) {
-      const refs = e.refs.filter(realRef);
+      const refs = realRefs(e);
       if (!refs.length) throw new Error('Too long to fit (' + bytes.length + '/' + e.cap + ' bytes) and no safe pointer to relocate it');
+      const old = e.off, oldLen = e.cap, mine = e.cap0 != null && old !== e.id;   // moved by this editor since the scan
       const n = rom.writeNew(bytes);
       for (const p of refs) rom.wptr(p, n);
-      e.refs = refs;
+      if (mine && n !== old) rom.u8.fill(0xFF, old, old + oldLen);
       e.off = n; e.cap = bytes.length; e.overlap = false;
     } else {
       rom.write(e.off, bytes);
@@ -227,7 +229,8 @@ const TextTab = (() => {
   }
   // Used by the map editor: save arbitrary text at a pointer target
   function saveAt(off, text) {
-    if (entries) { const e = entries.find(x => x.off === off); if (e) { e.cur = text; saveEntry(e); return e.off; } }
+    stale = true;
+    if (entries) { const e = entries.find(x => x.off === off && !x.frag); if (e && e.cap0 != null) { sync(e); if (e.off === off) { e.cur = text; saveEntry(e); return e.off; } } }
     const rom = App.rom, len = Charmap.scanString(rom.u8, off, 0) || Charmap.decode(rom.u8, off).len;
     const bytes = Charmap.encode(text, encodeOpts(text));
     const refs = rom.findPointers(off);
@@ -314,120 +317,323 @@ const TextTab = (() => {
     return out;
   }
 
-  // ---------- UI ----------
+  // ---------- the lines, as they are in the game now ----------
+  // An entry keeps what the scan found: id (where the line was), the pointers to it (refs; rr = the safe ones), its
+  // room there (cap0) and the text the game came with (first, read from the file as it was opened). Where the line is
+  // now, its room and its text are read from the ROM again (sync), so History can move the game back and forward.
+  const realRefs = e => e.rr || (e.rr = e.refs.filter(realRef));
+  const heb = s => /[א-ת]/.test(s);
+  const box = () => App.settings.boxWidth || App.game.msgBoxWidth;
+  // the widest line of a text, in pixels of the message box font (bytes from the ROM or from Charmap.encode); a name
+  // like {PLAYER} counts as the widest name it can be, as the Game check does
+  const PHW = { 1: 42, 2: 60, 3: 60, 4: 60, 6: 42 };
+  function widest(u8, p) {
+    const wOf = widthTable(App.game.dialogueFont);
+    let w = 0, mx = 0;
+    for (let i = p, n = 0; n < 1200 && i < u8.length; i++, n++) {
+      const c = u8[i];
+      if (c === 0xFF) break;
+      if (c === 0xFE || c === 0xFA || c === 0xFB) { mx = Math.max(mx, w); w = 0; continue; }
+      if (c === 0xFD) { w += PHW[u8[i + 1]] || 48; i++; continue; }
+      if (c === 0xFC) { i += 1 + FC_ARGS(u8[i + 1]); continue; }
+      if (c >= 0xF7) { i++; continue; }
+      w += wOf(c);
+    }
+    return Math.max(mx, w);
+  }
+  function sync(e) {
+    const u8 = App.rom.u8, rr = realRefs(e);
+    let off = e.id;
+    if (rr.length) { const p = App.rom.ptr(rr[0]); if (p > 0 && p < u8.length) off = p; }
+    if (off !== e.off || e.cap == null) {
+      e.off = off;
+      e.cap = off === e.id ? e.cap0 : (Charmap.scanString(u8, off, 0) || Charmap.decode(u8, off).len);
+      e.overlap = off === e.id && e.overlap0;
+    }
+    e.cur = e.saved = Charmap.decodeEditable(u8, e.off, App.settings.rtl).text;
+    e.w = e.dlg ? widest(u8, e.off) : 0;
+  }
+  // once after a scan: the text each line had when the game was opened, and whether it is said in the message box
+  function prepare(list) {
+    const o = App.rom.original, u8 = App.rom.u8, rtl = App.settings.rtl;
+    for (const e of list) {
+      e.cap0 = e.cap; e.overlap0 = !!e.overlap;
+      if (e.frag) continue;
+      const rr = realRefs(e), at = rr.length ? rr[0] : e.refs[0];
+      let p = -1;
+      if (o && at + 3 < o.length) { const v = (o[at] | o[at + 1] << 8 | o[at + 2] << 16 | o[at + 3] << 24) >>> 0; if ((v >>> 25) === 4) p = v & 0x1FFFFFF; }
+      let same = p === e.id;
+      if (same) for (let i = 0; i < e.cap0; i++) if (o[p + i] !== u8[p + i]) { same = false; break; }
+      e.first = same || p < 0 || p >= o.length ? e.orig : Charmap.decodeEditable(o, p, rtl).text;
+      e.dlg = isDialogue(e.first);
+      sync(e);
+    }
+    return list;
+  }
+  const syncAll = () => { if (entries) for (const e of entries) if (!e.frag) sync(e); };
+  let stale = false;                                     // History or another screen changed the game since the lines were read
+
+  // ---------- the text workbench (spec 5.3, mockup b6b) ----------
+  const LISTS = [['all', 'All text in the game'], ['dialogue', 'Said in the message box'], ['english', 'Still in English'], ['hebrew', 'Has Hebrew'],
+    ['changed', 'Changed'], ['wide', 'Too wide for the box']];
+  const inList = (e, k) => k === 'dialogue' ? e.dlg : k === 'english' ? !heb(e.cur) && /[A-Za-z]{3}/.test(e.cur.replace(/\{[^}]*\}/g, ''))
+    : k === 'hebrew' ? heb(e.cur) : k === 'changed' ? e.cur !== e.first : k === 'wide' ? e.dlg && e.w > box() : true;
+  const short = s => { const t = String(s).replace(/\\[nlp]|\n/g, ' ').replace(/\s+/g, ' ').trim(); return t.length > 34 ? t.slice(0, 33) + '…' : t; };
+  const SVG = {
+    edit: '<svg class="i" viewBox="0 0 16 16"><path d="M3 13h2.5l7-7L10 3.5l-7 7z"/><path d="m8.8 4.7 2.5 2.5"/></svg>',
+    find: '<svg class="i" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.2"/><path d="m10.2 10.2 3 3"/></svg>',
+    replace: '<svg class="i" viewBox="0 0 16 16"><path d="M2.5 5h9l-2.5-2.5M13.5 11h-9L7 13.5"/></svg>',
+    lines: '<svg class="i" viewBox="0 0 16 16"><path d="M3 4.5h10M3 8h10M3 11.5h6"/></svg>',
+    warn: '<svg class="i" viewBox="0 0 16 16"><path d="M8 2.3 14.2 13H1.8z"/><path d="M8 6.5v3.2M8 11.3v.2"/></svg>',
+    names: '<svg class="i" viewBox="0 0 16 16"><rect x="2.5" y="3" width="11" height="10" rx="1.5"/><path d="M5 6.5h6M5 9.5h4"/></svg>',
+  };
+  const svg = k => { const t = document.createElement('template'); t.innerHTML = SVG[k]; return t.content.firstChild; };
+  let UI = null;
+
   function render(root) {
     root.innerHTML = '';
-    const s = App.settings;
-    const bar = h('div', { class: 'panel row wrap' },
-      h('div', { class: 'tabs small' }, ...[['strings', 'All text'], ['tables', 'Name tables']].map(([k, n]) =>
-        h('button', { class: state.sub === k ? 'sel' : '', onclick: () => { state.sub = k; render(root); } }, n))),
-      h('label', {}, 'RTL mode ', h('select', { onchange: e => { s.rtl = e.target.value; App.saveSettings(); if (entries) refreshFromRom(); render(root); } },
-        ...[['none', 'None (LTR)'], ['engine', 'Engine patch (logical order)'], ['visual', 'No patch (store reversed)']].map(([v, n]) => h('option', { value: v, selected: s.rtl === v }, n)))),
-      h('label', { title: 'Adds a {SKIP} at the start of Hebrew dialogue lines so they hug the right edge' },
-        h('input', { type: 'checkbox', checked: s.align, onchange: e => { s.align = e.target.checked; App.saveSettings(); } }), ' Right-align dialogue'),
-      h('label', {}, 'Box width ', h('input', { type: 'number', value: s.boxWidth || App.game.msgBoxWidth, style: { width: '60px' }, onchange: e => { s.boxWidth = +e.target.value; App.saveSettings(); } })),
-      s.rtl === 'engine' && App.game.rtl && Font.rtlStatus() !== 'on'
-        ? h('span', { class: 'err' }, 'RTL patch not installed (Hebrew tab)') : null);
-    root.append(bar);
-    if (state.sub === 'tables') return renderTables(root);
-
+    const prev = App.prev && App.prev !== 'text' && App.tabs[App.prev] ? App.prev : 'story';
+    const back = prev === 'home' ? 'Game' : App.tabs[prev][0].replace(/^\p{Extended_Pictographic}\S* /u, '');
+    const crumbList = h('b', {});
+    const trayBtn = (k, name) => h('button', { 'data-tool': k, onclick: () => { state.tool = k; if (k === 'edit') state.q = ''; page = 0; draw(); if (k !== 'edit') setTimeout(() => { const q = UI && UI.stage.querySelector('.tb-q'); if (q) q.focus(); }); } }, svg(k), h('span', {}, T(name)));
+    const tray = h('div', {}, trayBtn('edit', 'Edit lines'), trayBtn('find', 'Find'), trayBtn('replace', 'Find and replace'));
+    const stage = h('div', { class: 'tb' });
+    const boxCard = Workbench.card('In the message box', ''), lineCard = Workbench.card('This line', ''), writeCard = Workbench.card('How text is written', ''), fileCard = Workbench.card('Translation file', '');
+    UI = { prev, stage, tray, crumbList, boxCard, lineCard, writeCard, fileCard };
+    Workbench.open({ back, crumb: [T('Text / Translation'), crumbList], status: '',
+      action: h('button', { class: 'wb-act', onclick: () => Frame.settings() }, Frame.icon('gear'), T('Game settings')),
+      tray, stage, inspector: [boxCard, lineCard, writeCard, fileCard],
+      onClose: () => { UI = null; App.show(prev); },
+      refresh: () => { if (entries) syncAll(); stale = false; draw(); } });
+    drawWrite(); drawFile();
     if (!entries) {
       const prog = h('progress', { max: 1, value: 0 });
-      root.append(h('div', { class: 'panel' },
-        h('p', {}, 'Scan the ROM for every string referenced by a pointer (dialogue, menus, descriptions, signs…).'),
-        h('button', { class: 'primary', disabled: scanning, onclick: () => {
-          scanning = true; render(root);
-        } }, scanning ? 'Scanning…' : 'Scan ROM for text'), ' ', scanning ? prog : null));
-      if (scanning) scan(list => { entries = list; scanning = false; applyFilter(); render(root); }, p => prog.value = p);
+      stage.append(h('div', { class: 'tb-scan' }, h('p', {}, T('Reading every line of the game…')), prog));
+      if (!scanning) {
+        scanning = true;
+        const me = UI;
+        scan(list => { entries = prepare(list); scanning = false; stale = false; if (UI === me) draw(); }, p => { prog.value = p; });
+      }
       return;
     }
+    syncAll(); stale = false;                            // reading every line again takes a few ms: other screens may have written text
+    draw();
+  }
 
-    const search = h('input', { type: 'search', placeholder: 'Search English / Hebrew / offset…', value: state.q, style: { width: '280px' },
-      oninput: e => { state.q = e.target.value; page = 0; applyFilter(); drawList(); } });
-    const only = h('select', { onchange: e => { state.only = e.target.value; page = 0; applyFilter(); drawList(); } },
-      ...[['all', 'All'], ['dialogue', 'Dialogue (multi-line)'], ['untranslated', 'Not translated yet'], ['translated', 'Contains Hebrew'], ['modified', 'Unsaved changes']]
-        .map(([v, n]) => h('option', { value: v, selected: state.only === v }, n)));
-    const tools = h('div', { class: 'panel row wrap' }, search, only,
-      h('span', { class: 'muted', id: 'textCount' }),
-      h('button', { onclick: () => { const n = entries.filter(e => e.cur !== e.saved).map(e => { try { saveEntry(e); return 1; } catch (x) { toast(hex(e.id) + ': ' + x.message, 'err'); return 0; } }).reduce((a, b) => a + b, 0); toast('Saved ' + n + ' strings'); drawList(); } }, 'Save all changes'),
-      h('button', { onclick: exportJSON }, 'Export translations'),
-      h('label', { class: 'btn' }, 'Import translations', h('input', { type: 'file', accept: '.json', hidden: true, onchange: e => importJSON(e.target.files[0]) })),
-      h('button', { onclick: () => { entries = null; render(root); } }, 'Rescan'));
-    const list = h('div', { id: 'textList' }), pager = h('div', { class: 'row pager' });
-    root.append(tools, pager, list);
-    function drawList() {
-      $('#textCount').textContent = filtered.length + ' / ' + entries.length + ' ' + T('strings');
-      list.innerHTML = '';
-      for (const e of filtered.slice(page * PER_PAGE, (page + 1) * PER_PAGE)) list.append(row(e));
-      const pages = Math.max(1, Math.ceil(filtered.length / PER_PAGE));
-      pager.innerHTML = '';
-      pager.append(h('button', { disabled: page === 0, onclick: () => { page--; drawList(); } }, '◀'),
-        ' page ', h('input', { type: 'number', min: 1, max: pages, value: page + 1, style: { width: '60px' }, onchange: e => { page = Math.min(pages - 1, Math.max(0, e.target.value - 1)); drawList(); } }),
-        ' ' + T('of') + ' ' + pages + ' ', h('button', { disabled: page >= pages - 1, onclick: () => { page++; drawList(); } }, '▶'));
+  // the stage: the lists on the start side, the lines (as the game came · now) in pages, or the name tables
+  function draw() {
+    if (!UI || !entries) return;
+    const { stage, tray, crumbList } = UI;
+    tray.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.tool === state.tool));
+    const names = state.only === 'names';
+    crumbList.textContent = names ? T('Names of Pokémon, moves, items') : T((LISTS.find(l => l[0] === state.only) || LISTS[0])[1]);
+    const keep = stage.querySelector('.tb-main'), top = keep ? keep.scrollTop : 0;
+    const main = h('div', { class: 'tb-main' });
+    stage.replaceChildren(listsCol(), main);
+    status();
+    if (names) { drawNames(main); UI.lineCard.hidden = UI.boxCard.hidden = true; return; }
+    UI.lineCard.hidden = UI.boxCard.hidden = false;
+    filtered = entries.filter(e => !e.frag && inList(e, state.only) && match(e));
+    const pages = Math.max(1, Math.ceil(filtered.length / PER_PAGE));
+    page = Math.min(page, pages - 1);
+    if (state.tool !== 'edit' || state.q) main.append(findBar());
+    const he = App.settings.rtl !== 'none';
+    main.append(h('div', { class: 'tb-head' }, h('span'), h('span', {}, T('As the game came'), he ? ' · ' + T('English') : ''), h('span', {}, he ? T('Translation') + ' · ' + T('Hebrew') : T('In the game now'))));
+    const rows = h('div', { class: 'tb-rows' });
+    filtered.slice(page * PER_PAGE, (page + 1) * PER_PAGE).forEach((e, i) => rows.append(row(e, page * PER_PAGE + i + 1)));
+    if (!filtered.length) rows.append(h('p', { class: 'wb-hint tb-none' }, T('No lines here.')));
+    main.append(rows);
+    if (pages > 1) main.append(h('div', { class: 'tb-pager' },
+      h('button', { class: 'fr-btn', disabled: page === 0, onclick: () => { page--; draw(); UI.stage.querySelector('.tb-main').scrollTop = 0; } }, '‹'),
+      h('span', {}, Tf('page {n} of {m}', { n: page + 1, m: pages })),
+      h('button', { class: 'fr-btn', disabled: page >= pages - 1, onclick: () => { page++; draw(); UI.stage.querySelector('.tb-main').scrollTop = 0; } }, '›')));
+    main.scrollTop = top;
+    const sel = entries.find(e => e.id === state.sel && filtered.includes(e)) || filtered[page * PER_PAGE];
+    if (sel) showLine(sel); else { UI.lineCard.hidden = UI.boxCard.hidden = true; }
+  }
+  function listsCol() {
+    const cnt = {}; for (const [k] of LISTS) cnt[k] = 0;
+    for (const e of entries) { if (e.frag) continue; for (const [k] of LISTS) if (inList(e, k)) cnt[k]++; }
+    const li = (k, name, icon, n, warn) => h('button', { class: 'tb-li' + (state.only === k ? ' on' : '') + (warn ? ' warn' : ''), 'data-list': k,
+      onclick: () => { state.only = k; page = 0; draw(); } }, svg(icon), h('span', {}, T(name)), n == null ? '' : h('small', {}, n.toLocaleString()));
+    return h('div', { class: 'tb-lists' }, h('div', { class: 'cap' }, T('Lines')),
+      ...LISTS.map(([k, name]) => li(k, name, k === 'wide' ? 'warn' : 'lines', cnt[k], k === 'wide' && cnt[k] > 0)),
+      h('div', { class: 'tsep' }), li('names', 'Names of Pokémon, moves, items', 'names', null));
+  }
+  function status() {
+    const all = entries.filter(e => !e.frag), ch = all.filter(e => e.cur !== e.first).length;
+    Workbench.status(Tf('{n} lines', { n: all.length.toLocaleString() }) + ' · ' + Tf('{n} changed', { n: ch.toLocaleString() }));
+  }
+  function match(e) {
+    const q = state.q.toLowerCase(); if (!q) return true;
+    return e.first.toLowerCase().includes(q) || e.cur.toLowerCase().includes(q) || hex(e.off).toLowerCase().includes(q) || hex(e.id).toLowerCase().includes(q);
+  }
+  // Find (and replace): what is found is the list; Replace changes the lines of this list as one step in History
+  function findBar() {
+    const esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = () => !state.q ? null : state.whole ? new RegExp('(?<!\\p{L})([ובכלמשה]{0,2})' + esc(state.q) + '(?!\\p{L})', 'gu') : new RegExp('()' + esc(state.q), 'g');
+    const hits = () => { const r = re(); return r ? filtered.filter(e => { r.lastIndex = 0; return r.test(e.cur); }) : []; };
+    const go = h('button', { class: 'fr-btn pri', onclick: () => replace(re(), hits()) });
+    const upd = () => { const n = state.tool === 'replace' ? hits().length : 0; go.textContent = Tf('Replace in {n} lines', { n }); go.disabled = !n; };
+    const q = h('input', { type: 'search', class: 'tb-q', placeholder: 'Find in the text or an address…', value: state.q,
+      oninput: e => { state.q = e.target.value; page = 0; clearTimeout(findBar.t); findBar.t = setTimeout(() => { draw(); const n = UI && UI.stage.querySelector('.tb-q'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 250); } });
+    const bar = h('div', { class: 'tb-find' }, svg('find'), q, h('small', {}, Tf('{n} lines', { n: filtered.length.toLocaleString() })));
+    if (state.tool === 'replace') {
+      bar.append(h('input', { type: 'text', class: 'tb-rep', dir: 'auto', placeholder: 'Replace with…', value: state.rep, oninput: e => { state.rep = e.target.value; } }),
+        h('label', { class: 'tb-whole', title: 'A Hebrew prefix (ו ב כ ל מ ש ה) stays in front of the word' }, h('input', { type: 'checkbox', checked: state.whole, onchange: e => { state.whole = e.target.checked; upd(); } }), T('Whole words')),
+        go);
+      upd();
     }
-    drawList();
+    return bar;
   }
-
-  function row(e) {
-    const status = h('span', { class: 'status' });
-    const prevBox = h('div', { class: 'prev' });
-    const ta = h('textarea', { dir: 'auto', rows: Math.min(8, e.cur.split('\n').length + 1), spellcheck: false });
-    ta.value = e.cur;
-    const upd = () => {
-      e.cur = ta.value; prevBox.innerHTML = '';
-      try {
-        const bytes = Charmap.encode(e.cur, encodeOpts(e.cur));
-        prevBox.append(preview(bytes));
-        const fits = bytes.length <= e.cap && !e.overlap;
-        status.className = 'status ' + (e.cur === e.saved ? 'muted' : fits ? 'ok' : 'warn');
-        status.textContent = (e.cur === e.saved ? 'saved' : 'unsaved') + ' · ' + bytes.length + '/' + e.cap + ' bytes' + (fits ? '' : ' → will relocate');
-      } catch (x) { status.className = 'status err'; status.textContent = x.message; }
-    };
-    ta.oninput = upd;
-    ta.onkeydown = ev => { if (ev.key === 'Enter' && ev.ctrlKey) { save(); ev.preventDefault(); } };
-    const save = () => { try { saveEntry(e); upd(); toast('Saved ' + hex(e.id)); } catch (x) { toast(x.message, 'err'); } };
-    upd();
-    return h('div', { class: 'trow' },
-      h('div', { class: 'meta' }, h('b', {}, hex(e.off)), h('div', { class: 'muted' }, e.refs.length + ' ref' + (e.refs.length > 1 ? 's' : '')),
-        e.overlap ? h('div', { class: 'warn', title: 'Another string points inside this one; it will always be relocated' }, 'shared') : null),
-      h('div', { class: 'orig', dir: 'ltr' }, e.orig),
-      h('div', { class: 'edit' }, ta, h('div', { class: 'row' }, h('button', { class: 'primary', onclick: save }, 'Save'),
-        h('button', { onclick: () => { ta.value = e.saved; upd(); } }, 'Undo'),
-        h('button', { onclick: () => { ta.value = e.orig; upd(); } }, 'Original'), status)),
-      prevBox);
-  }
-
-  function applyFilter() {
-    const q = state.q.toLowerCase();
-    filtered = entries.filter(e => {
-      if (q && !(e.orig.toLowerCase().includes(q) || e.cur.toLowerCase().includes(q) || hex(e.off).toLowerCase().includes(q) || hex(e.id).toLowerCase().includes(q))) return false;
-      const heb = /[א-ת]/.test(e.cur);
-      if (state.only === 'dialogue') return /\\[nlp]/.test(e.orig);
-      if (state.only === 'untranslated') return !heb;
-      if (state.only === 'translated') return heb;
-      if (state.only === 'modified') return e.cur !== e.saved;
-      return true;
+  function replace(r, list) {
+    if (!r || !list.length) return;
+    const label = 'Text · ' + T('Replace') + ' “' + state.q + '” → “' + state.rep + '”', errs = [];
+    let n = 0;
+    History.step(label, () => {
+      for (const e of list) {
+        r.lastIndex = 0;
+        const t = e.cur.replace(r, (m, pre) => pre + state.rep);
+        if (t === e.cur) continue;
+        const was = e.cur;
+        try { e.cur = t; saveEntry(e); n++; } catch (x) { e.cur = was; errs.push(hex(e.id) + ': ' + x.message); }
+      }
     });
+    for (const e of list) sync(e);
+    draw();
+    if (n) DataTable.stepToast(label);
+    if (errs.length) toast(Tf('Not changed: {n}', { n: errs.length }) + ': ' + errs.slice(0, 3).join('; '), 'err');
   }
-  function refreshFromRom() {
-    for (const e of entries) { const d = Charmap.decodeEditable(App.rom.u8, e.off, App.settings.rtl); if (e.cur === e.saved) e.cur = d.text; e.saved = d.text; }
-    applyFilter();
+
+  // one line: its number, the text the game came with, the text now (edit it: it is in the game when you leave the
+  // field or press Ctrl+Enter; Esc puts it back), how wide it is
+  function row(e, n) {
+    const ta = h('textarea', { class: 'tb-in', dir: 'auto', spellcheck: false, rows: Math.min(14, e.cur.split('\n').length) });
+    ta.value = e.cur;
+    const fill = h('i'), note = h('small'), err = h('div', { class: 'tb-err' });
+    const r = h('div', { class: 'tb-row' + (e.id === state.sel ? ' on' : '') + (e.cur !== e.first ? ' chg' : ''), 'data-id': e.id },
+      h('div', { class: 'tb-n' }, String(n)), h('div', { class: 'tb-orig', dir: 'auto' }, txt(e.first)),
+      h('div', { class: 'tb-cell' }, ta, h('div', { class: 'tb-meter' + (e.dlg ? '' : ' bytes') }, h('span', { class: 'bar' }, fill), note), err));
+    const measure = () => {
+      err.textContent = '';
+      try {
+        const b = Charmap.encode(ta.value, encodeOpts(ta.value, e.noAlign)), B = box();
+        if (e.dlg) {
+          const w = widest(b, 0);
+          fill.style.width = Math.min(100, w / B * 100) + '%'; r.classList.toggle('wide', w > B);
+          note.textContent = w > B ? Tf('{n} px too wide for the box', { n: w - B }) : Tf('fits the {b} px box', { b: B });
+        } else {
+          r.classList.remove('wide');
+          note.textContent = Tf('{n} of {m} bytes', { n: b.length, m: e.cap }) + (b.length > e.cap || e.overlap ? ' · ' + T('moves to free space') : '');
+        }
+        return b;
+      } catch (x) { err.textContent = x.message; return null; }
+    };
+    ta.onfocus = () => select(e, r);
+    ta.oninput = () => { measure(); if (state.sel === e.id) showBox(e, ta.value); ta.rows = Math.min(14, ta.value.split('\n').length); };
+    ta.onchange = () => commit(e, ta.value, r);
+    ta.onkeydown = ev => {
+      if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); commit(e, ta.value, r); }
+      else if (ev.key === 'Escape') { ev.preventDefault(); ta.value = e.cur; measure(); showBox(e, e.cur); ta.blur(); }
+    };
+    r.onmousedown = ev => { if (!ev.target.closest('textarea')) { ev.preventDefault(); ta.focus(); } };
+    r._ta = ta; r._measure = measure;
+    measure();
+    return r;
+  }
+  function select(e, r) {
+    state.sel = e.id;
+    UI.stage.querySelectorAll('.tb-row.on').forEach(x => x !== r && x.classList.remove('on'));
+    r.classList.add('on');
+    showLine(e, r._ta.value);
+  }
+  function commit(e, v, r) {
+    if (v === e.cur) return true;
+    const err = r && r.querySelector('.tb-err');
+    try {
+      Charmap.encode(v, encodeOpts(v, e.noAlign));                       // a wrong {CODE} stops here, before anything is written
+      History.step('Text · ' + short(e.first), () => { e.cur = v; saveEntry(e); });
+    } catch (x) { sync(e); if (err) err.textContent = x.message; else toast(x.message, 'err'); return false; }
+    sync(e);
+    if (r && r.isConnected) {
+      r.classList.toggle('chg', e.cur !== e.first);
+      if (document.activeElement !== r._ta) r._ta.value = e.cur;
+      r._measure();
+      const lists = UI.stage.querySelector('.tb-lists'); if (lists) lists.replaceWith(listsCol());
+      status(); if (state.sel === e.id) showLine(e, r._ta.value);
+    } else draw();
+    return true;
+  }
+
+  // the inspector: the line in the game's own message box and font, and where it is
+  function showBox(e, text) {
+    const c = UI.boxCard; c.hidden = false;
+    const body = h('div', { class: 'tb-box' });
+    try {
+      const b = Charmap.encode(text, encodeOpts(text, e.noAlign)), w = widest(b, 0), B = box();
+      body.append(preview(b, App.game.dialogueFont, 1),
+        h('div', { class: 'wb-hint' }, e.dlg ? (w > B ? Tf('{n} px too wide for the box', { n: w - B }) : Tf('{w} of {b} px wide', { w, b: B }))
+          : T('Not said in the message box (a menu, a name or a description): the box width does not apply.')));
+    } catch (x) { body.append(h('div', { class: 'tb-err' }, x.message)); }
+    c.replaceChildren(c.firstChild, body);
+  }
+  function showLine(e, text) {
+    showBox(e, text == null ? e.cur : text);
+    const c = UI.lineCard; c.hidden = false;
+    const kv = (k, v) => h('div', { class: 'wb-row' }, h('span', {}, T(k)), h('small', {}, v));
+    c.replaceChildren(c.firstChild,
+      kv('In the ROM at', hex(e.off) + (e.off !== e.id ? ' (' + T('moved') + ')' : '')),
+      kv('Pointers to it', String(realRefs(e).length)),
+      kv('Room', Tf('{m} bytes', { m: e.cap })),
+      e.overlap ? h('div', { class: 'wb-hint' }, T('Another line starts inside this one, so a change always moves it to free space.')) : '',
+      h('div', { class: 'wb-hint' }, T('Longer text moves to free space by itself.')),
+      e.cur !== e.first ? h('button', { class: 'fr-btn', style: { alignSelf: 'flex-start' }, onclick: () => { const r = UI.stage.querySelector('.tb-row[data-id="' + e.id + '"]'); commit(e, e.first, r); if (r) r._ta.value = e.cur; } }, T('Back to how the game came')) : '');
+  }
+  function drawWrite() {
+    const s = App.settings, c = UI.writeCard;
+    const dir = h('select', { onchange: ev => { s.rtl = ev.target.value; App.saveSettings(); syncAll(); draw(); drawWrite(); } },
+      ...[['none', 'Left to right'], ['engine', 'Right to left (Hebrew in the game)'], ['visual', 'Stored reversed (no Hebrew patch)']].map(([v, n]) => h('option', { value: v, selected: s.rtl === v }, T(n))));
+    const st = (() => { try { return Font.rtlStatus(); } catch (x) { return 'unsupported'; } })();
+    c.replaceChildren(c.firstChild,
+      h('label', { class: 'wb-row' }, h('span', {}, T('Writing direction')), dir),
+      s.rtl === 'engine' && App.game.rtl && st !== 'on' ? h('div', { class: 'wb-hint warn' }, T('Hebrew is not turned on in this game yet.'), ' ', h('a', { href: '#', onclick: ev => { ev.preventDefault(); Frame.settings(); } }, T('Game settings'))) : '',
+      h('label', { class: 'wb-row', title: 'Adds a {SKIP} at the start of Hebrew dialogue lines so they hug the right edge' }, h('span', {}, T('Right-align in the box')),
+        h('input', { type: 'checkbox', checked: !!s.align, onchange: ev => { s.align = ev.target.checked; App.saveSettings(); draw(); } })),
+      h('label', { class: 'wb-row' }, h('span', {}, T('Message box width')), h('input', { type: 'number', min: 100, max: 240, value: box(), style: { width: '64px' },
+        onchange: ev => { s.boxWidth = +ev.target.value || 0; App.saveSettings(); draw(); } }), h('small', {}, 'px')));
+  }
+  function drawFile() {
+    const c = UI.fileCard;
+    c.replaceChildren(c.firstChild,
+      h('div', { class: 'row', style: { gap: '6px', flexWrap: 'wrap' } },
+        h('button', { class: 'fr-btn', onclick: exportJSON, disabled: !entries }, T('Export translations')),
+        h('label', { class: 'fr-btn' }, T('Import translations…'), h('input', { type: 'file', accept: '.json', hidden: true, onchange: ev => { const f = ev.target.files[0]; ev.target.value = ''; if (f) importJSON(f); } }))),
+      h('div', { class: 'wb-hint' }, T('A JSON file of the changed lines, by their address in the game. Importing puts them in the game as one step.')),
+      h('button', { class: 'fr-btn', style: { alignSelf: 'flex-start' }, onclick: () => { entries = null; render($('#main')); } }, T('Read every line again')));
   }
   function exportJSON() {
+    if (!entries) return;
     const out = { game: App.rom.code, note: 'Keys are the original string offsets', strings: {} };
-    for (const e of entries) if (e.cur !== e.orig) out.strings[hex(e.id)] = { en: e.orig, he: e.cur };
+    for (const e of entries) if (!e.frag && e.cur !== e.first) out.strings[hex(e.id)] = { en: e.first, he: e.cur };
     download(JSON.stringify(out, null, 1), App.rom.name.replace(/\.gba$/i, '') + '_translation.json', 'application/json');
   }
   async function importJSON(file) {
-    if (!file) return;
-    const data = JSON.parse(await file.text());
+    if (!entries) return;
+    let data; try { data = JSON.parse(await file.text()); } catch (x) { toast(x.message, 'err'); return; }
+    const byId = new Map(entries.map(e => [e.id, e])), label = 'Text · ' + T('Import translations'), errs = [];
     let n = 0;
-    for (const [k, v] of Object.entries(data.strings || {})) {
-      const e = entries.find(x => x.id === parseInt(k, 16));
-      if (e) { e.cur = typeof v === 'string' ? v : v.he; n++; }
-    }
-    toast('Imported ' + n + ' strings (not saved to ROM yet — use "Save all changes")');
-    state.only = 'modified'; applyFilter(); App.show('text');
+    History.step(label, () => {
+      for (const [k, v] of Object.entries(data.strings || {})) {
+        const e = byId.get(parseInt(k, 16)), t = typeof v === 'string' ? v : v && v.he;
+        if (!e || e.frag || t == null || t === e.cur) continue;
+        const was = e.cur;
+        try { e.cur = t; saveEntry(e); n++; } catch (x) { e.cur = was; errs.push(k + ': ' + x.message); }
+      }
+    });
+    syncAll(); state.only = 'changed'; page = 0; draw();
+    toast(Tf('{n} lines imported', { n }));
+    if (n) DataTable.stepToast(label);
+    if (errs.length) toast(Tf('Not changed: {n}', { n: errs.length }) + ': ' + errs.slice(0, 3).join('; '), 'err');
   }
 
   // ---------- fixed-length name tables ----------
@@ -464,47 +670,41 @@ const TextTab = (() => {
     return report;
   }
 
-  function renderTables(root) {
+  // the name tables in the stage: fixed room, so a name cannot move; every change is a step in History
+  function drawNames(main) {
     const ts = tables(), cur = ts.find(t => t[0] === state.table) || ts[0];
-    if (!cur) { root.append(h('div', { class: 'panel' }, 'No name tables found.')); return; }
-    if (window.HEBREW_NAMES) {
-      const out = h('div', { class: 'muted' });
-      root.append(h('div', { class: 'panel row wrap' },
-        h('b', {}, 'Hebrew name pack'),
-        h('span', { class: 'muted' }, 'Pokémon (transliterated), moves, abilities, types, items (translated). Only names that are still in English are replaced.'),
-        h('button', { class: 'primary', onclick: () => {
-          const r = applyNamePack();
-          toast(`Hebrew names applied: ${r.applied}`);
-          out.textContent = `Applied ${r.applied}. ${r.already} were already Hebrew.` +
-            (r.tooLong.length ? ' Too long (skipped): ' + r.tooLong.join('; ') + '.' : '') +
-            (r.noTranslation.length ? ' No translation for: ' + r.noTranslation.slice(0, 30).join(', ') + (r.noTranslation.length > 30 ? '…' : '') : '');
-          render(root.parentNode ? root : root);
-          $('#main').prepend(out);
-        } }, 'Apply Hebrew name pack'), out));
-    }
+    if (!cur) { main.append(h('p', { class: 'wb-hint' }, T('No name tables found.'))); return; }
     const [, label, base, stride, maxLen, count] = cur;
-    const panel = h('div', { class: 'panel' },
-      h('div', { class: 'tabs small' }, ...ts.map(t => h('button', { class: t === cur ? 'sel' : '', onclick: () => { state.table = t[0]; render(root.parentNode ? root : root); } }, t[1]))),
-      h('p', { class: 'muted' }, label + ' at ' + hex(base) + ' — max ' + (maxLen - 1) + ' bytes each (fixed size, cannot be relocated).'));
-    const grid = h('div', { class: 'namegrid' });
+    main.append(h('div', { class: 'tb-names-top' },
+      h('div', { class: 'fr-seg tb-tables' }, ...ts.map(t => h('button', { class: t === cur ? 'on' : '', onclick: () => { state.table = t[0]; draw(); } }, T(t[1])))),
+      window.HEBREW_NAMES ? h('button', { class: 'fr-btn', title: 'Pokémon (transliterated), moves, abilities, types, items (translated). Only names that are still in English are replaced.', onclick: namePack }, T('Apply Hebrew name pack')) : ''),
+      h('p', { class: 'wb-hint' }, Tf('{n} names · each has room for {m} letters and cannot move', { n: count, m: maxLen - 1 })));
+    const grid = h('div', { class: 'tb-names' });
     for (let i = 0; i < count; i++) {
       const off = base + i * stride, d = Charmap.decodeEditable(App.rom.u8, off, App.settings.rtl);
-      const inp = h('input', { value: d.text, dir: 'auto' });
-      const st = h('span', { class: 'muted' });
+      const inp = h('input', { dir: 'auto', spellcheck: false }), st = h('small', {});
+      inp.value = d.text;
       inp.onchange = () => {
         try {
           const bytes = Charmap.encode(inp.value, { rtl: App.settings.rtl });
-          if (bytes.length > maxLen) throw new Error('Too long: ' + (bytes.length - 1) + '/' + (maxLen - 1));
+          if (bytes.length > maxLen) throw new Error(Tf('Too long: {n} of {m} letters', { n: bytes.length - 1, m: maxLen - 1 }));
           const pad = new Uint8Array(maxLen).fill(0xFF); pad.set(bytes);
-          App.rom.write(off, pad); st.className = 'ok'; st.textContent = '✓';
-          App.lists = null;
+          History.step('Text · ' + T(label) + ': ' + d.text, () => App.rom.write(off, pad));
+          App.lists = null; d.text = inp.value; st.className = 'ok'; st.textContent = '✓';
         } catch (x) { st.className = 'err'; st.textContent = x.message; }
       };
-      grid.append(h('div', { class: 'nameitem' }, h('span', { class: 'muted' }, i), inp, st));
+      grid.append(h('label', { class: 'tb-name' }, h('small', {}, String(i)), inp, st));
     }
-    panel.append(grid);
-    root.append(panel);
+    main.append(grid);
+  }
+  function namePack() {
+    let r = null;
+    History.step('Text · ' + T('Hebrew name pack'), () => { r = applyNamePack(); });
+    toast(Tf('Hebrew names applied: {n}', { n: r.applied }) + (r.tooLong.length ? ' · ' + Tf('{n} too long (skipped)', { n: r.tooLong.length }) : ''));
+    draw();
   }
 
-  return { search: q => { state.q = q; state.sub = 'strings'; }, render, preview, saveAt, layout, applyNamePack, applyTranslation, wrapText, scanRom, replaceAll, encodeDialogue, encodeOpts, reset: () => { entries = null; } };
+  return { search: q => { state.q = q; state.tool = 'find'; state.only = 'all'; page = 0; }, render, preview, saveAt, layout, applyNamePack, applyTranslation, wrapText, scanRom,
+    replaceAll, encodeDialogue, encodeOpts, reset: () => { entries = null; UI = null; }, stale: () => { stale = true; },
+    _test: { get entries() { return entries; }, sync, state, get scanning() { return scanning; } } };
 })();

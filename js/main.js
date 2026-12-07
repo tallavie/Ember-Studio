@@ -77,6 +77,7 @@ const App = {
   },
   show(tab) {
     if (!this.rom && tab !== 'home' && tab !== 'start') tab = 'home';
+    if (tab !== this.tab) this.prev = this.tab;                       // where a workbench place's Back goes
     this.tab = tab;
     Frame.noteTab(tab); Frame.closePop(); Frame.context(null); Frame.update(true);
     if (typeof DataTable !== 'undefined') DataTable.leave(tab);
@@ -155,7 +156,7 @@ const App = {
     this.lists = null; this.romVersion++;
     const g = this.game;
     try { if (g && g.offsets && g.offsets.mapGroups >= 0) g.mapGroups = Game.readMapGroups(this.rom, g.offsets.mapGroups); } catch (e) { console.warn(e); }
-    TextTab.reset(); Graphics.reset(); MusicTab.reset();
+    TextTab.stale(); Graphics.reset(); MusicTab.reset();            // the text lines are read again, not scanned again
     if (typeof MapsTab !== 'undefined' && MapsTab.clearCaches) MapsTab.clearCaches();
     if (typeof WorldTab !== 'undefined' && WorldTab.refresh) WorldTab.refresh();
     if (typeof Workbench !== 'undefined' && Workbench.on) { Workbench.refresh(); return; }   // the workbench stays open and reads the game again

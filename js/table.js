@@ -317,6 +317,6 @@ const DataTable = (() => {
     $('#toasts').append(t); setTimeout(() => t.remove(), 9000);
   }
 
-  return { view, setView, peek, reset, viewSwitch, dots, find, nameLink, typePill, mount, leave, dv, lab,
+  return { view, setView, peek, reset, viewSwitch, dots, find, nameLink, typePill, mount, leave, dv, lab, stepToast,
     get editing() { return !!ed; }, _test: { state, done, get cur() { return cur; } } };
 })();

@@ -261,7 +261,11 @@ const TestSuite = (() => {
     await test('items: shops', () => click('items', 'Shops'));
     await test('moves: TMs & tutors', () => click('moves', 'TMs, HMs & tutors'));
     await test('graphics: characters & title', () => click('graphics', '🧍 Characters & title screen'));
-    await test('text: scan the ROM', async () => { await click('text', 'Scan ROM for text', 6000); const n = +((document.getElementById('textCount') || {}).textContent || '0').split('/').pop().replace(/\D/g, ''); assert(n > 9000, 'only ' + n + ' strings'); return n + ' strings'; });
+    await test('text: the text workbench reads every line of the game', async () => {
+      App.show('text'); for (let i = 0; i < 100 && !$('.tb-row'); i++) await wait(100);
+      const n = +(($('.tb-li[data-list=all] small') || {}).textContent || '0').replace(/\D/g, '');
+      assert(Workbench.on && n > 8000, 'only ' + n + ' lines'); App.show('home'); return n + ' lines';
+    });
     await test('game check: no errors on the original game', () => { const res = Doctor.run(); const e = res.filter(x => x.sev === 'err'); assert(!e.length, e.length + ' errors: ' + e.slice(0, 2).map(x => x.msg).join('; ')); return res.length + ' notes'; });
 
     await test('story: a place on a tree is refused', () => {
@@ -465,6 +469,29 @@ const TestSuite = (() => {
         assert(!Workbench.on && App.tab === 'pokemon' && $('#main').textContent.includes('CHARIZARD'), 'Esc went back to the Pokémon');
       } finally { Workbench.close(true); if (History.info().cur > st) History.goTo(st); App.show('home'); }
       return 'CHARIZARD front: a stroke, Undo, Esc';
+    });
+    // the text workbench (js/text.js): every line as the game came and as it is now; a line is in the game when you leave it
+    await test('text workbench: a line is one History step; a longer one moves to free space, Undo puts it back, the next edit fits in place', async () => {
+      App.show('text'); for (let i = 0; i < 100 && !$('.tb-row'); i++) await wait(100);
+      const st = History.info().cur, S = TextTab._test.state;
+      try {
+        $('.wb-tray button[data-tool=find]').click(); await wait(30);
+        const q = $('.tb-q'); q.value = 'Wait! Don'; q.dispatchEvent(new Event('input')); await wait(400);
+        const r = $('.tb-row'), id = +r.dataset.id, E = TextTab._test.entries.find(x => x.id === id), was = E.cur, at = E.rr[0];
+        let ta = r.querySelector('textarea'); ta.focus(); ta.value = was + ' And this line is now much longer than it was.'; ta.dispatchEvent(new Event('change')); await wait(30);
+        assert(History.info().cur === st + 1, 'one step: ' + (History.info().cur - st));
+        const moved = R().ptr(at);
+        assert(moved !== id && Charmap.decodeEditable(R().u8, moved, App.settings.rtl).text === ta.value, 'moved to free space with the new text');
+        History.back(); await wait(50);
+        ta = $('.tb-row[data-id="' + id + '"] textarea');
+        assert(Workbench.on && R().ptr(at) === id && ta && ta.value === was, 'Undo: the line and its pointer are back');
+        ta.focus(); ta.value = was.replace('Wait', 'Stop'); ta.dispatchEvent(new Event('change')); await wait(30);
+        assert(R().ptr(at) === id && Charmap.decodeEditable(R().u8, id, App.settings.rtl).text === ta.value, 'the next edit fits in place');
+        assert($('.tb-li[data-list=changed] small').textContent === '1', 'one line changed: ' + $('.tb-li[data-list=changed] small').textContent);
+        ta.blur(); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await wait(50);
+        assert(!Workbench.on, 'Esc closes it');
+      } finally { Workbench.close(true); if (History.info().cur > st) History.goTo(st); Object.assign(S, { q: '', tool: 'edit', only: 'all' }); App.show('home'); }
+      return 'moved to free space, back, in place';
     });
     await test('search: hovering a result keeps the row (so a mouse click lands), the click opens the Pokémon at the top', async () => {
       const was = App.tab; Search.open(); const inp = $('.sr-input'); inp.value = 'mew'; inp.oninput();

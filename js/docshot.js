@@ -40,7 +40,7 @@ const DocShot = (() => {
     shops: async () => { App.show('items'); await wait(300); const b = $b('Shops'); if (b) b.click(); await wait(500); return null; },
     moves: async () => { MovesTab.select(53); App.show('moves'); await wait(500); return null; },
     tms: async () => { App.show('moves'); await wait(300); const b = $b('TMs, HMs & tutors'); if (b) b.click(); await wait(400); return null; },
-    text: async () => { App.show('text'); await wait(300); const b = $b('Scan ROM for text'); if (b) b.click(); await wait(6000); return null; },
+    text: async () => { App.show('text'); for (let i = 0; i < 100 && !document.querySelector('.tb-row'); i++) await wait(100); await wait(300); return null; },
     hebrew: async () => { App.show('hebrew'); await wait(500); return null; },
     graphics: async () => { App.show('graphics'); await wait(500); return null; },
     character: async () => { const blob = await (await fetch('docs/manual/assets/hero.png')).blob(); await ArtStudio._load(blob, 'hero.png'); App.show('graphics'); await wait(200); const b = $b('🧍 Characters & title screen'); if (b) b.click(); await wait(500); return null; },

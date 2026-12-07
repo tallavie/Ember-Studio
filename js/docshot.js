@@ -37,7 +37,8 @@ const DocShot = (() => {
     items: async () => { App.show('items'); await wait(500); return null; },
     'item-icon': async () => { App.show('items'); await wait(400); const b = [...document.querySelectorAll('.tr-item')].find(x => /ULTRA|אולטרה/i.test(x.textContent)); if (b) b.click(); await wait(400); const d = document.querySelector('.tr-card details.tr-sec'); if (d) { d.open = true; d.scrollIntoView(); } await wait(300); return null; },
     legends: async () => { App.show('pokemon'); await wait(300); const b = $b('Legendaries in the world'); if (b) b.click(); await wait(500); const l = [...document.querySelectorAll('.leg-list .monrow')].find(x => /LUGIA|לוגיה/i.test(x.textContent)); if (l) l.click(); await wait(500); return null; },
-    shops: async () => { App.show('items'); await wait(300); const b = $b('Shops'); if (b) b.click(); await wait(500); return null; },
+    // the Shops button of the Items screen (the area pill's "Items & shops" has the word too)
+    shops: async () => { App.show('items'); await wait(300); const b = [...document.querySelectorAll('#main button')].find(x => x.textContent.trim().endsWith(T('Shops'))); if (b) b.click(); await wait(500); return null; },
     moves: async () => { MovesTab.select(53); App.show('moves'); await wait(500); return null; },
     tms: async () => { App.show('moves'); await wait(300); const b = $b('TMs, HMs & tutors'); if (b) b.click(); await wait(400); return null; },
     text: async () => { App.show('text'); for (let i = 0; i < 100 && !document.querySelector('.tb-row'); i++) await wait(100); await wait(300); return null; },

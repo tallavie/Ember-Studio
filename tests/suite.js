@@ -493,6 +493,31 @@ const TestSuite = (() => {
       } finally { Workbench.close(true); if (History.info().cur > st) History.goTo(st); Object.assign(S, { q: '', tool: 'edit', only: 'all' }); App.show('home'); }
       return 'moved to free space, back, in place';
     });
+    await test('tracks workbench: a note is one History step written into the game; Undo reads the song again; the next edit gives back the room of the one before', async () => {
+      const M = MusicTab, st = History.info().cur;
+      App.show('music'); for (let i = 0; i < 60 && !$('#mu-roll'); i++) await wait(50);
+      try {
+        const hdr = () => R().ptr(M4A.songTable(R()) + M.song.index * 8), inRom = () => M4A.readSong(R(), M.song.index).tracks[0].events.filter(e => e.type === 'note').length;
+        const free = () => { let n = 0; for (let i = R().freeStart; i < R().freeEnd; i++) if (R().u8[i] === 0xFF) n++; return n; };
+        M.pick(0); await wait(30);
+        const key = Math.round((M.lo + M.hi) / 2), spot = from => { let t = from; while (M.song.tracks[0].events.some(e => e.type === 'note' && e.key === key && e.t <= t + 24 && e.t + e.dur >= t)) t += 96; return t; };
+        const click = t => { const cv = $('#mu-roll'), r = cv.getBoundingClientRect(), o = { bubbles: true, clientX: r.left + t * M.PX + 2, clientY: r.top + (M.hi - key) * M.RH + M.RH / 2 };
+          cv.dispatchEvent(new MouseEvent('mousedown', o)); window.dispatchEvent(new MouseEvent('mouseup', o)); };
+        const h0 = hdr(), n0 = inRom(), f0 = free(), t1 = spot(0);
+        click(t1); await wait(30);
+        assert(History.info().cur === st + 1 && hdr() !== h0 && inRom() === n0 + 1, 'the note is one step, in the game: ' + (History.info().cur - st) + ' ' + (inRom() - n0));
+        History.back(); await wait(50);
+        assert(Workbench.on && $('#mu-roll') && hdr() === h0 && inRom() === n0 && free() === f0, 'Undo: the song as it was, the room free again');
+        assert(M.song.tracks[0].events.filter(e => e.type === 'note').length === n0, 'Undo: the workbench read the song again');
+        click(t1); await wait(30); const f1 = free();
+        click(spot(t1 + 96)); await wait(30);
+        assert(History.info().cur === st + 2 && inRom() === n0 + 2, 'two notes, two steps: ' + (History.info().cur - st));
+        assert(f1 - free() < 64, 'the second edit gave back the room of the first: ' + (f1 - free()) + ' bytes more');
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await wait(50);
+        assert(!Workbench.on, 'Esc closes it');
+      } finally { Workbench.close(true); if (History.info().cur > st) History.goTo(st); App.show('home'); }
+      return 'step, Undo, room given back';
+    });
     await test('search: hovering a result keeps the row (so a mouse click lands), the click opens the Pokémon at the top', async () => {
       const was = App.tab; Search.open(); const inp = $('.sr-input'); inp.value = 'mew'; inp.oninput();
       const rows = $$('.sr-row'), mew = rows.find(x => x.querySelector('.sr-title').textContent === 'MEW');

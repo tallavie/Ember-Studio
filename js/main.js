@@ -156,7 +156,7 @@ const App = {
     this.lists = null; this.romVersion++;
     const g = this.game;
     try { if (g && g.offsets && g.offsets.mapGroups >= 0) g.mapGroups = Game.readMapGroups(this.rom, g.offsets.mapGroups); } catch (e) { console.warn(e); }
-    TextTab.stale(); Graphics.reset(); MusicTab.reset();            // the text lines are read again, not scanned again
+    TextTab.stale(); Graphics.reset(); MusicTab.stale();           // the text lines and the song are read again, not scanned again
     if (typeof MapsTab !== 'undefined' && MapsTab.clearCaches) MapsTab.clearCaches();
     if (typeof WorldTab !== 'undefined' && WorldTab.refresh) WorldTab.refresh();
     if (typeof Workbench !== 'undefined' && Workbench.on) { Workbench.refresh(); return; }   // the workbench stays open and reads the game again

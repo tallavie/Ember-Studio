@@ -449,3 +449,51 @@ body.fr-stepped .wb { top: 116px; }
 .tb-name input:focus { outline: none; box-shadow: 0 0 0 1.5px var(--acc); }
 .tb-name .ok { color: #4DAA74; } .tb-name .err { color: var(--red); font-size: 10px; }
 .wb-act svg.i { width: 13px; height: 13px; fill: none; stroke: currentColor; }
+
+/* ---------- the tracks workbench (b8b): the layers on top, the chosen layer's roll under them; time runs left to right ---------- */
+.wb-stage:has(> .mu-wb) { overflow: hidden; padding: 14px 16px; }
+.mu-wb { display: flex; flex-direction: column; gap: 10px; height: 100%; min-height: 0; }
+#mu-import:empty { display: none; }
+.mu-audio { border-radius: 12px; background: var(--card); box-shadow: 0 0 0 1px var(--edge); padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; font-size: 12.5px; }
+.mu-audio .wb-hint { margin: 0; }
+.mu-tracks { display: grid; grid-template-columns: 196px minmax(0, 1fr); border-radius: 12px; background: var(--card); box-shadow: 0 0 0 1px var(--edge); flex: none; max-height: 40%; overflow-y: auto; overflow-x: hidden; }
+.mu-names { display: flex; flex-direction: column; padding-top: 13px; border-right: 1px solid var(--edge); min-width: 0; }
+.mu-trk { height: 32px; flex: none; display: flex; align-items: center; gap: 7px; padding: 0 8px 0 12px; font-size: 12.5px; color: var(--ink2); cursor: pointer; box-sizing: border-box; }
+.mu-trk:hover { background: #22262A; color: var(--ink); }
+.mu-trk.on { background: #2B3035; color: var(--ink); font-weight: 600; }
+.mu-trk .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mu-wb .mu-dot, .wb-card .mu-dot, .mu-cap .mu-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; }
+.mu-wb .mu-ms { width: 20px; height: 20px; border-radius: 5px; border: 0; padding: 0; background: #2B3035; color: var(--ink3); font: inherit; font-size: 10.5px; font-weight: 600; line-height: 20px; flex: none; }
+.mu-wb .mu-ms:hover { color: var(--ink); }
+.mu-wb .mu-ms.on { background: #E5A93C; color: #141618; border: 0; }
+.mu-wb .mu-ms[data-ms=s].on { background: #4DAA74; }
+.mu-add { margin: 6px 10px 10px; height: 28px; flex: none; border-radius: 8px; border: 1px dashed #3A3F45; background: none; color: var(--ink3); font: inherit; font-size: 12px; }
+.mu-add:hover { color: var(--ink); border-color: #4A5057; }
+.mu-stripbox { position: relative; overflow-x: auto; overflow-y: hidden; min-width: 0; scrollbar-width: thin; }
+.mu-strips { display: block; cursor: pointer; }
+.mu-cap { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--ink3); padding: 0 4px; flex: none; min-height: 18px; }
+.mu-cap b { color: var(--ink); font-weight: 600; }
+.mu-bottom { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.mu-wb .mu-rollwrap { flex: 1; height: auto; min-height: 120px; margin: 0; border: 0; border-radius: 12px; overflow: hidden; box-shadow: 0 0 0 1px var(--edge); background: #17191C; }
+.mu-wb .mu-keys { width: 196px; flex: none; overflow: hidden; background: var(--card); border-right: 1px solid var(--edge); }
+.mu-wb .mu-keys canvas { display: block; margin-left: auto; }
+.mu-wb .mu-scroll { flex: 1; overflow: auto; min-width: 0; }
+.mu-wb .mu-head { background: #ECECEC; width: 1.5px; }
+.mu-wb .mu-tablep { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; border-radius: 12px; background: var(--card); box-shadow: 0 0 0 1px var(--edge); padding: 10px 12px; }
+.mu-wb .mu-tbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12.5px; }
+.mu-wb .mu-tbar .muted { color: var(--ink3); font-size: 11.5px; }
+.mu-wb .mu-tablebox { flex: 1; max-height: none; min-height: 0; overflow: auto; margin-top: 8px; }
+.mu-wb .mu-tablebox table { font-size: 12px; }
+.mu-wb .mu-table tr.sel td { background: #33383D; }
+.mu-wb .mu-x { border: 0; background: none; color: var(--ink3); }
+.mu-wb .mu-x:hover { color: var(--red); }
+.mu-songpick { display: flex; gap: 6px; align-items: center; }
+.wb-card .mu-songpick select { flex: 1; min-width: 0; max-width: none; }
+.wb-card .mu-songpick .fr-btn { width: 30px; padding: 0; justify-content: center; flex: none; }
+.mu-songfind { display: flex; gap: 8px; align-items: center; }
+.mu-songfind input { flex: 1; min-width: 0; height: 28px; border-radius: 8px; border: 0; padding: 0 9px; font: inherit; font-size: 12.5px; color: var(--ink); box-shadow: 0 0 0 1px var(--edge); }
+.mu-songfind label { display: flex; gap: 4px; align-items: center; font-size: 12px; color: var(--ink2); white-space: nowrap; }
+.wb-card select.mu-voice { max-width: none; width: 100%; }
+.mu-card .wb-row input[type=number] { width: 70px; }
+.mu-card .wb-row input[type=range] { width: 130px; }
+.mu-card .wb-ct b { display: flex; align-items: center; gap: 6px; }

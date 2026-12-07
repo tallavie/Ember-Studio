@@ -23,4 +23,7 @@ Object.assign(I18N.dicts.he, {
   '{n} Pokémon in {f} families': '{n} פוקימונים ב־{f} משפחות', '{n} Pokémon in 1 family': '{n} פוקימונים במשפחה אחת',
   // the ladder
   'Every Pokémon of the game, in families': 'כל הפוקימונים של המשחק, במשפחות', 'Every field of the Pokémon you opened last': 'כל השדות של הפוקימון שפתחת אחרון',
+  // found by the Hebrew pass: words that were put together before they were looked up
+  'Hebrew glyphs in font: {f}': 'אותיות עבריות בגופן: {f}', 'Hebrew glyphs written to {f}': 'האותיות העבריות נכתבו לגופן {f}',
+  'glyphs at {at}': 'אותיות ב־{at}', 'Normal copy': 'רגיל (עותק)', 'Naming-screen keyboard': 'המקלדת של מסך מתן השם', 'badge {n}': 'תג {n}',
 });

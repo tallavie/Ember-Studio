@@ -203,9 +203,9 @@ const Font = (() => {
       h('p', { class: 'muted' }, 'Hebrew letters use 27 character codes that are blank in the original fonts (0x37–0x4F, 0x5E, 0x5F), so no English letters are lost.'),
       h('table', { class: 'grid' },
         h('tr', {}, h('th', {}, 'Step'), h('th', {}, 'Status'), h('th', {}, '')),
-        ...fl.map(f => h('tr', {}, h('td', {}, 'Hebrew glyphs in font: ' + f.name),
+        ...fl.map(f => h('tr', {}, h('td', {}, Tf('Hebrew glyphs in font: {f}', { f: T(f.name) })),
           h('td', {}, hebrewInstalled(f) ? h('span', { class: 'ok' }, 'installed') : h('span', { class: 'muted' }, 'not installed')),
-          h('td', {}, h('button', { onclick: () => { installHebrew([f]); toast('Hebrew glyphs written to ' + f.name); render(root); } }, hebrewInstalled(f) ? 'Reinstall' : 'Install')))),
+          h('td', {}, h('button', { onclick: () => { installHebrew([f]); toast(Tf('Hebrew glyphs written to {f}', { f: T(f.name) })); render(root); } }, hebrewInstalled(f) ? 'Reinstall' : 'Install')))),
         h('tr', {}, h('td', {}, 'Right-to-left text engine patch (ASM)'),
           h('td', {}, st === 'on' ? h('span', { class: 'ok' }, 'installed') : st === 'off' ? h('span', { class: 'muted' }, 'not installed') : st === 'outdated' ? h('span', { class: 'warn' }, 'older version') : h('span', { class: 'err' }, st)),
           h('td', {}, st === 'on' ? h('button', { onclick: () => { try { uninstallRTL(); toast('RTL patch removed'); } catch (e) { toast(e.message, 'err'); } render(root); } }, 'Uninstall')
@@ -228,7 +228,7 @@ const Font = (() => {
 
     // --- Glyph browser / editor
     const fontSel = h('select', { onchange: () => { selFont = fl[+fontSel.value]; render(root); } },
-      ...fl.map((f, i) => h('option', { value: i, selected: f === selFont }, f.name + '  (glyphs ' + hex(f.glyphs) + ')')));
+      ...fl.map((f, i) => h('option', { value: i, selected: f === selFont }, document.createTextNode(T(f.name) + '  (' + Tf('glyphs at {at}', { at: hex(f.glyphs) }) + ')'))));
     const sheet = h('canvas', { class: 'pixel', width: 16 * 18, height: 16 * 18 });
     const ctx = sheet.getContext('2d');
     ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, sheet.width, sheet.height);
@@ -327,7 +327,7 @@ const Font = (() => {
     const o = App.game.offsets.keyboard;
     if (o < 0) return h('div', { class: 'panel' }, 'Naming-screen keyboard table not found.');
     const pages = ['Page 1 (lowercase)', 'Page 2 (uppercase)', 'Page 3 (symbols)'];
-    return h('div', { class: 'panel' }, h('h3', {}, 'Naming-screen keyboard (' + hex(o) + ')'),
+    return h('div', { class: 'panel' }, h('h3', {}, document.createTextNode(T('Naming-screen keyboard') + ' (' + hex(o) + ')')),
       h('p', { class: 'muted' }, 'Each page is 4 rows × 8 keys. Type one character per key.'),
       h('div', { class: 'cols' }, ...pages.map((name, p) => h('div', {}, h('b', {}, name),
         ...[0, 1, 2, 3].map(r => h('div', { class: 'kbrow' }, ...[0, 1, 2, 3, 4, 5, 6, 7].map(c => {

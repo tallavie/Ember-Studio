@@ -90,6 +90,13 @@ const Frame = (() => {
         h('button', { id: 'btnLang', title: 'Interface language' }, icon('globe'), h('span', {}, I18N.lang === 'he' ? 'English' : 'עברית'))),
       // kept for the screens that still write to them (project.js, filelink.js)
       h('span', { id: 'dirty', hidden: true }), h('span', { id: 'watching', hidden: true }), h('span', { id: 'projname', hidden: true }), h('span', { id: 'brandIcKeep', hidden: true }));
+    const cp = $('#ctxpill');
+    cp.addEventListener('scroll', ctxEdges, { passive: true });
+    cp.addEventListener('wheel', e => {
+      if (cp.scrollWidth <= cp.clientWidth + 1 || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
+      e.preventDefault(); cp.scrollLeft += (document.documentElement.dir === 'rtl' ? -1 : 1) * e.deltaY;
+    }, { passive: false });
+    new ResizeObserver(ctxEdges).observe(cp);
     window.addEventListener('resize', () => { fit(); if (App.tab === 'home' && App.rom) wires(); });
     window.addEventListener('keydown', e => {
       if (e.key !== 'Escape') return;
@@ -108,6 +115,14 @@ const Frame = (() => {
     const on = !!(nodes && nodes.length && App.rom);
     p.hidden = !on; document.body.classList.toggle('fr-ctx', on);
     if (on) p.replaceChildren(...nodes.filter(x => x != null && x !== false)); else p.replaceChildren();
+    if (on) requestAnimationFrame(ctxEdges);
+  }
+  // a pill wider than its room (a side panel open at 1100) scrolls sideways: the wheel scrolls it too, and a cut edge
+  // fades out, so it is clear there is more
+  function ctxEdges() {
+    const p = $('#ctxpill'); if (!p || p.hidden) return;
+    const x = Math.abs(p.scrollLeft), more = p.scrollWidth - p.clientWidth;
+    p.classList.toggle('m-start', more > 1 && x > 1); p.classList.toggle('m-end', more > 1 && x < more - 1);
   }
 
   // ---------- keeping it in step with the editor ----------

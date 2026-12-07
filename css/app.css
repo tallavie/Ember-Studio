@@ -118,7 +118,13 @@ details.hdr { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 
 .wv-box { position: relative; height: 74vh; border: 1px solid var(--line); margin: 6px 0; overflow: hidden; }
 .wv-canvas { display: block; width: 100%; height: 100%; outline: none; }
 .wv-mini { position: absolute; right: 8px; bottom: 8px; border: 1px solid #fff8; border-radius: 4px; cursor: pointer; }
-@media (max-width: 1100px) { .wv-cols { flex-wrap: wrap; } .wv-side { width: 100%; } }
+/* the three columns fit the window between the top pills (and the World view / Blocks tabs) and the bottom ones (the
+   ladder, Guide): nothing of them under a pill; they fit side by side down to 1000 px (220 + 400 + 320 and the gaps) */
+.wv-cols { --wv-h: calc(100vh - var(--fr-top) - 146px); }
+.wv-listp { display: flex; flex-direction: column; height: var(--wv-h); } .wv-listp .maplist { flex: 1 1 0; height: auto; min-height: 120px; }
+.wv-main { display: flex; flex-direction: column; height: var(--wv-h); } .wv-main > .wv-box { flex: 1 1 0; height: auto; min-height: 240px; }
+.wv-side { max-height: var(--wv-h); }
+@media (max-width: 1000px) { .wv-cols { flex-wrap: wrap; } .wv-side { width: 100%; max-height: none; } }
 .wv-town { width: 100%; max-width: 360px; display: block; border-radius: 4px; }
 
 /* file changed on disk */

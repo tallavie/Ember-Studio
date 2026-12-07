@@ -237,7 +237,7 @@ const MusicTab = {
   songCard() {
     const c = this.ui && this.ui.songCard; if (!c || !this.songs) return;
     const s = this.song, me = this.songs.find(x => x.index === s.index) || { maps: [] };
-    const list = this.songs.filter(x => x.index === s.index || ((!this.musicOnly || x.player === 0) && (!this.filter || this.songName(x).toLowerCase().includes(this.filter.toLowerCase()))));
+    const list = this.songs.filter(x => x.index === s.index || (x.tracks > 0 && (!this.musicOnly || x.player === 0) && (!this.filter || this.songName(x).toLowerCase().includes(this.filter.toLowerCase()))));
     const sel = h('select', { class: 'mu-songsel', dir: 'ltr', onchange: () => this.go(+sel.value) }, ...list.map(x => h('option', { value: x.index }, document.createTextNode(this.songName(x)))));
     sel.value = s.index;
     const step = d => { const i = list.findIndex(x => x.index === s.index), n = list[i + d]; if (n) this.go(n.index); };

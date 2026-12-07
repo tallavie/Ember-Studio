@@ -11,6 +11,7 @@ const Wild = (() => {
   const steps = r => r ? Math.round(180 / r) : Infinity;
   const rom = () => App.rom, table = () => App.game.offsets.wild;
   const locks = new Set();                                            // 'g.n.kind.species' kept fixed by the user
+  const refs = new Set();                                             // where the game points at the wild table (once it moved)
 
   function headers() {
     const r = rom(), t = table(), out = [];
@@ -92,7 +93,7 @@ const Wild = (() => {
       const hs = headers(), t = table(), arr = new Uint8Array((hs.length + 2) * 20);
       arr.set(r.u8.subarray(t, t + hs.length * 20)); arr.set([g, n], hs.length * 20); arr.fill(0, hs.length * 20 + 2, hs.length * 20 + 20);
       arr.set(r.u8.subarray(t + hs.length * 20, t + hs.length * 20 + 20), (hs.length + 1) * 20);     // the 0xFF end entry
-      const nt = r.writeNew(arr); for (const p of r.findPointers(t, true)) r.wptr(p, nt);
+      const nt = r.writeNew(arr); for (const p of r.findPointers(t, true)) { r.wptr(p, nt); refs.add(p); }
       App.game.offsets.wild = nt; hd = headerFor(g, n);
     }
     const mons = new Uint8Array(K.n * 4), dv = new DataView(mons.buffer);
@@ -102,6 +103,8 @@ const Wild = (() => {
     const info = new Uint8Array(8); info[0] = rate; new DataView(info.buffer).setUint32(4, 0x08000000 + r.writeNew(mons), true);
     r.wptr(hd.off + K.off, r.writeNew(info));
   }
+  // after History moved the game: the table is where the game points now
+  function sync() { for (const p of refs) { const v = rom().ptr(p); if (v >= 0) { App.game.offsets.wild = v; return; } } }
   function remove(g, n, kind) { const hd = headerFor(g, n); if (hd) rom().w32(hd.off + KINDS[kind].off, 0); }
   // every area where a Pokémon appears: [{g, n, kind, pct, min, max}]
   function whereFound(sp) {
@@ -164,5 +167,5 @@ const Wild = (() => {
     return box;
   }
 
-  return { KINDS, RATES, steps, headers, read, write, remove, toSimple, fromSimple, setPct, whereFound, panel };
+  return { KINDS, RATES, steps, headers, read, write, remove, sync, toSimple, fromSimple, setPct, whereFound, panel };
 })();

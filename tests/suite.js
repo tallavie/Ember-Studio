@@ -675,6 +675,40 @@ const TestSuite = (() => {
       } finally { Workbench.close(true); if (History.info().cur > st) History.goTo(st); App.show('home'); }
       return 'two strokes, Undo, tool, Esc';
     });
+    await test('map board: the weather and a wild share are one History step each named after the map, Undo keeps the map and the view; a row of People & doors opens the workbench with it selected, Esc comes back to the board; a door\'s card opens the map it leads to', async () => {
+      const st0 = History.info().cur, S = WorldTab._test.S;
+      const hash = () => { const u = R().u8; let k = 0; for (let i = 0; i < u.length; i++) k = (k * 31 + u[i]) | 0; return k; };
+      try {
+        MapsTab.api.board(3, 0); await wait(500);
+        assert($('.bd-mnode[data-map="3.0"]') && $$('.bd-room').length > 0 && $$('.bd-door').length > 0, 'the board of 3.0, its doors and where they lead');
+        const o = G().mapGroups[3][0], w0 = R().u8[o + 22], h0 = hash();
+        $('[data-pick="weather"]').click(); await wait(60);
+        $$('.bd-menu .mi:not(.on)')[1].click(); await wait(300);
+        const l = History.list()[st0];
+        assert(History.info().cur === st0 + 1 && R().u8[o + 22] !== w0 && l && l.label.startsWith('Maps & Wild · ' + MapBoard.label('3.0') + ': '), 'one step: ' + (l && l.label));
+        const v1 = JSON.stringify(MapBoard.board.state());
+        History.back(); await wait(300);
+        assert(hash() === h0 && MapBoard.cur === '3.0' && $('.bd-mnode') && JSON.stringify(MapBoard.board.state()) === v1, 'Undo: the weather, the same map, the same view');
+        const hd = Wild.headers().find(x => { const w = Wild.read(x.g, x.n, 'grass'); return w && Wild.toSimple(w.slots, 'grass').length > 1 && (G().mapGroups[x.g] || [])[x.n] != null; });
+        MapsTab.api.board(hd.g, hd.n); await wait(500);
+        const l0 = Wild.toSimple(Wild.read(hd.g, hd.n, 'grass').slots, 'grass');
+        $('button[data-edit="wp-grass-0"]').click(); await wait(30);
+        const inp = $('input[data-edit="wp-grass-0"]'); inp.value = String(Math.max(5, l0[0].pct - 15)); inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await wait(300);
+        const l1 = Wild.toSimple(Wild.read(hd.g, hd.n, 'grass').slots, 'grass');
+        assert(History.info().cur === st0 + 1 && l1.reduce((a, x) => a + x.pct, 0) === 100 && l1.find(x => x.sp === l0[0].sp).pct < l0[0].pct, 'a share: one step, still 100%: ' + l1.map(x => x.pct));
+        History.back(); await wait(300);
+        assert(hash() === h0, 'Undo: the wild table as it was');
+        MapsTab.api.board(3, 0); await wait(500);
+        const v2 = JSON.stringify(MapBoard.board.state());
+        $('.bd-pd').click(); await wait(600);
+        assert(Workbench.on && WorldTab.benchOn() && S.mode === 'events' && S.selEv, 'the workbench, with it selected');
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await wait(500);
+        assert(!Workbench.on && $('.bd-mnode[data-map="3.0"]') && JSON.stringify(MapBoard.board.state()) === v2, 'Esc: the board as it was');
+        const t = $('.bd-room').dataset.room; $('.bd-room').click(); await wait(500);
+        assert(MapBoard.cur === t && $('.bd-mnode[data-map="' + t + '"]'), 'the board of ' + t);
+      } finally { Workbench.close(true); if (History.info().cur > st0) History.goTo(st0); MapsTab.api.openWorld(); App.show('home'); }
+      return 'weather, share, People & doors, a door';
+    });
     await test('search: hovering a result keeps the row (so a mouse click lands), the click opens the Pokémon at the top', async () => {
       const was = App.tab; Search.open(); const inp = $('.sr-input'); inp.value = 'mew'; inp.oninput();
       const rows = $$('.sr-row'), mew = rows.find(x => x.querySelector('.sr-title').textContent === 'MEW');

@@ -101,6 +101,7 @@ const Board = (() => {
     let vw = 0, vh = 0;
     if (window.ResizeObserver) new ResizeObserver(() => {
       const w = view.clientWidth, hh = view.clientHeight;
+      if (!w || !hh) return;                       // taken off the page (another view, another screen): where it looked stays
       if (vw && vh && (w !== vw || hh !== vh)) { S.x += (w - vw) / 2; S.y += (hh - vh) / 2; apply(); }
       vw = w; vh = hh;
     }).observe(view);
@@ -122,13 +123,13 @@ const Board = (() => {
   const card = (title, note, ...kids) => h('div', { class: 'bd-card' }, h('div', { class: 'bd-ct' }, h('b', {}, T(title)), note ? h('small', {}, note) : ''), ...kids);
 
   // the zoom ladder (b9): the levels from the whole game down to the editor; a level not built yet is dimmed
-  // steps: [{ name, on, go, off }]; board: for − and + (none: no − and +)
+  // steps: [{ name, on, go, off, why (off: the reason, instead of 'Not built yet') }]; board: for − and + (none: no − and +)
   function ladder(steps, board) {
     const el = h('div', { class: 'bd-ladder' });
     if (board) el.append(h('button', { class: 'bd-pm', title: 'Zoom out', onclick: () => board.zoomAt(board.zoom / 1.2) }, '−'));
     steps.forEach((s, i) => {
       if (i) el.append(h('span', { class: 'bd-dash' }));
-      el.append(h('button', { class: 'bd-step' + (s.on ? ' on' : '') + (s.off ? ' off' : ''), title: s.off ? T('Not built yet') : s.title || '', disabled: !!s.off || !!s.on, onclick: () => s.go && s.go() }, T(s.name)));
+      el.append(h('button', { class: 'bd-step' + (s.on ? ' on' : '') + (s.off ? ' off' : ''), title: s.off ? T(s.why || 'Not built yet') : s.title || '', disabled: !!s.off || !!s.on, onclick: () => s.go && s.go() }, T(s.name)));
     });
     if (board) el.append(h('button', { class: 'bd-pm', title: 'Zoom in', onclick: () => board.zoomAt(board.zoom * 1.2) }, '+'));
     return el;

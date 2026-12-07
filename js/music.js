@@ -62,8 +62,10 @@ const M4A = (() => {
     let t = -1;
     for (const hint of [rom.ptr(0x1DD18C), 0x4A332C, 0x6DBDC0 - 0x2AE80, 0x4A32CC]) if (hint + 200 < rom.size && run(hint) && !ok(hint - 8)) { t = hint; break; }
     if (t < 0) for (let x = 0x100000; x < rom.size - 200; x += 4) if (run(x)) { t = x; while (ok(t - 8)) t -= 8; break; }
+    // a placeholder song (Emerald's 270-349: no tracks, no instruments) is still a place in the table: the songs after it count
+    const dummy = o => { if (o + 8 > rom.size) return false; const h = rom.ptr(o); return h >= 0 && rom.u8[h] === 0 && rom.r16(o + 4) < 16; };
     let count = 0;
-    if (t >= 0) while (count < 1024 && ok(t + count * 8)) count++;
+    if (t >= 0) { while (count < 1024 && (ok(t + count * 8) || dummy(t + count * 8))) count++; while (count && !ok(t + (count - 1) * 8)) count--; }
     rom._songTable = t;
     rom._songCount = count;
     return t;

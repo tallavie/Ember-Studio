@@ -367,15 +367,37 @@ const MapsTab = (() => {
 
   // sub-tabs: the world view (js/world.js) is the maps screen, with the list of every map beside it; the blocks and
   // tiles of the selected map. (The single-map editor above stays: the world view's side panels are made by it.)
-  let view = 'world';
+  // view 'board': one map as a board (js/mapboard.js), the level under the region view
+  let view = 'world', boardK = null;
   const fromWorld = () => { const k = WorldTab.active(); if (k) [selGroup, selMap] = k.split('.').map(Number); };
+  const mapThere = k => { if (!k) return false; const [g, n] = k.split('.').map(Number); return (App.game.mapGroups[g] || [])[n] != null; };
+  const boardNav = root => ({
+    go: k => { boardK = k; view = 'board'; WorldTab.goTo(k); App.show('maps'); },
+    board: k => { if (!k) { toast(T('Pick a map first'), 'err'); return; } boardK = k; view = 'board'; WorldTab.goTo(k); App.show('maps'); },
+    active: () => WorldTab.active(),
+    rerender: () => renderTab(root),
+    region: () => { view = 'world'; if (mapThere(boardK)) WorldTab.goTo(boardK); App.show('maps'); },
+    // the map workbench; opened from the board, Back and Esc come back to the board
+    bench: (mode, tab, sel) => {
+      const fromBoard = view === 'board', k = fromBoard ? boardK : WorldTab.active();
+      if (!k) { toast(T('Pick a map first'), 'err'); return; }
+      WorldTab.goTo(k, sel);
+      if (!WorldTab.bench(mode, tab, fromBoard ? () => { view = 'board'; boardK = k; App.show('maps'); } : null)) { if (!fromBoard) App.show('maps'); }
+    },
+    tiles: () => { const [g, n] = boardK.split('.').map(Number); TilesetTab.open(g, n); view = 'tiles'; App.show('maps'); },
+  });
   function renderTab(root) {
     root.innerHTML = '';
+    if (view === 'board' && typeof MapBoard !== 'undefined') {
+      if (mapThere(boardK)) { MapBoard.render(root, boardK, boardNav(root)); return; }
+      view = 'world';                                   // the map is not in the game any more (Undo of a new map)
+    }
     const body = h('div');
     root.append(h('div', { class: 'tabs' },
       h('button', { class: view === 'world' ? 'sel' : '', onclick: () => { view = 'world'; renderTab(root); } }, '🌍 World view (all connected maps)'),
       h('button', { class: view === 'tiles' ? 'sel' : '', onclick: () => { fromWorld(); TilesetTab.open(selGroup, selMap); view = 'tiles'; renderTab(root); } }, '🧱 Blocks & tiles')), body);
     if (view === 'tiles') TilesetTab.render(body); else WorldTab.render(body);
+    if (view === 'world' && typeof MapBoard !== 'undefined') root.append(MapBoard.fixedLadder(boardNav(root)));
   }
   const setEvXYRaw = (e, x, y) => { const o = e.off + (e.kind === 'obj' ? 4 : 0), u = App.rom.u8; u[o] = x & 255; u[o + 1] = (x >> 8) & 255; u[o + 2] = y & 255; u[o + 3] = (y >> 8) & 255; };
   return { render: renderTab, clearCaches: () => { tsCache.clear(); mtCache.clear(); }, reset: keep => { cur = null; tsCache.clear(); mtCache.clear(); if (typeof WorldTab !== 'undefined') WorldTab.reset(keep); },
@@ -383,6 +405,9 @@ const MapsTab = (() => {
       // a map from anywhere (search, "show on the map"): the world view, that map selected (and an object, if given)
       open: (g, n, sel) => { selGroup = g; selMap = n; view = 'world'; WorldTab.goTo(g + '.' + n, sel); App.show('maps'); },
       openWorld: () => { view = 'world'; App.show('maps'); },
+      // one map as a board (js/mapboard.js)
+      board: (g, n) => { boardK = g + '.' + n; view = 'board'; WorldTab.goTo(boardK); App.show('maps'); },
+      get view() { return view; },
       openTiles: (g, n) => { TilesetTab.open(g, n); view = 'tiles'; App.show('maps'); },
       setMode: m => { WorldTab.setMode(m); view = 'world'; App.show('maps'); },
       // the map editor's panels for any map (used by the world view's side panel)

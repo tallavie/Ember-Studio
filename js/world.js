@@ -438,6 +438,7 @@ const WorldTab = (() => {
         if (!openBench(S.mode, S.tab)) render(S.root_el); }],
       p.floating ? null : ['▶ ' + T('Play from here'), () => { closeMenu(); Emu.playFrom({ g, n, x: lx, y: ly, team: Emu.team(), label: nameOf(p.k) + ' (' + lx + ', ' + ly + ')' }); }],
       ['📖 ' + T('Story here'), () => { closeMenu(); StoryTab.place(p.k); App.show('story'); }],
+      wb ? null : ['🗺 ' + T('Open the map'), () => { closeMenu(); MapsTab.api.board(g, n); }],
       wb ? null : ['🌍 Build the world from this map', () => { closeMenu(); S.root = p.k; S.rootChosen = true; S.lastPos.clear(); S.floating.clear(); S.fitted = false; draw(); }],
       wb ? null : ['🗑 Delete map', () => askDelete(p), true],
     ].filter(Boolean);
@@ -1559,6 +1560,7 @@ const WorldTab = (() => {
       h('div', { class: 'muted' }, d.w + '×' + d.h + ' ' + T('blocks · game buffer') + ' ' + used + ' / ' + LIMIT + (used > LIMIT * 0.9 ? ' ' + T('(near the limit)') : '')),
       sharers ? h('div', { class: 'warn' }, 'Layout shared with ' + sharers + ' other map(s): resizing gives this map its own copy') : '',
       h('div', { class: 'row wrap', style: { margin: '6px 0' } },
+        h('button', { class: 'sel', 'data-act': 'open-map', title: T('This map with everything on it: its people, its doors, its wild Pokémon'), onclick: () => { const [g, n] = parse(k); MapsTab.api.board(g, n); } }, '🗺 ' + T('Open the map')),
         h('button', { title: T('What happens on this map in the story of the game, in order'), onclick: () => { StoryTab.place(k); App.show('story'); } }, '📖 ' + T('Story here')),
         h('button', { onclick: () => { S.root = k; S.rootChosen = true; S.lastPos.clear(); S.floating.clear(); S.fitted = false; draw(); } }, 'Build the world from this map')),
       h('div', { class: 'muted' }, T('Connections:') + ' ' + (conns(h0).filter(c => c.dir >= 1 && c.dir <= 4).map(c => T(DIR_NAME[c.dir]) + ' → ' + nameOf(key(c.g, c.n)) + ' (' + c.off + ')').join(' · ') || 'none')));
@@ -1951,12 +1953,13 @@ const WorldTab = (() => {
   }
   // Back or Esc: the world view as it was before, the map still selected
   function closeBench() {
+    const back = S.afterBench;
     leftBench();
-    render(S.root_el);
+    if (back) back(); else render(S.root_el);          // opened from the map's board: back to the board
   }
   // the workbench is gone (Back, Esc, or another screen closed it): the world view's pan, zoom and control come back
   function leftBench() {
-    const b = S.benchBack; S.bench = false; S.benchUI = null; S.pickPlay = false; S.addKind = null; S.drag = null;
+    const b = S.benchBack; S.bench = false; S.benchUI = null; S.pickPlay = false; S.addKind = null; S.drag = null; S.afterBench = null;
     S.mode = 'manage';
     if (b) { S.panX = b.panX; S.panY = b.panY; S.zoom = b.zoom; if (S.active && S.active !== b.k) S.focus = { k: S.active }; }
     S.fitted = true; S.zoomSel = null;
@@ -2091,7 +2094,7 @@ const WorldTab = (() => {
     try { if (rom() && game()) game().mapGroups = Game.readMapGroups(rom(), game().offsets.mapGroups); } catch (e) { console.warn(e); }
     cache.clear(); S.layoutTable = null; S.selEv = null; S.pending = null;
   }
-  return { render, exportEdits, stamp: stampApi, goTo, active: () => S.active, refresh, bench: (mode, tab) => openBench(mode || 'paint', tab || (mode === 'coll' ? 'coll' : mode === 'events' ? 'objects' : 'blocks')), benchOn,
+  return { render, exportEdits, stamp: stampApi, goTo, active: () => S.active, refresh, bench: (mode, tab, back) => { const ok = openBench(mode || 'paint', tab || (mode === 'coll' ? 'coll' : mode === 'events' ? 'objects' : 'blocks')); if (ok) S.afterBench = back || null; return ok; }, benchOn,
     setMode: m => { S.mode = m; if (MODE_TAB[m]) S.tab = MODE_TAB[m]; S.addKind = null; }, undo: () => { try { undo(true); } catch (e) { /* no world view on screen: the bytes are back already */ } }, ops: () => S.log.slice(), replayOps: ops => { const e = replay(ops); cache.clear(); return e; }, highlight: sp => { highlight(sp); S.fitted = false; }, reset: keep => { cache.clear(); S.floating.clear(); S.lastPos.clear(); S.touched.clear(); S.undo = []; S.log = []; S.pending = null; S.layoutTable = null; S.brush = null; S.selEv = null;
       if (!keep) { S.active = null; S.fitted = false; S.rootChosen = false; } },
     _test: { S, exportData, createMap, updateTownMap, freeSections, replay, crc32, placed, resizeMap, moveMap, connect, disconnect, conns, op, undo, layoutTable, dims, checkSeams, applySeamFix, seamDialog, seamList, seamSide } };

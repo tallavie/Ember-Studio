@@ -157,6 +157,7 @@ const App = {
     const g = this.game;
     try { if (g && g.offsets && g.offsets.mapGroups >= 0) g.mapGroups = Game.readMapGroups(this.rom, g.offsets.mapGroups); } catch (e) { console.warn(e); }
     TextTab.stale(); Graphics.reset(); MusicTab.stale();           // the text lines and the song are read again, not scanned again
+    if (typeof Wild !== 'undefined' && Wild.sync) Wild.sync();      // a wild table that moved (a new area) may have moved back
     if (typeof MapsTab !== 'undefined' && MapsTab.clearCaches) MapsTab.clearCaches();
     if (typeof WorldTab !== 'undefined' && WorldTab.refresh) WorldTab.refresh();
     if (typeof Workbench !== 'undefined' && Workbench.on) { Workbench.refresh(); return; }   // the workbench stays open and reads the game again
@@ -174,7 +175,7 @@ const App = {
     else if (this.tab === 'items' && ItemsTab.selShop != null && typeof ShopBoard !== 'undefined') what = ShopBoard.title(ItemsTab.selShop);
     else if (this.tab === 'moves' && MovesTab.sel) what = (L.moves || [])[MovesTab.sel];
     else if (this.tab === 'story' && typeof StoryBoard !== 'undefined' && StoryBoard.cur) what = StoryBoard.cur;
-    else if (this.tab === 'maps' && WorldTab.active && WorldTab.active()) { const [g, n] = String(WorldTab.active()).split('.').map(Number), hp = (this.game.mapGroups[g] || [])[n]; if (hp != null) what = Game.mapName(this.rom, this.game, this.rom.u8[hp + 20]); }
+    else if (this.tab === 'maps' && WorldTab.active && WorldTab.active()) { const [g, n] = String(WorldTab.active()).split('.').map(Number), hp = (this.game.mapGroups[g] || [])[n]; if (hp != null) what = typeof MapBoard !== 'undefined' ? MapBoard.label(g + '.' + n) : Game.mapName(this.rom, this.game, this.rom.u8[hp + 20]); }
     return what ? screen + ' · ' + what : screen;
   },
   // the browser only: the whole game, to continue without picking the file again (the program opens files by path)

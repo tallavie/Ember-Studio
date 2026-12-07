@@ -30,11 +30,11 @@ const DataTable = (() => {
     if (keepViews()) try { localStorage.setItem(VKEY, JSON.stringify(views)); } catch (e) { /* private mode */ }
   }
   const peek = (place, v) => { visit[place] = v; };
-  // the switch on the context pill: View [Card | Table]
-  function viewSwitch(place) {
+  // the switch on the context pill: View [Card | Table]; o: { card: 'Board', icon: 'board' } where one thing is a board
+  function viewSwitch(place, o = {}) {
     const cur = view(place), go = v => { if (v !== view(place)) { setView(place, v); App.show(place); } };
     return [h('span', { class: 'lab' }, T('View')), h('div', { class: 'seg' },
-      h('button', { class: cur === 'card' ? 'on' : '', 'data-view': 'card', title: 'One at a time, with everything about it', onclick: () => go('card') }, ic('card'), T('Card')),
+      h('button', { class: cur === 'card' ? 'on' : '', 'data-view': 'card', title: 'One at a time, with everything about it', onclick: () => go('card') }, ic(o.icon || 'card'), T(o.card || 'Card')),
       h('button', { class: cur === 'table' ? 'on' : '', 'data-view': 'table', title: 'All of them in rows: compare, sort, change many at once', onclick: () => go('table') }, ic('table'), T('Table')))];
   }
   const dv = () => h('span', { class: 'dv' });

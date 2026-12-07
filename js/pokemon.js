@@ -213,20 +213,22 @@ const PokemonTab = (() => {
   }
 
   // ---------- warnings ----------
-  function warnings(sp) {
-    const w = [], ls = learnset(sp), ev = evolutions(sp);
-    if (O().learnsets >= 0 && (!ls.length || ls[0].lvl > 1)) w.push('No move at level 1: a Pokémon caught or given at a low level may know no moves.');
-    if (ls.filter(m => m.lvl === 1).length > 4) w.push('More than 4 moves at level 1: only the last 4 are kept.');
+  // tagged: [{ at: 'moves' | 'family' | 'basics', msg }] (the board pins each one to the card that causes it)
+  function warnings(sp, tagged) {
+    const w = [], add = (at, msg) => w.push(tagged ? { at, msg } : msg), ls = learnset(sp), ev = evolutions(sp);
+    if (O().learnsets >= 0 && (!ls.length || ls[0].lvl > 1)) add('moves', 'No move at level 1: a Pokémon caught or given at a low level may know no moves.');
+    if (ls.filter(m => m.lvl === 1).length > 4) add('moves', 'More than 4 moves at level 1: only the last 4 are kept.');
     const found = Wild.whereFound(sp);
     for (const e of ev) {
-      if (e.target === sp) w.push('Evolves into itself.');
+      if (e.target === sp) add('family', 'Evolves into itself.');
       if (![4, 8, 9, 10, 11, 12, 13, 14].includes(e.method)) continue;
       const high = found.filter(f => f.min > e.param);
-      if (high.length) w.push('Evolves at level ' + e.param + ' but appears in the wild from level ' + Math.min(...high.map(f => f.min)) + ' (' + areaName(high[0].g, high[0].n) + ').');
+      if (high.length) add('family', tagged ? Tf('Evolves at level {n} but appears in the wild from level {m} ({where}).', { n: e.param, m: Math.min(...high.map(f => f.min)), where: areaName(high[0].g, high[0].n) })
+        : 'Evolves at level ' + e.param + ' but appears in the wild from level ' + Math.min(...high.map(f => f.min)) + ' (' + areaName(high[0].g, high[0].n) + ').');
     }
     const st = stageOf(sp), avg = averages()[st.stage + (st.final ? 'f' : '')], t = total(sp);
-    if (avg && t > avg + 130) w.push('Stat total ' + t + ' is much higher than similar Pokémon (≈' + avg + ').');
-    if (avg && t < avg - 130) w.push('Stat total ' + t + ' is much lower than similar Pokémon (≈' + avg + ').');
+    if (avg && t > avg + 130) add('basics', tagged ? Tf('Stat total {t} is much higher than similar Pokémon (≈{avg}).', { t, avg }) : 'Stat total ' + t + ' is much higher than similar Pokémon (≈' + avg + ').');
+    if (avg && t < avg - 130) add('basics', tagged ? Tf('Stat total {t} is much lower than similar Pokémon (≈{avg}).', { t, avg }) : 'Stat total ' + t + ' is much lower than similar Pokémon (≈' + avg + ').');
     return w;
   }
   const areaName = (g, n) => Game.mapName(rom(), App.game, rom().u8[App.game.mapGroups[g][n] + 20]) + ' ' + g + '.' + n;
@@ -237,9 +239,28 @@ const PokemonTab = (() => {
     if (O().baseStats < 0) { root.append(h('div', { class: 'panel' }, 'Base stats table not found in this ROM.')); return; }
     avgCache = null; preCache = null;
     if (DataTable.view('pokemon') === 'table') { table(root); return; }
-    Frame.context(DataTable.viewSwitch('pokemon'));
+    if (view === 'mon' && typeof MonBoard !== 'undefined') { MonBoard.render(root, sel, nav(root)); return; }
+    Frame.context([...DataTable.viewSwitch('pokemon', BOARD), DataTable.dv(), ...placeButtons(root)]);
     root.append(h('div', { class: 'cols mon2' }, listPanel(root), view === 'gifts' ? giftsPanel(root) : view === 'legends' ? Legends.panel(root, () => render(root)) : view === 'wizard' ? MonWizard.panel(root, sp => { if (sp) { sel = sp; view = 'mon'; } render(root); }) : card(root)));
+    if (view === 'editor' && typeof MonBoard !== 'undefined') root.append(MonBoard.fixedLadder(nav(root), 'Editor'));
   }
+  // Card view is the board of one Pokémon (js/monboard.js); 'editor' is the full editor of before, the ladder's last stop
+  const BOARD = { card: 'Board', icon: 'board' };
+  const nav = root => ({
+    go: s => { sel = s; view = 'mon'; render(root); },
+    rerender: () => render(root),
+    board: () => { toCard(); view = 'mon'; render(root); },
+    editor: (t, o = {}) => { toCard(); if (o.sp) sel = o.sp; view = 'editor'; if (t) tab = t; if (o.advanced) advanced = true; if (o.picKind) picKind = o.picKind; render(root); },
+    table: () => { DataTable.setView('pokemon', 'table'); App.show('pokemon'); },
+    places: k => { view = k; render(root); },
+    placeButtons: () => placeButtons(root),
+  });
+  // the places of Cast › Pokémon that are not one Pokémon: on the context pill
+  const placeButtons = root => [
+    h('button', { class: view === 'gifts' ? 'on' : '', onclick: () => { view = view === 'gifts' ? 'mon' : 'gifts'; render(root); } }, '🎁 Starters & gift Pokémon'),
+    h('button', { class: view === 'legends' ? 'on' : '', onclick: () => { view = view === 'legends' ? 'mon' : 'legends'; render(root); } }, '🐉 ' + T('Legendaries in the world')),
+    typeof MonWizard !== 'undefined' ? h('button', { class: view === 'wizard' ? 'on' : '', onclick: () => { view = view === 'wizard' ? 'mon' : 'wizard'; render(root); } }, '✨ ' + T('New Pokémon')) : null,
+  ];
   // ---------- Table view (spec 5.2, c1): every Pokémon in rows; stats and catch rate typed in place or changed many at once ----------
   let tType = -1;
   function table(root) {
@@ -272,7 +293,8 @@ const PokemonTab = (() => {
       ],
     };
     const t = DataTable.mount(root, def);
-    Frame.context([...DataTable.viewSwitch('pokemon'), DataTable.dv(), DataTable.lab('Type'),
+    if (typeof MonBoard !== 'undefined') root.append(MonBoard.fixedLadder(nav(root), 'All Pokémon'));
+    Frame.context([...DataTable.viewSwitch('pokemon', BOARD), DataTable.dv(), DataTable.lab('Type'),
       ...DataTable.dots(types, TYPE_COLORS, tType, i => { tType = i; render(root); }), DataTable.dv(),
       DataTable.find(filter, v => { filter = v; t.refresh(); }), t.count]);
   }
@@ -284,7 +306,7 @@ const PokemonTab = (() => {
       for (let s = 1; s < N(); s++) {
         const name = L().species[s] || '';
         if (q && !name.toLowerCase().includes(q) && String(s) !== q && String(dexNum(s)) !== q) continue;
-        box.append(h('div', { class: 'monrow' + (s === sel && view === 'mon' ? ' sel' : '') + (valid(s) ? '' : ' unused'), onclick: () => { sel = s; view = 'mon'; render(root); } },
+        box.append(h('div', { class: 'monrow' + (s === sel && (view === 'mon' || view === 'editor') ? ' sel' : '') + (valid(s) ? '' : ' unused'), onclick: () => { sel = s; view = view === 'editor' ? 'editor' : 'mon'; render(root); } },
           iconCanvas(s, 32), h('span', { class: 'muted' }, String(s)), h('span', {}, valid(s) ? name : 'unused slot ' + s)));
       }
     };
@@ -609,12 +631,13 @@ const PokemonTab = (() => {
   }
 
   const toCard = () => DataTable.peek('pokemon', 'card');
-  return { render, select: s => { sel = s; view = 'mon'; toCard(); }, get sel() { return view === 'mon' && DataTable.view('pokemon') === 'card' ? sel : null; },
+  return { render, select: s => { sel = s; view = 'mon'; toCard(); }, get sel() { return (view === 'mon' || view === 'editor') && DataTable.view('pokemon') === 'card' ? sel : null; },
     legends: () => { view = 'legends'; toCard(); }, wizard: () => { view = 'wizard'; toCard(); }, iconCanvas, learnset, evolutions,
     // for scripts that build Pokémon (tools/kl): the same writes the tabs make
     bench, importPicture,
     _api: { base, learnset, writeLearnset, evolutions, writeEvolutions, setName, savePicture, savePalette, icon, dexNum, dexEntry, trainersWith, tmBit,
       total, stageOf, averages, valid, preEvo, picture, hueShift, moveInfo, spriteCanvas, battlePreview, TYPE_COLORS, GROWTH, EGG, COLORS, STATS,
+      warnings, describe, templateDialog, areaName,
       reset: () => { avgCache = null; preCache = null; } } };
 })();
 

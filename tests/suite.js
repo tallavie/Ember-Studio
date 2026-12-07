@@ -518,6 +518,27 @@ const TestSuite = (() => {
       } finally { Workbench.close(true); if (History.info().cur > st) History.goTo(st); App.show('home'); }
       return 'step, Undo, room given back';
     });
+    await test('Pokémon board: a stat typed in place is one named step; Undo keeps the Pokémon and the view; the family moves the board; Table and back', async () => {
+      const st0 = History.info().cur, b = PokemonTab._api.base(6) + 1, v = R().u8[b], nm = App.getLists().species[6];
+      PokemonTab.select(6); App.show('pokemon'); await wait(300);
+      try {
+        assert($('.bd-view') && $('.bd-name').textContent === nm && $('#main').textContent.includes(nm), 'the board of ' + nm);
+        const s0 = JSON.stringify(MonBoard.board.state());
+        $('button[data-edit="stat1"]').click(); await wait(30);
+        const i = $('input[data-edit="stat1"]'); i.value = String(v + 5); i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await wait(80);
+        const l = History.list()[st0];
+        assert(History.info().cur === st0 + 1 && R().u8[b] === v + 5 && l && l.label.includes(nm), 'one step with the name: ' + (l && l.label));
+        History.back(); await wait(100);
+        assert(R().u8[b] === v && PokemonTab.sel === 6 && $('.bd-view') && JSON.stringify(MonBoard.board.state()) === s0, 'Undo: the same Pokémon, the same view');
+        $$('.bd-mem')[0].click(); await wait(200);
+        assert(PokemonTab.sel === 4 && $('.bd-mem.on') && $('.bd-mem.on').dataset.sp === '4', 'the family opens the first of the line');
+        $$('.bd-ladder .bd-step')[1].click(); await wait(200);
+        assert(DataTable.view('pokemon') === 'table' && $('.dt-scroll'), 'All Pokémon is the table');
+        $('#ctxpill .seg button[data-view=card]').click(); await wait(200);
+        assert($('.bd-view') && PokemonTab.sel === 4, 'Board again, the same Pokémon');
+      } finally { if (History.info().cur > st0) History.goTo(st0); DataTable.setView('pokemon', 'card'); App.show('home'); }
+      return 'step, Undo, family, table';
+    });
     await test('map workbench: a stroke is one History step, two quick strokes are two; Undo keeps it open; Esc returns to the world view as it was', async () => {
       const st = History.info().cur, S = WorldTab._test.S;
       MapsTab.api.open(3, 0); await wait(900);

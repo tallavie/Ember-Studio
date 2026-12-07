@@ -34,6 +34,7 @@ const Frame = (() => {
     cart: '<svg class="i" viewBox="0 0 16 16"><path d="M3 3h9.5l-1 6.5H4.5zM4.5 9.5 3.5 12.5h9"/><circle cx="5" cy="14" r=".6"/><circle cx="11" cy="14" r=".6"/></svg>',
     table: '<svg class="i" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M2 6.5h12M2 9.8h12M6.5 3v10"/></svg>',
     card: '<svg class="i" viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="11" height="11" rx="2"/><path d="M5 6h3M5 9h6M5 11h4"/></svg>',
+    board: '<svg class="i" viewBox="0 0 16 16"><rect x="5.5" y="5" width="5" height="6" rx="1.2"/><rect x="1.5" y="1.8" width="3" height="3" rx=".8"/><rect x="11.5" y="11.2" width="3" height="3" rx=".8"/><path d="M4.5 4.3 5.6 5.4M10.4 10.6l1.1 1.1"/></svg>',
     tick: '<svg viewBox="0 0 12 12"><path d="m2.5 6.3 2.3 2.3 4.7-5"/></svg>',
     open: '<svg class="i" viewBox="0 0 16 16"><path d="M4 2.5h5.5L12 5v8.5H4z"/><path d="M9.5 2.5V5H12"/></svg>',
   };
@@ -273,16 +274,20 @@ const Frame = (() => {
     else if (side === 'history') { const c = fresh.querySelector('.hs-row.cur'); if (c) c.scrollIntoView({ block: 'nearest' }); else { const b = fresh.querySelector('.sp-body'); b.scrollTop = b.scrollHeight; } }
   }
 
-  // History (b9): snapshots on top, the steps by day, newest at the bottom
-  let onlyHere = false;
+  // History (b9): snapshots on top, the steps by day, newest at the bottom. Everything, only this place, or only one thing
+  // ("History of this Pokémon": the steps whose name starts with 'Pokémon · CHARIZARD')
+  let onlyHere = false, thing = null;
+  function historyOf(prefix, name) { thing = { tab: App.tab, prefix, name }; onlyHere = 'thing'; openSide('history'); }
   function historyPanel(el, opened) {
     const i = History.info(), all = History.list(), snaps = History.snaps(), tab = App.tab;
-    const canOnly = !!areaOf(tab) || !!OUTSIDE[tab];
-    const only = onlyHere && canOnly;
-    const steps = only ? all.filter(s => s.tab === tab) : all;
+    const canOnly = !!areaOf(tab) || !!OUTSIDE[tab], th = thing && thing.tab === tab ? thing : null;
+    const mode = onlyHere === 'thing' && th ? 'thing' : onlyHere && canOnly ? 'here' : 'all', only = mode !== 'all';
+    const mine = s => { const l = String(s.label || ''); return l === th.prefix || l.startsWith(th.prefix + ':'); };
+    const steps = mode === 'thing' ? all.filter(s => s.tab === tab && mine(s)) : mode === 'here' ? all.filter(s => s.tab === tab) : all;
     const head = h('div', { class: 'sp-head' }, h('b', {}, T('History')),
       canOnly ? h('div', { class: 'fr-seg' }, h('button', { class: only ? '' : 'on', onclick: () => { onlyHere = false; drawSide(); } }, T('Everything')),
-        h('button', { class: only ? 'on' : '', onclick: () => { onlyHere = true; drawSide(); } }, h('span', { class: 'nav-ic' }, App.navIcon(tab)), Tf('Only {what}', { what: placeName(tab) }))) : null,
+        h('button', { class: mode === 'here' ? 'on' : '', onclick: () => { onlyHere = true; drawSide(); } }, h('span', { class: 'nav-ic' }, App.navIcon(tab)), Tf('Only {what}', { what: placeName(tab) })),
+        th ? h('button', { class: mode === 'thing' ? 'on' : '', 'data-thing': '1', onclick: () => { onlyHere = 'thing'; drawSide(); } }, Tf('Only {what}', { what: th.name })) : null) : null,
       h('button', { class: 'xb', title: 'Close', onclick: closeSide }, icon('x')));
     const body = h('div', { class: 'sp-body' });
     // snapshots
@@ -496,7 +501,7 @@ const Frame = (() => {
   }
 
   return {
-    init, update, noteTab, areaOf, board, start, menu, closePop, settings, openSide, closeSide, toggleSide, scheduleCheck, runCheck, rememberRom, wires,
+    init, update, noteTab, areaOf, board, start, menu, closePop, settings, openSide, closeSide, toggleSide, historyOf, scheduleCheck, runCheck, rememberRom, wires,
     context, icon, txt,
     get side() { return side; }, get check() { return CK; }, AREAS, OUTSIDE,
     set autoCheck(v) { S.autoCheck = !!v; },

@@ -88,7 +88,7 @@ const Board = (() => {
     // pan: drag the empty board; zoom: the wheel on the empty board (or with Ctrl anywhere); a card that scrolls keeps its wheel
     view.addEventListener('pointerdown', e => {
       if (e.button !== 0 && e.button !== 1) return;
-      if (e.button === 0 && e.target.closest('.bd-card, .bd-node, .bd-fam button, .bd-ladder, button, input, select, textarea, a, label')) return;
+      if (e.button === 0 && e.target.closest('.bd-card, .bd-node, .bd-tm-head, .bd-fam button, .bd-ladder, button, input, select, textarea, a, label')) return;
       // a field being typed into keeps what was typed (preventDefault below would stop it losing focus)
       if (document.activeElement && document.activeElement !== document.body && document.activeElement.blur) document.activeElement.blur();
       e.preventDefault(); view.classList.add('panning');
@@ -271,5 +271,20 @@ const Board = (() => {
   // the room the frame's pills take: the top pills (and the context pill), the ladder at the bottom
   const pad = () => ({ t: parseFloat(getComputedStyle(document.body).getPropertyValue('--fr-top')) || 76, b: 64 });
 
-  return { create, card, ladder, chip, menu, closeMenu, numEdit, textEdit, openKey, next, drawn, keeper, show, pad };
+  // the colour of a picture (spec 9: the focused node has a ring in its own colour): its most used lively colour.
+  // m: { px (64×64 colour numbers), pal }
+  function ring(m) {
+    if (!m) return null;
+    const n = new Array(16).fill(0); for (let i = 0; i < m.px.length; i++) n[m.px[i]]++;
+    let best = null, score = 0;
+    for (let k = 1; k < 16; k++) {
+      if (!n[k]) continue;
+      const [r, g, b] = Gfx.toRGB(m.pal[k]), mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 510, s = mx === mn ? 0 : (mx - mn) / (255 - Math.abs(mx + mn - 255));
+      if (s < 0.35 || l < 0.28 || l > 0.8) continue;
+      const sc = n[k] * s; if (sc > score) { score = sc; best = [r, g, b]; }
+    }
+    return best;
+  }
+
+  return { create, card, ladder, chip, menu, closeMenu, numEdit, textEdit, openKey, next, drawn, keeper, show, pad, ring };
 })();

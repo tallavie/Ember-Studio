@@ -539,6 +539,44 @@ const TestSuite = (() => {
       } finally { if (History.info().cur > st0) History.goTo(st0); DataTable.setView('pokemon', 'card'); App.show('home'); }
       return 'step, Undo, family, table';
     });
+    await test('trainer board: a level typed in place is one named step; the first move picked gives the team moves in one step, Undo brings back flags, count and party; add and order are one step each; a Pokémon opens its board', async () => {
+      const A = TrainersTab._api, st0 = History.info().cur, raw = id => { const b = A.base(id); return [R().u8[b], R().u8[b + 32], R().r32(b + 36)].join(); };
+      const open = async id => { TrainersTab.select(id); App.show('trainers'); await wait(250); };
+      const typeIn = async (k, v) => { $('button[data-edit="' + k + '"]').click(); await wait(30); const i = $('input[data-edit="' + k + '"]'); i.value = v; i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await wait(80); };
+      const pick = async (sel, q) => { $(sel).click(); await wait(60); const f = $('.bd-menu-find'); f.value = q; f.dispatchEvent(new Event('input')); await wait(30); $$('.bd-menu .mi')[0].click(); await wait(150); };
+      try {
+        await open(414);
+        const nm = Objects.trainer(414).name, v = A.info(414).team[0].lvl, s0 = JSON.stringify(TrBoard.board.state());
+        assert($('.bd-view') && $('.bd-node[data-tr="414"]') && $('.bd-name').textContent === nm && $$('.bd-tm').length === A.info(414).team.length, 'the board of ' + nm);
+        await typeIn('lv0', String(v + 3));
+        const l = History.list()[st0];
+        assert(History.info().cur === st0 + 1 && A.info(414).team[0].lvl === v + 3 && l && l.label.startsWith('Trainers · ') && l.label.includes(nm), 'one step with the name: ' + (l && l.label));
+        History.back(); await wait(100);
+        assert(A.info(414).team[0].lvl === v && TrainersTab.sel === 414 && $('.bd-node[data-tr="414"]') && JSON.stringify(TrBoard.board.state()) === s0, 'Undo: the same trainer, the same view');
+        // a trainer without moves of its own
+        let id = 0; for (let k = 1; k < TrainersTab.COUNT && !id; k++) { const t = A.info(k); if (t.flags === 0 && t.team.length >= 2 && t.team.length < 6 && A.where(k).length) id = k; }
+        await open(id);
+        const r0 = raw(id), n0 = A.info(id).team.length, sp0 = A.info(id).team.map(m => m.sp), c0 = History.info().cur;
+        assert($('.bd-tm-mv.auto'), 'moves by level are shown greyed');
+        await pick('[data-mv="0_2"]', 'thunderbolt');
+        const t1 = A.info(id);
+        assert(History.info().cur === c0 + 1 && (t1.flags & 1) && t1.team.length === n0 && App.getLists().moves[t1.team[0].moves[2]] === 'THUNDERBOLT', 'the first move: one step, the team has moves');
+        History.back(); await wait(100);
+        assert(raw(id) === r0 && $('.bd-tm-mv.auto'), 'Undo: flags, count and party as they were');
+        await pick('.bd-tm-add', 'pikachu');
+        assert(History.info().cur === c0 + 1 && A.info(id).team.length === n0 + 1, 'Add: one step');
+        if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); await wait(50);
+        History.back(); await wait(100);
+        $('[data-ord="down0"]').click(); await wait(150);
+        const o = A.info(id).team.map(m => m.sp);
+        assert(History.info().cur === c0 + 1 && o[0] === sp0[1] && o[1] === sp0[0], 'Move down: one step');
+        History.back(); await wait(100);
+        assert(raw(id) === r0 && A.info(id).team.map(m => m.sp).join() === sp0.join(), 'Undo: the order as it was');
+        const sp = +$('.bd-tm-go').dataset.sp; $('.bd-tm-go').click(); await wait(300);
+        assert(App.tab === 'pokemon' && PokemonTab.sel === sp && $('.bd-node[data-sp]'), 'the Pokémon opens its board');
+      } finally { if (History.info().cur > st0) History.goTo(st0); App.show('home'); }
+      return 'level, first move, add, order, Pokémon';
+    });
     await test('map workbench: a stroke is one History step, two quick strokes are two; Undo keeps it open; Esc returns to the world view as it was', async () => {
       const st = History.info().cur, S = WorldTab._test.S;
       MapsTab.api.open(3, 0); await wait(900);

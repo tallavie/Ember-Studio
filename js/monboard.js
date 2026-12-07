@@ -26,24 +26,10 @@ const MonBoard = (() => {
 
   const numEdit = Board.numEdit, textEdit = Board.textEdit;
 
-  // the colour of the Pokémon (spec 9: the focused node has a ring in its own colour): its most used lively colour
-  function ringColour(m) {
-    if (!m) return null;
-    const n = new Array(16).fill(0); for (let i = 0; i < 4096; i++) n[m.px[i]]++;
-    let best = null, score = 0;
-    for (let k = 1; k < 16; k++) {
-      if (!n[k]) continue;
-      const [r, g, b] = Gfx.toRGB(m.pal[k]), mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 510, s = mx === mn ? 0 : (mx - mn) / (255 - Math.abs(mx + mn - 255));
-      if (s < 0.35 || l < 0.28 || l > 0.8) continue;
-      const sc = n[k] * s; if (sc > score) { score = sc; best = [r, g, b]; }
-    }
-    return best;
-  }
-
   // ---------- the node: picture, name, number, types, buttons ----------
   function node(sp) {
     const r = R(), b = A().base(sp), types = L().types, TC = A().TYPE_COLORS;
-    const front = A().picture(sp, 'front', false), ring = ringColour(front);
+    const front = A().picture(sp, 'front', false), ring = Board.ring(front);
     const tile = h('div', { class: 'bd-tile' }, front ? A().spriteCanvas(front.px, front.pal, 64, 64, 4) : '');
     const nm = textEdit('name', L().species[sp] || '', { cls: 'bd-name g', max: 10, title: 'Click to rename',
       set: v => { const was = name(sp); edit(sp, Tf('Name {a}', { a: ltr(was + ' → ' + v) }), () => A().setName(sp, v)); } });

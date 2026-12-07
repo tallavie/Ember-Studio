@@ -15,7 +15,7 @@ const TrainersTab = (() => {
     0x7B, 0x84, 0x61, 0x89, 0x92, 0xB1, 0x93, 0xA1, 0xA2, 0xB2, 0x95, 0xA4, 0xA5, 0xA6, 0xA9, 0xAA, 0x94, 0xA7, 0xB3, 0x8D];
   // a project with its own route (a new world) lists its map sections in story order: data/progress.json { sections: [...] }
   const order = () => { const p = Project.getData('progress', null); return p && p.sections && p.sections.length ? p.sections : PROG; };
-  let sel = 0, filter = 'map', query = '', root = null, editPic = false, editOw = -1;
+  let sel = 0, filter = 'map', query = '', root = null, editPic = false, editOw = -1, view = 'board';   // view: 'board' (js/trboard.js) or 'editor' (this screen)
 
   // ---------- data ----------
   const base = id => O().trainers + id * 40;
@@ -98,6 +98,20 @@ const TrainersTab = (() => {
   const mapLabel = (g, n) => Game.mapName(R(), G(), R().u8[G().mapGroups[g][n] + 20]) + ' ' + g + '.' + n;
   const leaderCls = () => { const p = Project.getData('progress', null); return [LEADER].concat(p && p.leaderClasses || []); };
   const group = t => leaderCls().includes(t.cls) ? 'leader' : t.cls === ELITE || t.cls === CHAMPION ? 'elite' : RIVALS.includes(t.cls) ? 'rival' : 'other';
+  // the trainers of a filter (on the maps, leaders, rival, all, free slots) whose class + name or number matches q
+  function ids(f = filter, q = '') {
+    const classes = Objects.classNames(), out = []; q = q.trim().toLowerCase();
+    for (let id = 1; id < App.game.trainerCount; id++) {
+      const t = info(id), at = where(id), gk = group(t);
+      if (f === 'map' && !at.length) continue;
+      if (f === 'leader' && gk !== 'leader' && gk !== 'elite') continue;
+      if (f === 'rival' && gk !== 'rival') continue;
+      if (f === 'unused' && (at.length || gk !== 'other')) continue;
+      if (q && !((classes[t.cls] || '') + ' ' + t.name).toLowerCase().includes(q) && String(id) !== q) continue;
+      out.push(id);
+    }
+    return out;
+  }
 
   // ---------- difficulty curve ----------
   function curve() {
@@ -174,20 +188,14 @@ const TrainersTab = (() => {
   function render(el) {
     root = el; el.innerHTML = '';
     if (O().trainers < 0) { el.append(h('div', { class: 'panel err' }, T('The trainer table was not found in this ROM.'))); return; }
+    if (!sel) { const first = ids('map')[0]; sel = first || 1; }
+    if (view === 'board' && typeof TrBoard !== 'undefined') { TrBoard.render(el, sel, nav(el)); return; }
     const classes = Objects.classNames();
-    const all = []; for (let id = 1; id < App.game.trainerCount; id++) all.push(id);
     const listEl = h('div', { class: 'tr-list' });
     const fill = () => {
       listEl.innerHTML = '';
-      const q = query.trim().toLowerCase();
-      for (const id of all) {
-        const t = info(id), at = where(id), gk = group(t);
-        if (filter === 'map' && !at.length) continue;
-        if (filter === 'leader' && gk !== 'leader' && gk !== 'elite') continue;
-        if (filter === 'rival' && gk !== 'rival') continue;
-        if (filter === 'unused' && (at.length || gk !== 'other')) continue;
-        const label = (classes[t.cls] || '') + ' ' + t.name;
-        if (q && !label.toLowerCase().includes(q) && String(id) !== q) continue;
+      for (const id of ids(filter, query)) {
+        const t = info(id), label = (classes[t.cls] || '') + ' ' + t.name;
         listEl.append(h('button', { class: 'tr-item' + (id === sel ? ' sel' : ''), onclick: () => { sel = id; render(root); } },
           h('span', { class: 'tr-id' }, '#' + id), h('span', { class: 'tr-name', dir: 'auto' }, label), h('span', { class: 'muted' }, t.team.length ? T('lv') + ' ' + t.max : '—')));
       }
@@ -198,9 +206,20 @@ const TrainersTab = (() => {
       h('div', { class: 'tabs small' }, ...[['map', 'On the maps'], ['leader', 'Leaders & Elite Four'], ['rival', 'Rival'], ['all', 'All'], ['unused', 'Free slots']].map(([k, l]) =>
         h('button', { class: filter === k ? 'sel' : '', onclick: () => { filter = k; fill(); render(root); } }, l))),
       h('input', { type: 'search', placeholder: 'Search name, class or #…', value: query, oninput: e => { query = e.target.value; fill(); } }), listEl);
-    if (!sel) { const first = all.find(id => where(id).length); sel = first || 1; }
     el.append(h('div', { class: 'cols tr-cols' }, left, card(sel, classes), curvePanel()));
+    if (typeof TrBoard !== 'undefined') el.append(TrBoard.fixedLadder(nav(el)));
   }
+  // the board of one trainer (js/trboard.js) and the full editor of before, the ladder's last stop
+  const nav = el => ({
+    go: id => { sel = id; view = 'board'; render(el); },
+    rerender: () => render(el),
+    board: () => { view = 'board'; render(el); },
+    editor: (o = {}) => {
+      view = 'editor'; if (o.editPic) editPic = true; render(el);
+      const at = o.curve ? el.querySelector('.tr-curvep') : o.editPic ? el.querySelector('.tr-card .tr-sec') : null;
+      if (at) at.scrollIntoView({ block: o.curve ? 'center' : 'start' });
+    },
+  });
 
   function card(id, classes) {
     const r = R(), t = info(id), b = t.b, rer = () => render(root);
@@ -296,5 +315,9 @@ const TrainersTab = (() => {
     return h('div', { class: 'panel tr-card' }, head, picSec, teamSec, battleSec, whereSec);
   }
 
-  return { render, info, curve, movesAt, writeTeam, picCanvas, get sel() { return sel || null; }, get PICS() { return O().trainerPics; }, get PALS() { return O().trainerPals; }, get PIC_COUNT() { return App.game.trainerPicCount; }, select: id => { sel = id; }, get COUNT() { return App.game.trainerCount; } };
+  return { render, info, curve, movesAt, writeTeam, picCanvas, get sel() { return sel || null; }, get PICS() { return O().trainerPics; }, get PALS() { return O().trainerPals; }, get PIC_COUNT() { return App.game.trainerPicCount; }, select: id => { sel = id; view = 'board'; }, get COUNT() { return App.game.trainerCount; },
+    get view() { return view; },
+    // for the board (js/trboard.js)
+    _api: { base, info, where, mapLabel, group, picUsers, picData, picCanvas, movesAt, writeTeam, ids, MUSIC, AI_PRESETS, AI_BITS,
+      get filter() { return filter; }, setFilter: f => { filter = f; }, get PIC_COUNT() { return App.game.trainerPicCount; }, get COUNT() { return App.game.trainerCount; } } };
 })();

@@ -380,7 +380,8 @@ const Frame = (() => {
     else {
       body.append(h('div', { class: 'ck-sub' }, errs ? Tf('{n} of them can stop the game.', { n: errs }) : T('Nothing here stops the game from running.')));
       const row = x => h('div', { class: 'ck-row ' + x.sev }, icon(x.sev === 'err' || x.sev === 'warn' ? 'warn' : x.sev === 'ok' ? 'ok' : 'info'), h('span', { dir: 'auto' }, txt(x.msg)),
-        x.go ? h('button', { onclick: () => { MapsTab.api.open(x.go.g, x.go.n, { kind: x.go.kind, i: x.go.i }); App.show('maps'); } }, T('Show'), icon('chev')) : null);
+        x.go ? h('button', { onclick: () => { MapsTab.api.open(x.go.g, x.go.n, { kind: x.go.kind, i: x.go.i }); App.show('maps'); } }, T('Show'), icon('chev'))
+          : x.at ? h('button', { onclick: () => Doctor.showAt(x.at) }, T('Show'), icon('chev')) : null);
       const cats = [...new Set(warn.map(x => x.cat))];
       for (const c of cats) { body.append(h('div', { class: 'cap' }, T(c))); for (const x of warn.filter(y => y.cat === c)) body.append(row(x)); }
       if (notes.length) body.append(h('details', { class: 'ck-fold' }, h('summary', {}, Tf('Also noted ({n})', { n: notes.length })), ...notes.map(row)));

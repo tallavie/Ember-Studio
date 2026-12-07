@@ -56,6 +56,8 @@ const MonsBoard = (() => {
       el.append(svg('<svg class="bd-afl" width="' + w + '" height="' + SLOT + '" viewBox="0 0 ' + w + ' ' + SLOT + '">' + paths + '</svg>'));
     }
     for (const s of f.order) el.append(h('div', { class: 'bd-ai', 'data-sp': s }, PokemonTab.iconCanvas(s, SLOT)));
+    // a mark where your changes made something to check (what the game came with is only in the callout and Game check)
+    if (f.order.some(s => f.mine.get(s))) el.append(h('span', { class: 'bd-awm', title: 'Something to check: point at it' }, Frame.icon('warn')));
     return el;
   }
   function build(width) {
@@ -107,17 +109,18 @@ const MonsBoard = (() => {
       }
       return el;
     };
-    const warn = f.warn.map(([s, n]) => h('span', { class: 'w' }, Frame.icon('warn'), h('span', {}, h('bdi', { class: 'g', dir: 'auto' }, txt(name(s))), ': ' + (n === 1 ? T('1 thing to check') : Tf('{n} things to check', { n })))));
-    call.replaceChildren(tree(f.order[0], false), h('div', { class: 'ft' }, ...warn, h('span', { class: 'k' }, T('Click a Pokémon to open its board'))));
+    const warn = f.order.filter(s => f.mine.get(s)).map(s => { const n = f.mine.get(s);
+      return h('span', { class: 'w' }, Frame.icon('warn'), h('span', {}, h('bdi', { class: 'g', dir: 'auto' }, txt(name(s))), ': ' + (n === 1 ? T('1 thing to check') : Tf('{n} things to check', { n })))); });
+    const old = f.order.reduce((a, s) => a + (f.orig.get(s) || 0), 0);
+    call.replaceChildren(tree(f.order[0], false), h('div', { class: 'ft' }, ...warn,
+      old ? h('span', { class: 'o', title: T('Game check lists them as notes') }, old === 1 ? T('1 note the game came with') : Tf('{n} notes the game came with', { n: old })) : '',
+      h('span', { class: 'k' }, T('Click a Pokémon to open its board'))));
   }
   function showCall(fe, ie) {
     const f = fams[+fe.dataset.fam], sp = ie ? +ie.dataset.sp : null;
     if (call._f === fe && hov === sp && !call.hidden) return;
     flow.querySelectorAll('.bd-af.on').forEach(x => x !== fe && x.classList.remove('on'));
     fe.classList.add('on'); hov = sp; call._f = fe;
-    // what to check: only for the family you point at (the original games have dozens of these, by design)
-    if (!f.warn) f.warn = f.order.map(s => [s, A().warnings(s).length]).filter(([, k]) => k);
-    if (f.warn.length && !fe.querySelector('.bd-awm')) fe.append(h('span', { class: 'bd-awm' }, Frame.icon('warn')));
     fillCall(f); call.hidden = false;
     // under the family (over it when the screen ends first), its arrow at the family's middle
     const z = B.zoom, ar = flow.getBoundingClientRect(), fr = fe.getBoundingClientRect(), W = flow.offsetWidth, cw = call.offsetWidth, ch = call.offsetHeight;
@@ -217,6 +220,10 @@ const MonsBoard = (() => {
     const host = h('div', { class: 'bd-host' }); root.append(host);
     B = P.open(host, 'all');
     fams = families();
+    // what to check, per Pokémon: made by your changes (mine) or as the game came (orig), as Game check counts it
+    const mine = new Map(), orig = new Map();
+    try { for (const c of A().checks()) { const m = c.mine ? mine : orig; m.set(c.sp, (m.get(c.sp) || 0) + 1); } } catch (e) { console.error(e); }
+    for (const f of fams) { f.mine = mine; f.orig = orig; }
     const width = Math.max(760, Math.min(1400, B.view.clientWidth - 96));
     flow = build(width); B.put(flow, 0, 0);
     ticks();
@@ -245,5 +252,15 @@ const MonsBoard = (() => {
     else { B.setState({ x: Math.max(16, (B.view.clientWidth - width) / 2), y: Board.pad().t + 18, z: 1 }); Board.drawn(B.world); }
   }
 
-  return { render, families, get board() { return B; } };
+  // Search flies the board to a Pokémon: it comes to the middle (a little low: the search is over the top), its family
+  // ringed and shown closer
+  function fly(sp) {
+    if (!B || !flow || !flow.isConnected) return false;
+    const ie = flow.querySelector('.bd-ai[data-sp="' + sp + '"]'); if (!ie) return false;
+    const vr = B.view.getBoundingClientRect(), r = ie.getBoundingClientRect(), s = B.state();
+    B.setState({ x: s.x + vr.left + vr.width / 2 - (r.left + r.width / 2), y: s.y + vr.top + vr.height * 0.55 - (r.top + r.height / 2), z: s.z });
+    showCall(ie.closest('.bd-af'), ie);
+    return true;
+  }
+  return { render, families, fly, get on() { return !!(flow && flow.isConnected); }, get board() { return B; } };
 })();

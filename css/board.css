@@ -454,7 +454,6 @@ html[dir=rtl] .bd-afl { transform: scaleX(-1); }
 .bd-all.dim .bd-ai.hit { opacity: 1; }
 .bd-all.dim .bd-afl path { opacity: .1; }
 .bd-all.dim .bd-afl path.hit { opacity: .8; }
-.bd-af:not(.on) .bd-awm { display: none; }
 .bd-anm { position: absolute; top: 34px; z-index: 1; font-size: 9.5px; font-weight: 600; letter-spacing: .04em; color: var(--ink); white-space: nowrap; line-height: 1; pointer-events: none; }
 .bd-anm small { font-weight: 500; color: var(--ink2); font-size: 9.5px; letter-spacing: 0; }
 .fr-pill.ctx .cnt:empty { display: none; }
@@ -496,4 +495,11 @@ html[dir=rtl] .bd-acall::before { inset-inline-start: auto; left: var(--tip); }
 .bd-acall .ft .w { color: #F2CE85; display: flex; align-items: center; gap: 5px; }
 .bd-acall .ft .w svg { width: 12px; height: 12px; color: var(--warn); }
 .bd-acall .ft .w .g { font-weight: 600; letter-spacing: .04em; }
+.bd-acall .ft .o { color: var(--ink3); }
+/* Search over the board of all Pokémon: a popover under its button, the board stays in sight */
+.sr-back.sr-fly { background: transparent; padding: 0; display: block; }
+.sr-fly .sr-box { position: fixed; width: 380px; }
+.sr-fly .sr-list { max-height: 330px; }
+.sr-types { display: flex; gap: 3px; flex: none; }
+.sr-ic canvas { display: block; margin: -4px auto; image-rendering: pixelated; }
 .bd-acall .ft .k { margin-inline-start: auto; color: var(--ink3); }

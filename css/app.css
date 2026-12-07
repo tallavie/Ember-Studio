@@ -377,6 +377,8 @@ button.danger { background: var(--err); border-color: var(--err); color: #fff; }
 .sr-row.sel { background: var(--accent); color: var(--accent-ink); } .sr-row.sel .muted { color: inherit; opacity: .8; }
 .sr-ic { width: 22px; text-align: center; font-size: 16px; } .sr-title { flex: 1; } .sr-sub { font-size: 12px; white-space: nowrap; }
 .sr-foot { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 8px 12px; border-top: 1px solid var(--line); font-size: 12px; }
+.sr-keys { display: flex; flex-wrap: wrap; column-gap: 4px; justify-content: flex-end; }
+.sr-keys > span { white-space: nowrap; }
 
 /* player view: the game screen around the mouse */
 .pv-wrap { position: relative; display: inline-block; overflow: hidden; vertical-align: top; }

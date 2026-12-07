@@ -26,7 +26,7 @@ const Doctor = (() => {
 
   function run() {
     const r = App.rom, g = App.game, o = g.offsets, out = [];
-    const add = (sev, cat, msg, go) => out.push({ sev, cat, msg, go });
+    const add = (sev, cat, msg, go, at) => out.push({ sev, cat, msg, go, at });
     const mapLabel = (gi, mi) => Game.mapName(r, g, r.u8[g.mapGroups[gi][mi] + 20]) + ' ' + gi + '.' + mi;
     const flagUsers = new Map(), trainerUsers = new Map(), texts = new Map();
     g.mapGroups.forEach((maps, gi) => maps.forEach((hp, mi) => {
@@ -82,6 +82,12 @@ const Doctor = (() => {
     }
     // free space
     let free = 0; for (let i = g.freeStart; i < g.freeEnd; i++) if (r.u8[i] === 0xFF) free++;
+    // Pokémon (spec 7): a warning your changes made counts and Show opens the Pokémon's board; one the game came with is a note
+    if (typeof PokemonTab !== 'undefined' && App.game.offsets.baseStats >= 0) {
+      const L = App.getLists();
+      try { for (const w of PokemonTab._api.checks()) add(w.mine ? 'warn' : 'info', 'Pokémon', (L.species[w.sp] || '#' + w.sp) + ': ' + T(w.msg) + (w.mine ? '' : ' (' + T('the game came like this') + ')'), null, { tab: 'pokemon', sp: w.sp }); }
+      catch (e) { console.warn('check: Pokémon', e); }
+    }
     if (free < 64 * 1024) add('err', 'ROM', T('almost no free space left in the ROM') + ' (' + (free >> 10) + ' KB)');
     else add('ok', 'ROM', T('free space in the ROM') + ': ' + (free >> 10) + ' KB');
     last = { time: new Date(), out };
@@ -107,8 +113,12 @@ const Doctor = (() => {
       const items = res.filter(x => x.cat === c).sort((a, b) => 'ewio'.indexOf(a.sev[0]) - 'ewio'.indexOf(b.sev[0]));
       body.append(h('details', { class: 'doc-cat', open: items.some(x => x.sev === 'err' || x.sev === 'warn') }, h('summary', {}, T(c) + ' (' + items.length + ')'),
         ...items.map(x => h('div', { class: 'doc-item doc-' + x.sev }, h('span', {}, ICON[x.sev]), h('span', { dir: 'auto', style: { flex: 1 } }, x.msg),
-          x.go ? h('button', { onclick: () => MapsTab.api.open(x.go.g, x.go.n, { kind: x.go.kind, i: x.go.i }) }, T('Show')) : ''))));
+          x.go ? h('button', { onclick: () => MapsTab.api.open(x.go.g, x.go.n, { kind: x.go.kind, i: x.go.i }) }, T('Show')) : x.at ? h('button', { onclick: () => showAt(x.at) }, T('Show')) : ''))));
     }
   }
-  return { run, render };
+  // a finding about one thing (not a spot on a map): its board
+  function showAt(at) {
+    if (at.tab === 'pokemon') { PokemonTab.select(at.sp); App.show('pokemon'); }
+  }
+  return { run, render, showAt };
 })();

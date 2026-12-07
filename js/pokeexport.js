@@ -63,5 +63,5 @@ const PokeExport = (() => {
     download(JSON.stringify(d), 'pokemon_edits.json', 'application/json');
     toast('Exported ' + n + ' Pokémon, ' + w + ' wild area(s), ' + d.gifts.length + ' gift(s). Put pokemon_edits.json in data/kachol_lavan/ and build.py applies it.');
   }
-  return { collect, exportFile };
+  return { collect, exportFile, withOriginal };
 })();

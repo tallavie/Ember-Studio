@@ -8,6 +8,12 @@ Object.assign(I18N.dicts.he, {
   // the callout
   '1 thing to check': 'דבר אחד לבדוק', '{n} things to check': '{n} דברים לבדוק',
   'Click a Pokémon to open its board': 'לחיצה על פוקימון פותחת את הלוח שלו',
+  '1 note the game came with': 'הערה אחת שהמשחק הגיע איתה', '{n} notes the game came with': '{n} הערות שהמשחק הגיע איתן',
+  'Game check lists them as notes': 'בדיקת המשחק מציגה אותן כהערות', 'Something to check: point at it': 'יש מה לבדוק: הצביעו עליו',
+  // Search
+  'fly the board to it': 'מעבירים את הלוח אליו',
+  // Game check
+  'the game came like this': 'המשחק הגיע כך',
   // the context pill
   'Highlight': 'הדגשה', 'Light up some Pokémon, dim the rest': 'להאיר חלק מהפוקימונים ולעמעם את השאר', 'Nothing': 'כלום',
   'Starters & gift Pokémon': 'התחלתיים ופוקימוני מתנה',

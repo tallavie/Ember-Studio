@@ -214,23 +214,48 @@ const PokemonTab = (() => {
   }
 
   // ---------- warnings ----------
-  // tagged: [{ at: 'moves' | 'family' | 'basics', msg }] (the board pins each one to the card that causes it)
+  // tagged: [{ at: 'moves' | 'family' | 'basics', k (what kind: the same kind on the game as it was opened is its own), msg }]
+  // (the board pins each one to the card that causes it)
   function warnings(sp, tagged) {
-    const w = [], add = (at, msg) => w.push(tagged ? { at, msg } : msg), ls = learnset(sp), ev = evolutions(sp);
-    if (O().learnsets >= 0 && (!ls.length || ls[0].lvl > 1)) add('moves', 'No move at level 1: a Pokémon caught or given at a low level may know no moves.');
-    if (ls.filter(m => m.lvl === 1).length > 4) add('moves', 'More than 4 moves at level 1: only the last 4 are kept.');
+    const w = [], add = (at, msg, k) => w.push(tagged ? { at, k, msg } : msg), ls = learnset(sp), ev = evolutions(sp);
+    if (O().learnsets >= 0 && (!ls.length || ls[0].lvl > 1)) add('moves', 'No move at level 1: a Pokémon caught or given at a low level may know no moves.', 'lv1-none');
+    if (ls.filter(m => m.lvl === 1).length > 4) add('moves', 'More than 4 moves at level 1: only the last 4 are kept.', 'lv1-many');
     const found = Wild.whereFound(sp);
     for (const e of ev) {
-      if (e.target === sp) add('family', 'Evolves into itself.');
+      if (e.target === sp) add('family', 'Evolves into itself.', 'evo-self');
       if (![4, 8, 9, 10, 11, 12, 13, 14].includes(e.method)) continue;
       const high = found.filter(f => f.min > e.param);
       if (high.length) add('family', tagged ? Tf('Evolves at level {n} but appears in the wild from level {m} ({where}).', { n: e.param, m: Math.min(...high.map(f => f.min)), where: areaName(high[0].g, high[0].n) })
-        : 'Evolves at level ' + e.param + ' but appears in the wild from level ' + Math.min(...high.map(f => f.min)) + ' (' + areaName(high[0].g, high[0].n) + ').');
+        : 'Evolves at level ' + e.param + ' but appears in the wild from level ' + Math.min(...high.map(f => f.min)) + ' (' + areaName(high[0].g, high[0].n) + ').', 'evo-wild');
     }
     const st = stageOf(sp), avg = averages()[st.stage + (st.final ? 'f' : '')], t = total(sp);
-    if (avg && t > avg + 130) add('basics', tagged ? Tf('Stat total {t} is much higher than similar Pokémon (≈{avg}).', { t, avg }) : 'Stat total ' + t + ' is much higher than similar Pokémon (≈' + avg + ').');
-    if (avg && t < avg - 130) add('basics', tagged ? Tf('Stat total {t} is much lower than similar Pokémon (≈{avg}).', { t, avg }) : 'Stat total ' + t + ' is much lower than similar Pokémon (≈' + avg + ').');
+    if (avg && t > avg + 130) add('basics', tagged ? Tf('Stat total {t} is much higher than similar Pokémon (≈{avg}).', { t, avg }) : 'Stat total ' + t + ' is much higher than similar Pokémon (≈' + avg + ').', 'total-high');
+    if (avg && t < avg - 130) add('basics', tagged ? Tf('Stat total {t} is much lower than similar Pokémon (≈{avg}).', { t, avg }) : 'Stat total ' + t + ' is much lower than similar Pokémon (≈' + avg + ').', 'total-low');
     return w;
+  }
+  // ---------- what to check, by cause (spec 7) ----------
+  // A warning the game already had when it was opened is how that game was made (the original FireRed has them for about
+  // 50 Pokémon: CHARIZARD's level-1 moves, MEWTWO's stat total): Game check lists it as a note. One your changes made is a
+  // warning: it counts in the badge, its family is marked on the board of all Pokémon, and Show opens its board.
+  const ORIGINAL_ARE_NOTES = true;          // false: every warning counts, whoever made it
+  let baseW = null, chk = null;
+  function baseline() {                     // sp -> the kinds of warning it had in the game as it was opened
+    const r = rom();
+    if (baseW && baseW.rom === r) return baseW.map;
+    const map = new Map();
+    avgCache = null; preCache = null;
+    try { PokeExport.withOriginal(() => { for (let s = 1; s < N(); s++) if (valid(s)) map.set(s, new Set(warnings(s, true).map(w => w.k))); }); }
+    catch (e) { console.warn('the warnings of the game as it was opened', e); }
+    finally { avgCache = null; preCache = null; }
+    baseW = { rom: r, map }; return map;
+  }
+  // every Pokémon's warnings: [{ sp, at, k, msg, mine }] (mine: your changes made it), kept until the game changes
+  function checks() {
+    const r = rom();
+    if (chk && chk.ver === App.romVersion && chk.rom === r) return chk.list;
+    const base = ORIGINAL_ARE_NOTES ? baseline() : new Map(), list = [];
+    for (let s = 1; s < N(); s++) if (valid(s)) for (const w of warnings(s, true)) list.push(Object.assign({ sp: s, mine: !ORIGINAL_ARE_NOTES || !(base.get(s) && base.get(s).has(w.k)) }, w));
+    chk = { ver: App.romVersion, rom: r, list }; return list;
   }
   const areaName = (g, n) => Game.mapName(rom(), App.game, rom().u8[App.game.mapGroups[g][n] + 20]) + ' ' + g + '.' + n;
 
@@ -571,7 +596,7 @@ const PokemonTab = (() => {
         h('td', {}, h('input', { type: 'number', min: 1, max: 100, value: f.pct, style: { width: '56px' }, onchange: e => {
           const w = Wild.read(f.g, f.n, f.kind), sl = Wild.toSimple(w.slots, f.kind), i = sl.findIndex(x => x.sp === sp);
           Wild.setPct(sl, i, +e.target.value); Wild.write(f.g, f.n, f.kind, w.rate, Wild.fromSimple(sl, f.kind)); rerender(); } }), '%'),
-        h('td', {}, f.min + '–' + f.max),
+        h('td', {}, '⁦' + f.min + '–' + f.max + '⁩'),
         h('td', {}, h('button', { class: 'mu-x', title: 'remove from this area', onclick: () => {
           const w = Wild.read(f.g, f.n, f.kind), sl = Wild.toSimple(w.slots, f.kind), i = sl.findIndex(x => x.sp === sp);
           if (sl.length === 1) { toast('It is the only Pokémon there: change the area in the World view instead', 'err'); return; }
@@ -643,7 +668,7 @@ const PokemonTab = (() => {
     bench, importPicture,
     _api: { base, learnset, writeLearnset, evolutions, writeEvolutions, setName, savePicture, savePalette, icon, dexNum, dexEntry, trainersWith, tmBit,
       total, stageOf, averages, valid, preEvo, picture, hueShift, moveInfo, spriteCanvas, battlePreview, TYPE_COLORS, GROWTH, EGG, COLORS, STATS,
-      warnings, describe, templateDialog, areaName,
+      warnings, checks, describe, templateDialog, areaName,
       reset: () => { avgCache = null; preCache = null; } } };
 })();
 

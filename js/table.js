@@ -186,7 +186,7 @@ const DataTable = (() => {
     const id = +tr.dataset.id, c = I.cols[td.dataset.k], old = c.get(id);
     const inp = h('input', { class: 'dt-in', value: String(old), inputmode: 'numeric', autocomplete: 'off', spellcheck: 'false' });
     td.classList.add('editing'); td.replaceChildren(inp);
-    const tip = h('div', { class: 'dt-tip' }, T('was'), ' ', h('b', {}, txt(old)), h('span', { class: 'rng' }, txt(c.min + '–' + c.max)),
+    const tip = h('div', { class: 'dt-tip' }, T('was'), ' ', h('b', {}, txt(old)), h('span', { class: 'rng' }, txt(ltr(c.min + '–' + c.max))),
       h('kbd', {}, 'Enter'), T('keep'), h('kbd', {}, 'Tab'), T('next cell'), h('kbd', {}, 'Esc'), T('leave'));
     document.body.append(tip);
     ed = { I, td, id, c, old, inp, tip };

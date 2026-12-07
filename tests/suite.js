@@ -270,6 +270,24 @@ const TestSuite = (() => {
       assert(Workbench.on && n > 8000, 'only ' + n + ' lines'); App.show('home'); return n + ' lines';
     });
     await test('game check: no errors on the original game', () => { const res = Doctor.run(); const e = res.filter(x => x.sev === 'err'); assert(!e.length, e.length + ' errors: ' + e.slice(0, 2).map(x => x.msg).join('; ')); return res.length + ' notes'; });
+    await test('game check by cause: what a Pokémon came with is a note, a warning your change made counts, is marked on its family and Show opens its board; Undo takes it back', async () => {
+      const st0 = History.info().cur, A = PokemonTab._api, warn = res => res.filter(x => x.sev === 'warn' || x.sev === 'err').length;
+      const r0 = Doctor.run(), w0 = warn(r0);
+      assert(r0.some(x => x.cat === 'Pokémon' && x.sev === 'info') && !r0.some(x => x.cat === 'Pokémon' && x.sev === 'warn'), 'the original game: Pokémon notes only');
+      try {
+        const ls = A.learnset(1);
+        History.step('test: five level-1 moves', () => A.writeLearnset(1, [...[33, 45, 22, 73, 75].map(m => ({ lvl: 1, move: m })), ...ls.filter(x => x.lvl > 1)]));
+        const r1 = Doctor.run(), it = r1.find(x => x.cat === 'Pokémon' && x.sev === 'warn');
+        assert(warn(r1) === w0 + 1 && it && it.at && it.at.sp === 1, 'one more: ' + warn(r1) + ' / ' + w0);
+        PokemonTab.select(6); App.show('pokemon'); await wait(200); $$('.bd-ladder .bd-step')[1].click(); await wait(300);
+        assert($$('.bd-awm').length === 1 && $('.bd-ai[data-sp="1"]').closest('.bd-af').querySelector('.bd-awm'), 'the mark on its family');
+        Doctor.showAt(it.at); await wait(200);
+        assert($('.bd-node') && PokemonTab.sel === 1, 'Show opens its board');
+        History.goTo(st0); await wait(200);
+        assert(warn(Doctor.run()) === w0, 'Undo: as before');
+      } finally { if (History.info().cur > st0) History.goTo(st0); App.show('home'); }
+      return w0 + ' warnings, ' + r0.filter(x => x.cat === 'Pokémon').length + ' Pokémon notes';
+    });
 
     await test('story: a place on a tree is refused', () => {
       Project.setData('story', { format: 'ember-story-1', characters: [], chapters: [{ id: 'c', title: 'c', steps: [{ id: 'r', type: 'reach', g: 3, n: 0, x: 8, y: 0, blocks: [] }] }] });
@@ -765,6 +783,33 @@ const TestSuite = (() => {
       assert(!$('.sr-box') && App.tab === 'pokemon' && /MEW/.test($('#main').textContent), 'the Pokémon screen with MEW');
       assert(document.scrollingElement.scrollTop === 0 && $('#main').scrollTop === 0, 'the page is not scrolled down');
       App.show(was || 'home'); return 'MEW opened by mouse';
+    });
+    await test('search over the board of all Pokémon: it opens under its button, Pokémon come first with their icons, the board flies to the one chosen and Enter opens its board', async () => {
+      const was = App.tab, W = ms => new Promise(r => setTimeout(r, ms));
+      PokemonTab.select(6); App.show('pokemon'); await W(200);
+      $$('.bd-ladder .bd-step')[1].click(); await W(300);
+      assert($('.bd-all') && MonsBoard.on, 'the board of all Pokémon');
+      const s0 = JSON.stringify(MonsBoard.board.state());
+      Search.open(); const inp = $('.sr-input');
+      try {
+        assert($('.sr-fly'), 'the search is a popover over the board');
+        const bt = $('#btnSearch').getBoundingClientRect(), bx = $('.sr-box').getBoundingClientRect();
+        assert(Math.abs(bx.top - bt.bottom - 8) < 2, 'under the search button: ' + bx.top + ' / ' + bt.bottom);
+        inp.value = 'char'; inp.oninput(); await W(100);
+        const rows = $$('.sr-row'), names = rows.map(x => x.querySelector('.sr-title').textContent);
+        assert(names[0] === 'CHARMANDER' && names[1] === 'CHARMELEON' && names[2] === 'CHARIZARD', 'Pokémon first, in Pokédex order: ' + names.slice(0, 5).join(', '));
+        assert(rows[0].querySelector('canvas') && rows[0].querySelector('.sr-types'), 'an icon and the types');
+        assert(JSON.stringify(MonsBoard.board.state()) !== s0, 'the board flew');
+        const call = $('.bd-acall'); assert(!call.hidden && /CHARMANDER/.test(call.textContent), 'its family is shown');
+        inp.onkeydown(new KeyboardEvent('keydown', { key: 'ArrowDown' })); await W(50);
+        assert($('.sr-row.sel .sr-title').textContent === 'CHARMELEON', 'the arrow chooses the next');
+        inp.onkeydown(new KeyboardEvent('keydown', { key: 'Enter' })); await W(300);
+        assert(!$('.sr-box') && $('.bd-node') && App.getLists().species[PokemonTab.sel] === 'CHARMELEON', 'Enter opens its board');
+        // elsewhere the usual search in the middle
+        App.show('items'); await W(100); Search.open();
+        assert($('.sr-box') && !$('.sr-fly'), 'on another screen the search is in the middle');
+      } finally { const x = $('.sr-input'); if (x) x.onkeydown(new KeyboardEvent('keydown', { key: 'Escape' })); App.show(was || 'home'); }
+      return 'CHARMANDER first, flew, CHARMELEON opened';
     });
     await test('stamps: the buildings of FireRed, a Pokémon Center with its door into a copied inside', () => stampCheck([3, 0], 2, 12));
     await test('stamps: the same in Emerald', async () => {

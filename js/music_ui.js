@@ -196,7 +196,7 @@ const MusicTab = {
     const notes = tr.events.filter(e => e.type === 'note'); let lo = 127, hi = 0;
     for (const e of notes) { lo = Math.min(lo, e.key); hi = Math.max(hi, e.key); }
     el.replaceChildren(h('span', { class: 'mu-dot', style: { background: this.color(this.sel) } }), h('b', {}, document.createTextNode(tr.name)),
-      h('span', {}, Tf('{n} notes', { n: notes.length }) + (notes.length && !this.drums() ? ', ' + M4A.noteName(lo) + '–' + M4A.noteName(hi) : '') + ' · ' + T('the other layers in grey')));
+      h('span', {}, Tf('{n} notes', { n: notes.length }) + (notes.length && !this.drums() ? ', ⁦' + M4A.noteName(lo) + '–' + M4A.noteName(hi) + '⁩' : '') + ' · ' + T('the other layers in grey')));
   },
   drums() { const tr = this.song.tracks[this.sel], v = tr && tr.events.find(e => e.type === 'cmd' && e.op === 0xBD); return !!v && this.song.vg[v.args[0]][0] === 0x80; },
   drawBottom(was) {

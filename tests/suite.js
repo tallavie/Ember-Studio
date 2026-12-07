@@ -362,6 +362,83 @@ const TestSuite = (() => {
       Frame.closeSide(); App.show('home');
       return areas + ' areas, ' + pics + ' pictures, check: ' + n + ' warnings in ' + Frame.check.ms + ' ms';
     });
+    await test('tables: Moves opens as a table; the type filter, sorting, a name opens the card and the switch comes back', async () => {
+      const O = App.game.offsets, mt = id => O.moveData + id * 12;
+      App.show('home'); App.show('moves'); await wait(50);
+      assert(DataTable.view('moves') === 'table' && $$('.dt tbody tr').length === G().movesCount - 1 && !$('#ctxpill').hidden, 'Moves is a table of every move: ' + $$('.dt tbody tr').length);
+      const fire = App.getLists().types.indexOf('FIRE');
+      $$('#ctxpill .td').find(b => b.title === 'FIRE').click(); await wait(30);
+      const rows = $$('.dt tbody tr'), n = rows.length;
+      assert(n > 5 && rows.every(tr => R().u8[mt(+tr.dataset.id) + 2] === fire) && $('#ctxpill .tsel'), 'the FIRE filter: ' + n);
+      $('#ctxpill .tsel').click(); await wait(30);
+      assert($$('.dt tbody tr').length === G().movesCount - 1, 'the filter cleared');
+      $$('.dt th').find(th => th.dataset.k === 'b1').click();
+      const p = $$('.dt tbody tr').slice(0, 6).map(tr => R().u8[mt(+tr.dataset.id) + 1]);
+      assert(p.every((x, i) => !i || p[i - 1] >= x), 'sorted by power, the biggest first: ' + p);
+      const first = +$('.dt tbody tr').dataset.id;
+      $('.dt tbody tr .dt-name').click(); await wait(30);
+      assert(DataTable.view('moves') === 'card' && MovesTab.sel === first && !$('.dt'), 'a name opens the card of that move');
+      $('#ctxpill [data-view=table]').click(); await wait(30);
+      assert($('.dt') && DataTable.view('moves') === 'table', 'the switch goes back to the table');
+      const s = DataTable._test.state('moves'); s.sort = 'no'; s.dir = 1;
+      return n + ' FIRE moves; the strongest: ' + p.join(', ');
+    });
+    await test('tables: a number typed into a cell is one History step; Esc leaves it; Tab goes to the next cell; values stop at the range', async () => {
+      const O = App.game.offsets, o = O.moveData + 33 * 12, v = R().u8[o + 1], pp = R().u8[o + 4], st = History.info().cur;
+      DataTable.setView('moves', 'table'); App.show('moves'); await wait(50);
+      const cell = k => $('.dt tbody tr[data-id="33"] td[data-k=' + k + ']'), key = k => $('.dt-in').dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
+      cell('b1').click();
+      assert($('.dt-in') && $('.dt-tip'), 'the cell editor and its hint');
+      $('.dt-in').value = String(v + 7); key('Escape');
+      assert(R().u8[o + 1] === v && !$('.dt-in') && History.info().cur === st, 'Esc changes nothing');
+      cell('b1').click(); $('.dt-in').value = String(v + 7); key('Tab');
+      assert(R().u8[o + 1] === v + 7 && History.info().cur === st + 1 && History.info().steps === st + 1, 'Tab keeps it, as one step');
+      assert($('.dt-in') && $('.dt-in').closest('td').dataset.k === 'b3', 'Tab goes on to Accuracy');
+      key('Tab'); $('.dt-in').value = '999'; key('Enter');
+      assert(R().u8[o + 4] === 64 && History.info().cur === st + 2, 'PP stops at 64: ' + R().u8[o + 4]);
+      assert(cell('b1').classList.contains('chg') && cell('b4').classList.contains('chg'), 'the changed values are marked');
+      const lbl = History.list()[st].label;
+      assert(lbl.includes('TACKLE'), 'the step names the move: ' + lbl);
+      History.back(); History.back(); await wait(50);
+      assert(R().u8[o + 1] === v && R().u8[o + 4] === pp, 'two Undos');
+      return History.labelText(lbl);
+    });
+    await test('tables: Change… on the ticked rows is one step, values stop at 255, one Undo takes it all back', async () => {
+      const base = PokemonTab._api.base, fire = App.getLists().types.indexOf('FIRE');
+      DataTable.setView('pokemon', 'table'); App.show('pokemon'); await wait(50);
+      $$('#ctxpill .td').find(b => b.title === 'FIRE').click(); await wait(30);
+      const ids = $$('.dt tbody tr').map(tr => +tr.dataset.id);
+      assert(ids.length >= 20 && ids.every(sp => R().u8[base(sp) + 6] === fire || R().u8[base(sp) + 7] === fire), 'FIRE Pokémon: ' + ids.length);
+      $('.dt th.ck').click();
+      assert($$('.dt tbody tr.sel').length === ids.length && !$('.dt-bulk').hidden, 'all ticked, the bulk bar');
+      const before = ids.map(sp => R().u8[base(sp) + 4]), st = History.info().cur;
+      $('.dt-bulk .pri').click(); await wait(30);
+      const sel = $('.dt-form select'); sel.value = 's4'; sel.dispatchEvent(new Event('change'));
+      $$('.dt-form .fr-seg button').find(b => b.textContent === '+').click();
+      const val = $('.dt-val'); val.value = '200'; val.dispatchEvent(new Event('input'));
+      assert($$('.dt-prev .pr').length === 6 && /255/.test($('.dt-note').textContent), 'the preview and the range');
+      $('.dt-sheet .primary').click(); await wait(50);
+      try {
+        assert(History.info().cur === st + 1 && History.info().steps === st + 1, 'one step: ' + (History.info().cur - st));
+        assert(ids.every((sp, i) => R().u8[base(sp) + 4] === Math.min(255, before[i] + 200)), 'Sp. Atk + 200 stops at 255');
+        assert($('.dt-toast'), 'the toast with Undo');
+      } finally { if ($('.dt-toast button')) $('.dt-toast button').click(); else History.goTo(st); await wait(50); }
+      assert(ids.every((sp, i) => R().u8[base(sp) + 4] === before[i]), 'one Undo takes all ' + ids.length + ' back');
+      $('#ctxpill .tsel').click(); await wait(30);
+      DataTable._test.state('pokemon').sel.clear(); DataTable.setView('pokemon', 'card'); App.show('home');
+      return ids.length + ' FIRE Pokémon in one step: ' + History.labelText(History.list()[st].label);
+    });
+    await test('tables: Items: a price is two bytes, up to 65535', async () => {
+      const o = App.game.offsets.items + 13 * 44 + 16, v = R().r16(o);
+      DataTable.setView('items', 'table'); App.show('items'); await wait(50);
+      $('.dt tbody tr[data-id="13"] td[data-k=price]').click();
+      $('.dt-in').value = '70000'; $('.dt-in').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      assert(R().r16(o) === 65535, 'the price: ' + R().r16(o));
+      History.back(); await wait(30);
+      assert(R().r16(o) === v, 'Undo');
+      DataTable.setView('items', 'card'); App.show('home');
+      return 'POTION ' + v + ' → 65535 → ' + v;
+    });
     await test('search: hovering a result keeps the row (so a mouse click lands), the click opens the Pokémon at the top', async () => {
       const was = App.tab; Search.open(); const inp = $('.sr-input'); inp.value = 'mew'; inp.oninput();
       const rows = $$('.sr-row'), mew = rows.find(x => x.querySelector('.sr-title').textContent === 'MEW');

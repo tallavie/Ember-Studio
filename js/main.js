@@ -78,7 +78,8 @@ const App = {
   show(tab) {
     if (!this.rom && tab !== 'home' && tab !== 'start') tab = 'home';
     this.tab = tab;
-    Frame.noteTab(tab); Frame.closePop(); Frame.update(true);
+    Frame.noteTab(tab); Frame.closePop(); Frame.context(null); Frame.update(true);
+    if (typeof DataTable !== 'undefined') DataTable.leave(tab);
     const root = $('#main');
     const lock = this.rom && this.locked(tab);
     if (lock) {
@@ -141,6 +142,7 @@ const App = {
     }
     if (opts.path) Frame.rememberRom(opts.path);
     Frame.scheduleCheck();
+    if (typeof DataTable !== 'undefined') DataTable.reset();          // no ticks or sorting carried over from another game
     this.show(this.tab === 'start' ? 'home' : this.tab);
   },
   dirtyUI() { Frame.update(); },

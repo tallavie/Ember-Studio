@@ -72,10 +72,49 @@ const ItemsTab = (() => {
   function render(el) {
     root = el; el.innerHTML = '';
     if (O().items < 0) { el.append(h('div', { class: 'panel err' }, T('The item table was not found in this ROM.'))); return; }
+    if (DataTable.view('items') === 'table') { table(el); return; }
+    Frame.context(DataTable.viewSwitch('items'));
     el.append(h('div', { class: 'tabs' }, h('button', { class: view === 'items' ? 'sel' : '', onclick: () => { view = 'items'; render(root); } }, '🎒 ' + T('Items')),
       h('button', { class: view === 'shops' ? 'sel' : '', onclick: () => { view = 'shops'; render(root); } }, '🛒 ' + T('Shops')),
       badgeSheet() ? h('button', { class: view === 'badges' ? 'sel' : '', onclick: () => { view = 'badges'; render(root); } }, '🏅 ' + T('Gym badges')) : ''));
     if (view === 'badges' && badgeSheet()) renderBadges(el); else if (view === 'shops') renderShops(el); else renderItems(el);
+  }
+  // ---------- Table view (spec 5.2): every item in rows; the price typed in place or changed for many at once ----------
+  function table(el) {
+    const r = R, nm = i => info(i).name;
+    const ids = []; for (let i = 1; i < G().itemsCount; i++) if (!/^\?+$/.test(nm(i))) ids.push(i);
+    const descs = new Map(), desc = i => {
+      if (!descs.has(i)) { let t = ''; try { const p = r().ptr(base(i) + 20); if (p >= 0) t = Charmap.decode(r().u8, p, 200).text.replace(/\s*\n\s*|\\n/g, ' '); } catch (e) { t = ''; } descs.set(i, t); }
+      return descs.get(i);
+    };
+    const open = i => { DataTable.peek('items', 'card'); sel = i; view = 'items'; App.show('items'); };
+    const go = v => { DataTable.peek('items', 'card'); view = v; App.show('items'); };
+    const def = {
+      key: 'items', place: 'Items', ids: () => ids, sort: ['no', 1],
+      show: i => {
+        if (pocket && r().u8[base(i) + 26] !== pocket) return false;
+        const q = query.trim().toLowerCase();
+        return !q || nm(i).toLowerCase().includes(q) || String(i) === q;
+      },
+      name: nm,
+      what: n => pocket ? Tf('{n} items in {pocket}', { n, pocket: T(POCKETS[pocket]) }) : Tf('{n} items', { n }),
+      count: (n, all) => Tf('{n} of {all} items', { n, all }),
+      cols: [
+        { k: 'ic', name: '', head: '', w: 40, cls: 'ic', nosort: true, get: () => '', cell: i => icon(i) },
+        { k: 'no', name: '#', w: 52, cls: 'no', get: i => i },
+        { k: 'name', name: 'Name', w: 150, get: nm, cell: i => DataTable.nameLink(nm(i), () => open(i)) },
+        { k: 'pocket', name: 'Pocket', w: 112, get: i => T(POCKETS[r().u8[base(i) + 26]] || '?'), sortv: i => r().u8[base(i) + 26] },
+        { k: 'price', name: 'Price', num: true, w: 84, get: i => r().r16(base(i) + 16), set: (i, v) => r().w16(base(i) + 16, v), min: 0, max: 65535, off: i => [base(i) + 16, 2] },
+        { k: 'sell', name: 'Sells for', num: true, w: 84, get: i => r().r16(base(i) + 16) >> 1, cell: i => h('span', { class: 'dim' }, document.createTextNode(String(r().r16(base(i) + 16) >> 1))) },
+        { k: 'desc', name: 'Description', get: desc, nosort: true, cell: i => h('bdi', { dir: 'auto', class: 'dim' }, document.createTextNode(desc(i))) },
+      ],
+    };
+    const t = DataTable.mount(el, def);
+    Frame.context([...DataTable.viewSwitch('items'), DataTable.dv(), DataTable.lab('Pocket'),
+      h('select', { onchange: e => { pocket = +e.target.value; render(root); } }, ...POCKETS.map((p, k) => h('option', { value: k, selected: k === pocket }, k ? T(p) : T('All pockets')))), DataTable.dv(),
+      DataTable.find(query, v => { query = v; t.refresh(); }), t.count, DataTable.dv(),
+      h('button', { onclick: () => go('shops') }, T('Shops')),
+      badgeSheet() ? h('button', { onclick: () => go('badges') }, T('Gym badges')) : '']);
   }
   function renderItems(el) {
     const n = G().itemsCount, listEl = h('div', { class: 'tr-list' });
@@ -332,5 +371,6 @@ const ItemsTab = (() => {
       h('p', { class: 'muted' }, T('Prices are set per item (Items tab) and are the same in every shop.')));
     el.append(h('div', { class: 'cols it-cols' }, left, card));
   }
-  return { render, info, shops, icon, get sel() { return view === 'items' ? sel : null; }, select: i => { sel = i; view = 'items'; query = ''; pocket = 0; } };
+  return { render, info, shops, icon, get sel() { return view === 'items' && DataTable.view('items') === 'card' ? sel : null; },
+    select: i => { sel = i; view = 'items'; query = ''; pocket = 0; DataTable.peek('items', 'card'); } };
 })();

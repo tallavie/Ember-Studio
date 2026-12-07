@@ -230,7 +230,45 @@ const PokemonTab = (() => {
     root.innerHTML = '';
     if (O().baseStats < 0) { root.append(h('div', { class: 'panel' }, 'Base stats table not found in this ROM.')); return; }
     avgCache = null; preCache = null;
+    if (DataTable.view('pokemon') === 'table') { table(root); return; }
+    Frame.context(DataTable.viewSwitch('pokemon'));
     root.append(h('div', { class: 'cols mon2' }, listPanel(root), view === 'gifts' ? giftsPanel(root) : view === 'legends' ? Legends.panel(root, () => render(root)) : view === 'wizard' ? MonWizard.panel(root, sp => { if (sp) { sel = sp; view = 'mon'; } render(root); }) : card(root)));
+  }
+  // ---------- Table view (spec 5.2, c1): every Pokémon in rows; stats and catch rate typed in place or changed many at once ----------
+  let tType = -1;
+  function table(root) {
+    const r = rom, b = base, types = L().types, ab = L().abilities, nm = sp => L().species[sp] || '#' + sp;
+    const ids = []; for (let s = 1; s < N(); s++) if (valid(s)) ids.push(s);
+    const hasType = (sp, t) => r().u8[b(sp) + 6] === t || r().u8[b(sp) + 7] === t;
+    const stat = k => ({ k: 's' + k, name: STATS[k], num: true, w: 64, get: sp => r().u8[b(sp) + k], set: (sp, v) => r().w8(b(sp) + k, v), min: 0, max: 255, off: sp => [b(sp) + k, 1] });
+    const def = {
+      key: 'pokemon', place: 'Pokémon', ids: () => ids, sort: ['no', 1],
+      show: sp => {
+        if (tType >= 0 && !hasType(sp, tType)) return false;
+        const q = filter.trim().toLowerCase();
+        return !q || nm(sp).toLowerCase().includes(q) || String(sp) === q || String(dexNum(sp)) === q;
+      },
+      name: nm,
+      what: n => tType >= 0 ? Tf('{n} {type} Pokémon', { n, type: types[tType] }) : Tf('{n} Pokémon', { n }),
+      count: (n, all) => Tf('{n} of {all} Pokémon', { n, all }),
+      cols: [
+        { k: 'ic', name: '', head: '', w: 44, cls: 'ic', nosort: true, get: () => '', cell: sp => iconCanvas(sp, 32) },
+        { k: 'no', name: '#', w: 52, cls: 'no', get: sp => dexNum(sp) || sp, cell: sp => { const d = dexNum(sp); return d ? String(d).padStart(3, '0') : '—'; } },
+        { k: 'name', name: 'Name', w: 128, get: nm, cell: sp => DataTable.nameLink(nm(sp), () => { DataTable.peek('pokemon', 'card'); sel = sp; view = 'mon'; App.show('pokemon'); }) },
+        { k: 'types', name: 'Types', w: 132, get: sp => types[r().u8[b(sp) + 6]] || '', sortv: sp => r().u8[b(sp) + 6] * 32 + r().u8[b(sp) + 7],
+          cell: sp => { const t1 = r().u8[b(sp) + 6], t2 = r().u8[b(sp) + 7], f = document.createDocumentFragment();
+            f.append(DataTable.typePill(types[t1] || '?', TYPE_COLORS[t1])); if (t2 !== t1) f.append(DataTable.typePill(types[t2] || '?', TYPE_COLORS[t2])); return f; } },
+        ...[0, 1, 2, 3, 4, 5].map(stat),
+        { k: 'tot', name: 'Total', num: true, w: 62, cls: 'tot', get: total },
+        { k: 'cr', name: 'Catch rate', num: true, w: 84, get: sp => r().u8[b(sp) + 8], set: (sp, v) => r().w8(b(sp) + 8, v), min: 0, max: 255, off: sp => [b(sp) + 8, 1] },
+        { k: 'ab', name: 'Abilities', cls: 'ab', get: sp => { const a1 = r().u8[b(sp) + 22], a2 = r().u8[b(sp) + 23]; return (ab[a1] || '') + (a2 && a2 !== a1 ? ' · ' + (ab[a2] || '') : ''); },
+          cell: sp => { const a1 = r().u8[b(sp) + 22], a2 = r().u8[b(sp) + 23]; return h('bdi', { dir: 'auto', class: 'dim' }, document.createTextNode((ab[a1] || '') + (a2 && a2 !== a1 ? ' · ' + (ab[a2] || '') : ''))); } },
+      ],
+    };
+    const t = DataTable.mount(root, def);
+    Frame.context([...DataTable.viewSwitch('pokemon'), DataTable.dv(), DataTable.lab('Type'),
+      ...DataTable.dots(types, TYPE_COLORS, tType, i => { tType = i; render(root); }), DataTable.dv(),
+      DataTable.find(filter, v => { filter = v; t.refresh(); }), t.count]);
   }
   function listPanel(root) {
     const box = h('div', { class: 'monrows' });
@@ -540,7 +578,9 @@ const PokemonTab = (() => {
         : h('p', {}, 'None found.'));
   }
 
-  return { render, select: s => { sel = s; view = 'mon'; }, get sel() { return view === 'mon' ? sel : null; }, legends: () => { view = 'legends'; }, wizard: () => { view = 'wizard'; }, iconCanvas, learnset, evolutions,
+  const toCard = () => DataTable.peek('pokemon', 'card');
+  return { render, select: s => { sel = s; view = 'mon'; toCard(); }, get sel() { return view === 'mon' && DataTable.view('pokemon') === 'card' ? sel : null; },
+    legends: () => { view = 'legends'; toCard(); }, wizard: () => { view = 'wizard'; toCard(); }, iconCanvas, learnset, evolutions,
     // for scripts that build Pokémon (tools/kl): the same writes the tabs make
     _api: { base, learnset, writeLearnset, evolutions, writeEvolutions, setName, savePicture, savePalette, icon, dexNum, dexEntry, trainersWith, tmBit,
       total, stageOf, averages, valid, preEvo, picture, hueShift, moveInfo, spriteCanvas, battlePreview, TYPE_COLORS, GROWTH, EGG, COLORS, STATS,

@@ -52,6 +52,8 @@ const MovesTab = (() => {
   function render(el) {
     root = el; el.innerHTML = '';
     if (O().moveData < 0) { el.append(h('div', { class: 'panel err' }, T('The move table was not found in this ROM.'))); return; }
+    if (DataTable.view('moves') === 'table') { table(el); return; }
+    Frame.context(DataTable.viewSwitch('moves'));
     el.append(h('div', { class: 'tabs' }, h('button', { class: view === 'moves' ? 'sel' : '', onclick: () => { view = 'moves'; render(root); } }, '⚔ ' + T('Moves')),
       h('button', { class: view === 'tm' ? 'sel' : '', onclick: () => { view = 'tm'; render(root); } }, '💿 ' + T('TMs, HMs & tutors'))));
     if (view === 'tm') { el.append(tmPanel()); return; }
@@ -66,6 +68,45 @@ const MovesTab = (() => {
     };
     fill();
     el.append(h('div', { class: 'cols it-cols' }, h('div', { class: 'panel tr-left' }, h('input', { type: 'search', placeholder: 'Search name, type or #…', value: query, oninput: e => { query = e.target.value; fill(); } }), listEl), card(sel)));
+  }
+  // ---------- Table view (spec 5.2, c2): every move in rows; power, accuracy, PP and the extra effect's chance typed in place ----------
+  let tType = -1;
+  function table(el) {
+    const r = R, types = L().types, TC = PokemonTab._api.TYPE_COLORS, nm = m => L().moves[m] || '#' + m;
+    const ids = []; for (let m = 1; m < G().movesCount; m++) ids.push(m);
+    const taught = new Map(), add = (m, s) => { if (!taught.has(m)) taught.set(m, []); taught.get(m).push(s); };
+    if (O().tmMoves >= 0) for (let k = 0; k < TM_COUNT; k++) add(tmMove(k), tmName(k));
+    if (O().tutors >= 0) for (let k = 0; k < App.game.tutorCount; k++) add(r().r16(O().tutors + k * 2), T('Tutor'));
+    const byte = (k, name, min, max, w) => ({ k: 'b' + k, name, num: true, w, get: m => r().u8[md(m) + k], set: (m, v) => r().w8(md(m) + k, v), min, max, off: m => [md(m) + k, 1] });
+    const kind = m => { const it = r().u8, b = md(m); return it[b + 1] > 1 ? (SPECIAL_TYPES.has(it[b + 2]) ? 'special' : 'physical') : 'status'; };
+    const open = m => { DataTable.peek('moves', 'card'); sel = m; view = 'moves'; App.show('moves'); };
+    const def = {
+      key: 'moves', place: 'Moves', ids: () => ids, sort: ['no', 1],
+      show: m => {
+        if (tType >= 0 && r().u8[md(m) + 2] !== tType) return false;
+        const q = query.trim().toLowerCase();
+        return !q || nm(m).toLowerCase().includes(q) || String(m) === q || (taught.get(m) || []).some(x => x.toLowerCase() === q);
+      },
+      name: nm,
+      what: n => tType >= 0 ? Tf('{n} {type} moves', { n, type: types[tType] }) : Tf('{n} moves', { n }),
+      count: (n, all) => Tf('{n} of {all} moves', { n, all }),
+      cols: [
+        { k: 'no', name: '#', w: 52, cls: 'no', get: m => m },
+        { k: 'name', name: 'Name', w: 150, get: nm, cell: m => DataTable.nameLink(nm(m), () => open(m)) },
+        { k: 'type', name: 'Type', w: 96, get: m => types[r().u8[md(m) + 2]] || '', sortv: m => r().u8[md(m) + 2], cell: m => { const t = r().u8[md(m) + 2]; return DataTable.typePill(types[t] || '?', TC[t]); } },
+        { k: 'kind', name: 'Category', w: 88, cls: 'cap', get: m => T(kind(m)), cell: m => h('span', { class: kind(m) === 'status' ? 'dim' : '' }, T(kind(m))) },
+        byte(1, 'Power', 0, 255, 66), byte(3, 'Accuracy', 0, 100, 78), byte(4, 'PP', 1, 64, 54),
+        { ...byte(5, 'Effect chance', 0, 100, 96), head: 'Effect %' },
+        { k: 'prio', name: 'Priority', num: true, w: 66, get: m => (r().u8[md(m) + 7] << 24) >> 24, cell: m => { const p = (r().u8[md(m) + 7] << 24) >> 24; return h('span', { class: p ? '' : 'dim' }, document.createTextNode(p > 0 ? '+' + p : p < 0 ? '−' + -p : '0')); } },
+        { k: 'eff', name: 'What it does', get: m => T(EFFECTS[r().u8[md(m)]] || '?'), cell: m => h('span', { class: 'dim' }, T(EFFECTS[r().u8[md(m)]] || '?')) },
+        { k: 'tm', name: 'Taught by', w: 118, get: m => (taught.get(m) || []).join(', '), sortv: m => (taught.get(m) || ['~']).join(',') },
+      ],
+    };
+    const t = DataTable.mount(el, def);
+    Frame.context([...DataTable.viewSwitch('moves'), DataTable.dv(), DataTable.lab('Type'),
+      ...DataTable.dots(types, TC, tType, i => { tType = i; render(root); }), DataTable.dv(),
+      DataTable.find(query, v => { query = v; t.refresh(); }), t.count, DataTable.dv(),
+      h('button', { onclick: () => { DataTable.peek('moves', 'card'); view = 'tm'; App.show('moves'); } }, T('TMs, HMs & tutors'))]);
   }
   function card(m) {
     const r = R(), it = info(m), rer = () => render(root), types = L().types;
@@ -107,5 +148,5 @@ const MovesTab = (() => {
       h('p', { class: 'muted' }, T('Which move each TM / HM teaches. Which Pokémon can use it is set on each Pokémon (Pokémon tab → Moves). HMs also open paths on the map (Cut, Surf, Strength…), so change them carefully.')), tms,
       h('h3', {}, '🎓 ' + T('Move tutors')), h('p', { class: 'muted' }, T('The moves the tutors around the region teach.')), tut);
   }
-  return { render, info, select: m => { sel = m; }, get sel() { return view === 'moves' ? sel : null; } };
+  return { render, info, select: m => { sel = m; view = 'moves'; DataTable.peek('moves', 'card'); }, get sel() { return view === 'moves' && DataTable.view('moves') === 'card' ? sel : null; } };
 })();

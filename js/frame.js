@@ -32,6 +32,9 @@ const Frame = (() => {
     hammer: '<svg class="i" viewBox="0 0 16 16"><path d="M8.5 4 10 2.5l3.5 3.5L12 7.5zM9.2 6.8 3 13"/></svg>',
     ok: '<svg class="i" viewBox="0 0 16 16"><path d="m3.5 8.5 3 3 6-7"/></svg>',
     cart: '<svg class="i" viewBox="0 0 16 16"><path d="M3 3h9.5l-1 6.5H4.5zM4.5 9.5 3.5 12.5h9"/><circle cx="5" cy="14" r=".6"/><circle cx="11" cy="14" r=".6"/></svg>',
+    table: '<svg class="i" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M2 6.5h12M2 9.8h12M6.5 3v10"/></svg>',
+    card: '<svg class="i" viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="11" height="11" rx="2"/><path d="M5 6h3M5 9h6M5 11h4"/></svg>',
+    tick: '<svg viewBox="0 0 12 12"><path d="m2.5 6.3 2.3 2.3 4.7-5"/></svg>',
     open: '<svg class="i" viewBox="0 0 16 16"><path d="M4 2.5h5.5L12 5v8.5H4z"/><path d="M9.5 2.5V5H12"/></svg>',
   };
   const icon = k => { const t = document.createElement('template'); t.innerHTML = I[k]; return t.content.firstChild; };
@@ -79,6 +82,7 @@ const Frame = (() => {
         h('button', { id: 'btnFile', class: 'file', onclick: () => menu() }, h('i', { id: 'fileDot' }), h('b', { id: 'romname' }), h('span', { id: 'gamename', class: 'gn' }), icon('dn')),
         h('button', { id: 'btnPlay', class: 'play needrom', disabled: true, onclick: () => App.play() }, icon('play'), h('span', { id: 'playLabel' }, playWord()))),
       h('div', { id: 'caption', class: 'fr-caption', hidden: true }, T('Every edit is in the game at once · History keeps every step')),
+      h('div', { id: 'ctxpill', class: 'fr-pill ctx', hidden: true }),
       h('div', { id: 'backbar', class: 'fr-back', hidden: true }),
       h('div', { id: 'guidepill', class: 'fr-pill bl' },
         h('button', { id: 'btnHelp', title: 'Open the user guide (PDF)' }, icon('help'), h('span', {}, T('Guide'))),
@@ -93,6 +97,16 @@ const Frame = (() => {
     });
     document.addEventListener('mousedown', e => { if (pop && !pop.contains(e.target) && !e.target.closest('#btnFile')) closePop(); }, true);
     update(true);
+  }
+
+  // ---------- the context pill: the view switch, filters and count of the place you are in (spec 2, 5.2) ----------
+  // context(null) hides it (App.show does that before every screen); a screen that has something to say calls
+  // context([...nodes]) while it draws
+  function context(nodes) {
+    const p = $('#ctxpill'); if (!p) return;
+    const on = !!(nodes && nodes.length && App.rom);
+    p.hidden = !on; document.body.classList.toggle('fr-ctx', on);
+    if (on) p.replaceChildren(...nodes.filter(x => x != null && x !== false)); else p.replaceChildren();
   }
 
   // ---------- keeping it in step with the editor ----------
@@ -483,6 +497,7 @@ const Frame = (() => {
 
   return {
     init, update, noteTab, areaOf, board, start, menu, closePop, settings, openSide, closeSide, toggleSide, scheduleCheck, runCheck, rememberRom, wires,
+    context, icon, txt,
     get side() { return side; }, get check() { return CK; }, AREAS, OUTSIDE,
     set autoCheck(v) { S.autoCheck = !!v; },
   };

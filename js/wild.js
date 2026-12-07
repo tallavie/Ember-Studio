@@ -104,18 +104,25 @@ const Wild = (() => {
     r.wptr(hd.off + K.off, r.writeNew(info));
   }
   // after History moved the game: the table is where the game points now
-  function reset() { refs.clear(); locks.clear(); }                 // another game: its own table, its own locks
+  function reset() { refs.clear(); locks.clear(); found = null; }   // another game: its own table, its own locks
   function sync() { for (const p of refs) { const v = rom().ptr(p); if (v >= 0) { App.game.offsets.wild = v; return; } } }
   function remove(g, n, kind) { const hd = headerFor(g, n); if (hd) rom().w32(hd.off + KINDS[kind].off, 0); }
-  // every area where a Pokémon appears: [{g, n, kind, pct, min, max}]
+  // every area where a Pokémon appears: [{g, n, kind, pct, min, max}]. One pass over the tables gives every Pokémon's
+  // areas, kept until the game changes (the boards ask for all 386 at once)
+  let found = null, foundAt = null;
   function whereFound(sp) {
-    const out = [];
-    for (const hd of headers()) for (const kind of Object.keys(KINDS)) {
-      const w = read(hd.g, hd.n, kind); if (!w) continue;
-      const e = toSimple(w.slots, kind).find(x => x.sp === sp);
-      if (e) out.push({ g: hd.g, n: hd.n, kind, pct: e.pct, min: e.min, max: e.max, rate: w.rate });
+    const at = App.romVersion + ':' + App.game.offsets.wild;
+    if (!found || foundAt !== at || found.rom !== App.rom) {
+      found = new Map(); found.rom = App.rom; foundAt = at;
+      for (const hd of headers()) for (const kind of Object.keys(KINDS)) {
+        const w = read(hd.g, hd.n, kind); if (!w) continue;
+        for (const e of toSimple(w.slots, kind)) {
+          let l = found.get(e.sp); if (!l) found.set(e.sp, l = []);
+          l.push({ g: hd.g, n: hd.n, kind, pct: e.pct, min: e.min, max: e.max, rate: w.rate });
+        }
+      }
     }
-    return out;
+    return (found.get(sp) || []).map(x => Object.assign({}, x));
   }
 
   // ---------- the simple editor for one area (used by the world view and the Pokémon card) ----------

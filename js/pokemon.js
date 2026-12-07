@@ -5,6 +5,7 @@
 
 const PokemonTab = (() => {
   let sel = 1, tab = 'basics', advanced = false, filter = '', view = 'mon', picKind = 'front', picShiny = false;
+  let home = 'mon';                    // the board to come back to from a place (Starters & gifts…): one Pokémon or all
   const GROWTH = ['Medium Fast', 'Erratic', 'Fluctuating', 'Medium Slow', 'Fast', 'Slow'];
   const EGG = ['(none)', 'Monster', 'Water 1', 'Bug', 'Flying', 'Field', 'Fairy', 'Grass', 'Human-Like', 'Water 3', 'Mineral', 'Amorphous', 'Water 2', 'Ditto', 'Dragon', 'Undiscovered'];
   const COLORS = ['Red', 'Blue', 'Yellow', 'Green', 'Black', 'Brown', 'Purple', 'Gray', 'White', 'Pink'];
@@ -239,6 +240,8 @@ const PokemonTab = (() => {
     if (O().baseStats < 0) { root.append(h('div', { class: 'panel' }, 'Base stats table not found in this ROM.')); return; }
     avgCache = null; preCache = null;
     if (DataTable.view('pokemon') === 'table') { table(root); return; }
+    if (view === 'mon' || view === 'all') home = view;
+    if (view === 'all' && typeof MonsBoard !== 'undefined') { MonsBoard.render(root, nav(root)); return; }
     if (view === 'mon' && typeof MonBoard !== 'undefined') { MonBoard.render(root, sel, nav(root)); return; }
     Frame.context([...DataTable.viewSwitch('pokemon', BOARD), DataTable.dv(), ...placeButtons(root)]);
     root.append(h('div', { class: 'cols mon2' }, listPanel(root), view === 'gifts' ? giftsPanel(root) : view === 'legends' ? Legends.panel(root, () => render(root)) : view === 'wizard' ? MonWizard.panel(root, sp => { if (sp) { sel = sp; view = 'mon'; } render(root); }) : card(root)));
@@ -250,16 +253,19 @@ const PokemonTab = (() => {
     go: s => { sel = s; view = 'mon'; render(root); },
     rerender: () => render(root),
     board: () => { toCard(); view = 'mon'; render(root); },
+    all: () => { toCard(); view = 'all'; render(root); },
     editor: (t, o = {}) => { toCard(); if (o.sp) sel = o.sp; view = 'editor'; if (t) tab = t; if (o.advanced) advanced = true; if (o.picKind) picKind = o.picKind; render(root); },
     table: () => { DataTable.setView('pokemon', 'table'); App.show('pokemon'); },
     places: k => { view = k; render(root); },
+    // the filters the table and the board of all share
+    type: () => tType, setType: i => { tType = i; }, find: () => filter, setFind: q => { filter = q; },
     placeButtons: () => placeButtons(root),
   });
   // the places of Cast › Pokémon that are not one Pokémon: on the context pill
   const placeButtons = root => [
-    h('button', { class: view === 'gifts' ? 'on' : '', onclick: () => { view = view === 'gifts' ? 'mon' : 'gifts'; render(root); } }, '🎁 Starters & gift Pokémon'),
-    h('button', { class: view === 'legends' ? 'on' : '', onclick: () => { view = view === 'legends' ? 'mon' : 'legends'; render(root); } }, '🐉 ' + T('Legendaries in the world')),
-    typeof MonWizard !== 'undefined' ? h('button', { class: view === 'wizard' ? 'on' : '', onclick: () => { view = view === 'wizard' ? 'mon' : 'wizard'; render(root); } }, '✨ ' + T('New Pokémon')) : null,
+    h('button', { class: view === 'gifts' ? 'on' : '', onclick: () => { view = view === 'gifts' ? home : 'gifts'; render(root); } }, '🎁 Starters & gift Pokémon'),
+    h('button', { class: view === 'legends' ? 'on' : '', onclick: () => { view = view === 'legends' ? home : 'legends'; render(root); } }, '🐉 ' + T('Legendaries in the world')),
+    typeof MonWizard !== 'undefined' ? h('button', { class: view === 'wizard' ? 'on' : '', onclick: () => { view = view === 'wizard' ? home : 'wizard'; render(root); } }, '✨ ' + T('New Pokémon')) : null,
   ];
   // ---------- Table view (spec 5.2, c1): every Pokémon in rows; stats and catch rate typed in place or changed many at once ----------
   let tType = -1;

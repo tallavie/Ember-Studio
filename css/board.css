@@ -430,3 +430,70 @@ svg.bd-pdg { width: 16px; height: 16px; color: var(--ink2); }
 html[dir=rtl] .bd-wadd { margin: 2px -8px 0 0; }
 .bd-wnote { font-size: 11.5px; color: var(--ink3); margin: 10px 0 0; }
 .bd-card:has(.bd-ws) { width: 340px; }
+
+/* ---------- Cast › Pokémon, all of them (b2): families in bands, icons at ×1, a callout where you point ---------- */
+.bd-all { color: var(--ink3); cursor: grab; user-select: none; }
+.bd-view.panning .bd-all { cursor: grabbing; }
+.bd-ab { margin-bottom: 16px; }
+.bd-abh { display: flex; align-items: baseline; gap: 10px; font-size: 12px; white-space: nowrap; padding-inline-start: 50px; margin-bottom: 10px; }
+.bd-abh b { color: var(--ink2); font-weight: 600; font-size: 12.5px; }
+.bd-abh::after { content: ""; flex: 0 0 120px; height: 1px; background: #262A2E; align-self: center; }
+.bd-abf { position: relative; display: flex; flex-wrap: wrap; column-gap: 14px; row-gap: 12px; padding-inline-start: 50px; }
+.bd-af { position: relative; display: flex; gap: 6px; border-radius: 10px; }
+.bd-af.on { box-shadow: 0 0 0 4px rgba(var(--acc-rgb), .05), 0 0 0 5.5px var(--acc); background: rgba(var(--acc-rgb), .05); }
+.bd-ai { position: relative; z-index: 1; width: 32px; height: 32px; cursor: pointer; }
+.bd-ai canvas { display: block; image-rendering: pixelated; }
+.bd-afl { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+html[dir=rtl] .bd-afl { transform: scaleX(-1); }
+.bd-afl path { fill: none; stroke: var(--acc); stroke-width: 1.5; opacity: .5; }
+.bd-atick { position: absolute; inset-inline-start: 0; width: 36px; text-align: end; font-size: 10px; color: #565C63; font-variant-numeric: tabular-nums; pointer-events: none; }
+.bd-awm { position: absolute; inset-inline-end: -7px; top: -9px; z-index: 2; width: 15px; height: 15px; border-radius: 50%; background: #3B2C12; box-shadow: 0 0 0 1px rgba(229,169,60,.6);
+  display: flex; align-items: center; justify-content: center; }
+.bd-awm svg { width: 9px; height: 9px; color: var(--warn); stroke-width: 2; }
+.bd-all.dim .bd-ai { opacity: .16; }
+.bd-all.dim .bd-ai.hit { opacity: 1; }
+.bd-all.dim .bd-afl path { opacity: .1; }
+.bd-all.dim .bd-afl path.hit { opacity: .8; }
+.bd-af:not(.on) .bd-awm { display: none; }
+.bd-anm { position: absolute; top: 34px; z-index: 1; font-size: 9.5px; font-weight: 600; letter-spacing: .04em; color: var(--ink); white-space: nowrap; line-height: 1; pointer-events: none; }
+.bd-anm small { font-weight: 500; color: var(--ink2); font-size: 9.5px; letter-spacing: 0; }
+.fr-pill.ctx .cnt:empty { display: none; }
+.fr-pill.ctx > button.dd svg { width: 12px; height: 12px; }
+/* the callout: the family under the pointer, a step closer; never in the way of the pointer */
+.bd-acall { position: absolute; z-index: 6; pointer-events: none; border-radius: 14px; background: var(--card); box-shadow: 0 0 0 1px var(--edge), 0 14px 40px rgba(0,0,0,.4);
+  padding: 14px 16px 12px; color: var(--ink2); width: max-content; max-width: 860px; }
+.bd-acall[hidden] { display: none; }
+.bd-acall::before { content: ""; position: absolute; inset-inline-start: var(--tip); top: -6px; width: 11px; height: 11px; background: var(--card); box-shadow: -1px -1px 0 0 var(--edge); transform: rotate(45deg); }
+html[dir=rtl] .bd-acall::before { inset-inline-start: auto; left: var(--tip); }
+.bd-acall.up::before { top: auto; bottom: -6px; box-shadow: 1px 1px 0 0 var(--edge); }
+.bd-acn, .bd-ace { display: flex; align-items: center; }
+.bd-ack { display: flex; flex-direction: column; gap: 8px; }
+.bd-ack.many { gap: 4px; }
+.bd-aca { position: relative; width: 64px; height: 24px; display: flex; align-items: center; justify-content: center; flex: none; }
+.bd-aca::before { content: ""; position: absolute; inset-inline-start: -10px; inset-inline-end: -10px; top: 11px; height: 2px; background: var(--acc); }
+.bd-ack.many .bd-aca::before { inset-inline-end: 0; }
+.bd-aca span { position: relative; height: 20px; border-radius: 10px; background: var(--card); box-shadow: 0 0 0 1.5px var(--acc); padding: 0 7px; font-size: 11px; display: flex; align-items: center; gap: 3px; white-space: nowrap; }
+.bd-aca b { color: var(--ink); font-weight: 600; }
+.bd-acm { width: 104px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.bd-acm .gr { width: 72px; height: 72px; border-radius: 12px; background: var(--card2, #17191C); box-shadow: 0 0 0 1px var(--edge); display: flex; align-items: center; justify-content: center; }
+.bd-acm.cur .gr { box-shadow: 0 0 0 1.5px var(--acc); }
+.bd-acm .gr canvas { width: 64px; height: 64px; image-rendering: pixelated; }
+.bd-acm .nm { margin-top: 7px; display: flex; flex-direction: column; align-items: center; gap: 1px; }
+.bd-acm .nm .g { font-size: 11px; color: var(--ink); font-weight: 600; letter-spacing: .04em; max-width: 104px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bd-acm .nm small, .bd-acm .tot { color: var(--ink3); font-size: 11px; font-variant-numeric: tabular-nums; }
+.bd-acm .t { display: flex; gap: 3px; justify-content: center; margin-top: 5px; }
+.bd-acm .tot { margin-top: 4px; }
+.bd-acm .tot b { color: var(--ink2); font-weight: 600; }
+.bd-aty { height: 17px; border-radius: 9px; padding: 0 7px; color: #fff; font-size: 9.5px; font-weight: 700; letter-spacing: .07em; display: inline-flex; align-items: center; direction: ltr; text-shadow: 0 1px 1px rgba(0,0,0,.3); }
+.bd-acm.sm { width: auto; flex-direction: row; gap: 10px; text-align: start; }
+.bd-acm.sm .gr { width: 48px; height: 48px; border-radius: 10px; }
+.bd-acm.sm .gr canvas { width: 44px; height: 44px; }
+.bd-acm.sm .tx { display: flex; flex-direction: column; align-items: flex-start; }
+.bd-acm.sm .nm { margin-top: 0; flex-direction: row; gap: 6px; align-items: baseline; }
+.bd-acm.sm .t { justify-content: flex-start; margin-top: 3px; }
+.bd-acm.sm .tot { display: none; }
+.bd-acall .ft { display: flex; align-items: center; gap: 12px; margin-top: 11px; padding-top: 10px; border-top: 1px solid var(--edge); font-size: 12px; white-space: nowrap; }
+.bd-acall .ft .w { color: #F2CE85; display: flex; align-items: center; gap: 5px; }
+.bd-acall .ft .w svg { width: 12px; height: 12px; color: var(--warn); }
+.bd-acall .ft .w .g { font-weight: 600; letter-spacing: .04em; }
+.bd-acall .ft .k { margin-inline-start: auto; color: var(--ink3); }

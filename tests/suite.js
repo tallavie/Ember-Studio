@@ -536,11 +536,54 @@ const TestSuite = (() => {
         $$('.bd-mem')[0].click(); await wait(200);
         assert(PokemonTab.sel === 4 && $('.bd-mem.on') && $('.bd-mem.on').dataset.sp === '4', 'the family opens the first of the line');
         $$('.bd-ladder .bd-step')[1].click(); await wait(200);
-        assert(DataTable.view('pokemon') === 'table' && $('.dt-scroll'), 'All Pokémon is the table');
+        assert($('.bd-all') && $$('.bd-ai').length > 300, 'All Pokémon is the board of all of them');
+        $('#ctxpill .seg button[data-view=table]').click(); await wait(200);
+        assert(DataTable.view('pokemon') === 'table' && $('.dt-scroll'), 'Table');
         $('#ctxpill .seg button[data-view=card]').click(); await wait(200);
-        assert($('.bd-view') && PokemonTab.sel === 4, 'Board again, the same Pokémon');
+        assert($('.bd-all'), 'Board again: all of them');
+        $$('.bd-ladder .bd-step')[2].click(); await wait(200);
+        assert($('.bd-node') && PokemonTab.sel === 4, 'Family: the same Pokémon');
       } finally { if (History.info().cur > st0) History.goTo(st0); DataTable.setView('pokemon', 'card'); App.show('home'); }
       return 'step, Undo, family, table';
+    });
+    await test('all Pokémon board: every Pokémon once, in its family and band; a type dims the rest; dragging over a Pokémon moves the board, a click opens its board and the ladder comes back to the same view; an evolution taken away regroups, Undo puts it back', async () => {
+      const st0 = History.info().cur, L = App.getLists().species, N = G().speciesCount, A = PokemonTab._api;
+      const by = n => { for (let s = 1; s < N; s++) if (L[s] === n) return s; return 0; };
+      const famOf = n => { const el = $('.bd-ai[data-sp="' + by(n) + '"]'), f = el && el.closest('.bd-af'); return f ? [...f.querySelectorAll('.bd-ai')].map(x => L[+x.dataset.sp]) : []; };
+      const press = async (el, dx) => { const r = el.getBoundingClientRect(), x = r.left + 16, y = r.top + 16, o = (a, b) => ({ bubbles: true, clientX: a, clientY: b, button: 0 });
+        el.dispatchEvent(new PointerEvent('pointerdown', o(x, y))); if (dx) window.dispatchEvent(new PointerEvent('pointermove', o(x + dx, y + dx)));
+        window.dispatchEvent(new PointerEvent('pointerup', o(x + dx, y + dx))); el.dispatchEvent(new MouseEvent('click', o(x + dx, y + dx))); await wait(250); };
+      const state = () => JSON.stringify(MonsBoard.board.state());
+      PokemonTab.select(6); App.show('pokemon'); await wait(200);
+      try {
+        $$('.bd-ladder .bd-step')[1].click(); await wait(300);
+        const ids = $$('.bd-ai').map(x => +x.dataset.sp), valid = []; for (let s = 1; s < N; s++) if (A.valid(s)) valid.push(s);
+        assert(ids.length === valid.length && new Set(ids).size === ids.length && valid.every(s => ids.includes(s)), 'every Pokémon once: ' + ids.length + ' of ' + valid.length);
+        const bands = $$('.bd-ab').map(b => b.querySelectorAll('.bd-af').length + '/' + b.querySelectorAll('.bd-ai').length);
+        assert($$('.bd-af').length === 202 && bands.join() === '78/170,51/83,73/133', 'families and bands: ' + $$('.bd-af').length + ' ' + bands);
+        assert(famOf('EEVEE').length === 6 && famOf('TYROGUE').length === 4 && famOf('WURMPLE').length === 5 && famOf('PICHU').join() === 'PICHU,PIKACHU,RAICHU', 'branching families are one family each');
+        assert($('.bd-ai[data-sp="' + by('PICHU') + '"]').closest('.bd-ab') === $('.bd-ab'), 'PICHU sits with PIKACHU in Kanto');
+        $('.bd-ai[data-sp="' + by('CHARMELEON') + '"]').dispatchEvent(new PointerEvent('pointerover', { bubbles: true })); await wait(30);
+        assert(!$('.bd-acall').hidden && $('.bd-acall').textContent.includes('CHARIZARD') && $$('.bd-af.on').length === 1, 'the callout of the family');
+        const fire = App.getLists().types.indexOf('FIRE');
+        $$('#ctxpill .td').find(d => d.title === 'FIRE').click(); await wait(100);
+        let n = 0; for (const s of valid) { const b = A.base(s); if (R().u8[b + 6] === fire || R().u8[b + 7] === fire) n++; }
+        assert($('.bd-all.dim') && $$('.bd-ai.hit').length === n && $('#ctxpill .tsel') && $$('.bd-anm').length > 0, 'a type: ' + $$('.bd-ai.hit').length + ' of ' + n);
+        $('#ctxpill .tsel').click(); await wait(100);
+        assert(!$('.bd-all.dim') && !$$('.bd-anm').length, 'the type off');
+        const s0 = state(); await press($('.bd-ai[data-sp="1"]'), 60);
+        assert(state() !== s0 && $('.bd-all'), 'dragging over a Pokémon moves the board');
+        const s1 = state(); await press($('.bd-ai[data-sp="' + by('ODDISH') + '"]'), 0);
+        assert($('.bd-node') && PokemonTab.sel === by('ODDISH'), 'a click opens its board');
+        $$('.bd-ladder .bd-step')[1].click(); await wait(300);
+        assert($('.bd-all') && state() === s1, 'All Pokémon again: the same view');
+        const sp = by('CHARMELEON'), f0 = $$('.bd-af').length;
+        History.step('test: no evolution', () => A.writeEvolutions(sp, [])); App.show('pokemon'); await wait(200);
+        assert($$('.bd-af').length === f0 + 1 && famOf('CHARIZARD').join() === 'CHARIZARD', 'CHARIZARD alone');
+        History.back(); await wait(200);
+        assert($$('.bd-af').length === f0 && famOf('CHARIZARD').length === 3 && state() === s1, 'Undo: the family again, the same view');
+      } finally { if (History.info().cur > st0) History.goTo(st0); App.show('home'); }
+      return '386 in 202 families, type, drag, click, Undo';
     });
     await test('trainer board: a level typed in place is one named step; the first move picked gives the team moves in one step, Undo brings back flags, count and party; add and order are one step each; a Pokémon opens its board', async () => {
       const A = TrainersTab._api, st0 = History.info().cur, raw = id => { const b = A.base(id); return [R().u8[b], R().u8[b + 32], R().r32(b + 36)].join(); };

@@ -275,16 +275,16 @@ const MonBoard = (() => {
     B.link(cFam, nd, 'relation', nd.style.getPropertyValue('--ring') || 'var(--acc)');
     B.view.append(Board.ladder([
       { name: 'Game', go: () => App.show('home') },
-      { name: 'All Pokémon', title: T('Every Pokémon in a table'), go: () => n.table() },
+      { name: 'All Pokémon', title: T('Every Pokémon of the game, in families'), go: () => n.all() },
       { name: 'Family', on: true },
       { name: 'Editor', title: T('Every field of this Pokémon'), go: () => n.editor() }], B));
     Board.show(B);
   }
   // the ladder over the table and under the full editor (no board under them, so no − and +); on: the stop lit
   const fixedLadder = (n, on) => h('div', { class: 'bd-ladder-fixed' }, Board.ladder([
-    { name: 'Game', go: () => App.show('home') }, { name: 'All Pokémon', on: on === 'All Pokémon', go: () => n.table() },
+    { name: 'Game', go: () => App.show('home') }, { name: 'All Pokémon', on: on === 'All Pokémon', title: on === 'All Pokémon' ? '' : T('Every Pokémon of the game, in families'), go: () => n.all() },
     { name: 'Family', title: on === 'All Pokémon' ? T('The board of the Pokémon you opened last') : '', go: () => n.board() },
     { name: 'Editor', on: on === 'Editor', go: () => n.editor() }], null));
 
-  return { render, fixedLadder, get board() { return B; } };
+  return { render, fixedLadder, short, get board() { return B; } };
 })();

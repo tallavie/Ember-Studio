@@ -187,5 +187,89 @@ const Board = (() => {
     return pop;
   }
 
-  return { create, card, ladder, chip, menu, closeMenu };
+  // ---------- values edited in place, on every board ----------
+  // A value is shown as text; a click turns it into a field. Enter or leaving keeps it, Tab keeps it and opens the next
+  // (o.next), Esc leaves. Keeping a changed value calls o.set, which writes the game and draws the board again; the value
+  // to open next is opened once the board is drawn (drawn()). Clicking another value while typing keeps this one and
+  // opens that one: one click, although the board under the pointer was drawn again.
+  const F = { next: null, root: null };
+  const ltr = s => '\u2066' + s + '\u2069';
+  function openKey(k) { const el = (F.root && F.root.isConnected ? F.root : document).querySelector('button[data-edit="' + k + '"]'); if (el) el.click(); }
+  const openSoon = k => setTimeout(() => openKey(k), 0);           // after the click or key that asked for it is over
+  const next = k => { F.next = k; };
+  function drawn(root) { F.root = root; if (F.next) { const k = F.next; F.next = null; openSoon(k); } }
+  // the value the pointer went to when a field lost the keyboard
+  const went = e => { const t = e.relatedTarget; return t && t.matches && t.matches('button[data-edit]') ? t.dataset.edit : null; };
+  // a number. o: { min, max, set(v, old), next(back) -> key, fmt(v), parse(text), cls, title }
+  function numEdit(key, value, o) {
+    const show = v => o.fmt ? o.fmt(v) : String(v);
+    const el = h('button', { class: 'bd-num' + (o.cls ? ' ' + o.cls : ''), type: 'button', 'data-edit': key, title: o.title || 'Click to change' }, txt(show(value)));
+    el.addEventListener('click', e => { e.stopPropagation(); open(); });
+    function open() {
+      const inp = h('input', { class: 'bd-in', type: 'text', inputmode: 'decimal', value: show(value), 'data-edit': key, spellcheck: 'false' });
+      inp.style.width = Math.max(4, String(show(o.max)).length + 2) + 'ch';
+      let done = false;
+      const finish = (keep, nxt) => {
+        if (done) return; done = true;
+        const raw = inp.value.trim().replace(',', '.'), v = o.parse ? o.parse(raw) : Math.round(+raw);
+        if (keep && raw !== '' && Number.isFinite(v)) {
+          const c = Math.max(o.min, Math.min(o.max, v));
+          if (c !== value) { F.next = nxt || null; o.set(c, value); return; }
+        }
+        if (inp.isConnected) inp.replaceWith(el);
+        if (nxt) openSoon(nxt);
+      };
+      inp.addEventListener('keydown', e => {
+        if (e.key === 'Enter') { e.preventDefault(); finish(true); }
+        else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(false); }
+        else if (e.key === 'Tab' && o.next) { e.preventDefault(); finish(true, o.next(e.shiftKey)); }
+      });
+      inp.addEventListener('blur', e => finish(true, went(e)));
+      el.replaceWith(inp); inp.focus(); inp.select();
+    }
+    return el;
+  }
+  // game text, shown as it is stored (o.show: how it reads), a field when clicked (o.lines: a box for several lines;
+  // Ctrl+Enter keeps it). o: { set(text), max, lines, show, cls, title }
+  function textEdit(key, value, o) {
+    const el = h('button', { class: 'bd-txt' + (o.cls ? ' ' + o.cls : ''), type: 'button', 'data-edit': key, title: o.title || 'Click to change', dir: o.lines ? 'auto' : null }, h('bdi', { dir: 'auto' }, txt((o.show ? o.show(value) : value) || '—')));
+    el.addEventListener('click', e => {
+      e.stopPropagation();
+      const inp = o.lines ? h('textarea', { class: 'bd-in bd-area', dir: 'auto', rows: o.lines, spellcheck: 'false' }) : h('input', { class: 'bd-in bd-tin', dir: 'auto', spellcheck: 'false', maxlength: o.max || 40 });
+      inp.value = value;
+      const count = o.max ? h('small', { class: 'bd-count' }) : null, upd = () => { if (count) count.textContent = ltr(inp.value.length + '/' + o.max); };
+      let done = false;
+      const finish = (keep, nxt) => {
+        if (done) return; done = true;
+        if (keep && inp.value !== value) { F.next = nxt || null; o.set(inp.value); return; }
+        if (wrap.isConnected) wrap.replaceWith(el);
+        if (nxt) openSoon(nxt);
+      };
+      inp.addEventListener('input', upd);
+      inp.addEventListener('keydown', e => {
+        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(false); }
+        else if (e.key === 'Enter' && (!o.lines || e.ctrlKey)) { e.preventDefault(); finish(true); }
+      });
+      inp.addEventListener('blur', e => finish(true, went(e)));
+      const wrap = h('span', { class: 'bd-tedit' }, inp, count || ''); upd();
+      el.replaceWith(wrap); inp.focus(); inp.select();
+    });
+    return el;
+  }
+
+  // ---------- one board per place ----------
+  // keeper(): a place's board; open() draws a new one, keeping where the last one looked when it shows the same thing
+  // (an edit, Undo, coming back); show() then looks there (or fits everything) and opens the value asked for
+  function keeper() {
+    let B = null, cur = null, rom = null;
+    return {
+      open(host, id, o) { const keep = B && cur === id && rom === App.rom ? B.state() : null; B = create(host, Object.assign({ pad }, o)); cur = id; rom = App.rom; B.kept = keep; return B; },
+      get board() { return B; },
+    };
+  }
+  function show(B) { if (B.kept) B.setState(B.kept); else B.fit(null); drawn(B.world); }
+  // the room the frame's pills take: the top pills (and the context pill), the ladder at the bottom
+  const pad = () => ({ t: parseFloat(getComputedStyle(document.body).getPropertyValue('--fr-top')) || 76, b: 64 });
+
+  return { create, card, ladder, chip, menu, closeMenu, numEdit, textEdit, openKey, next, drawn, keeper, show, pad };
 })();

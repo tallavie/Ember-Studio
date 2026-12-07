@@ -14,7 +14,8 @@ const MonBoard = (() => {
   const DOWN = '<svg class="i" viewBox="0 0 16 16"><path d="m4.5 6.5 3.5 3.5 3.5-3.5"/></svg>';
   const LEVEL_METHODS = [4, 8, 9, 10, 11, 12, 13, 14];
 
-  let B = null, cur = 0, rom = null, refocus = null, nav = null;   // the board, the Pokémon on it, the game it was drawn for, a field to open again
+  const P = Board.keeper();
+  let B = null, nav = null;                                        // the board of the Pokémon on it, how to go elsewhere
   const name = sp => L().species[sp] || '#' + sp;
   const lab = (sp, what) => 'Pokémon · ' + name(sp) + ': ' + what;
   // an edit: one History step with the Pokémon's name, then the board drawn again (it keeps where it was looking)
@@ -23,61 +24,7 @@ const MonBoard = (() => {
     nav.rerender();
   }
 
-  // a number shown as text; a click turns it into a field: Enter or leaving keeps it, Tab keeps it and opens the next, Esc leaves
-  function numEdit(key, value, o) {
-    const show = v => o.fmt ? o.fmt(v) : String(v);
-    const el = h('button', { class: 'bd-num' + (o.cls ? ' ' + o.cls : ''), type: 'button', 'data-edit': key, title: o.title || 'Click to change' }, txt(show(value)));
-    el.addEventListener('click', e => { e.stopPropagation(); open(); });
-    function open() {
-      const inp = h('input', { class: 'bd-in', type: 'text', inputmode: 'decimal', value: show(value), 'data-edit': key, spellcheck: 'false' });
-      inp.style.width = Math.max(4, String(show(o.max)).length + 2) + 'ch';
-      let done = false;
-      const finish = (keep, next) => {
-        if (done) return; done = true;
-        const raw = inp.value.trim().replace(',', '.'), v = o.parse ? o.parse(raw) : Math.round(+raw);
-        if (keep && raw !== '' && Number.isFinite(v)) {
-          const c = Math.max(o.min, Math.min(o.max, v));
-          if (c !== value) { refocus = next || null; o.set(c, value); return; }     // set() draws the board again, then `next` opens
-        }
-        inp.replaceWith(el);
-        if (next) openKey(next);
-      };
-      inp.addEventListener('keydown', e => {
-        if (e.key === 'Enter') { e.preventDefault(); finish(true); }
-        else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(false); }
-        else if (e.key === 'Tab' && o.next) { e.preventDefault(); finish(true, o.next(e.shiftKey)); }
-      });
-      inp.addEventListener('blur', () => finish(true));
-      el.replaceWith(inp); inp.focus(); inp.select();
-    }
-    return el;
-  }
-  const openKey = k => { const el = B && B.world.querySelector('button[data-edit="' + k + '"]'); if (el) el.click(); };
-  // game text shown as it is stored; a click turns it into a field (or a box for several lines)
-  function textEdit(key, value, o) {
-    const el = h('button', { class: 'bd-txt' + (o.cls ? ' ' + o.cls : ''), type: 'button', 'data-edit': key, title: o.title || 'Click to change', dir: o.lines ? 'auto' : null }, h('bdi', { dir: 'auto' }, txt((o.show ? o.show(value) : value) || '—')));
-    el.addEventListener('click', e => {
-      e.stopPropagation();
-      const inp = o.lines ? h('textarea', { class: 'bd-in bd-area', dir: 'auto', rows: o.lines, spellcheck: 'false' }) : h('input', { class: 'bd-in bd-tin', dir: 'auto', spellcheck: 'false', maxlength: o.max || 40 });
-      inp.value = value;
-      const count = o.max ? h('small', { class: 'bd-count' }) : null, upd = () => { if (count) count.textContent = ltr(inp.value.length + '/' + o.max); };
-      let done = false;
-      const finish = keep => {
-        if (done) return; done = true;
-        if (keep && inp.value !== value) { o.set(inp.value); return; }
-        wrap.replaceWith(el);
-      };
-      inp.addEventListener('input', upd);
-      inp.addEventListener('keydown', e => {
-        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(false); }
-        else if (e.key === 'Enter' && (!o.lines || e.ctrlKey)) { e.preventDefault(); finish(true); }
-      });
-      inp.addEventListener('blur', () => finish(true));
-      const wrap = h('span', { class: 'bd-tedit' }, inp, count || ''); upd();
-      el.replaceWith(wrap); inp.focus(); inp.select();
-    });
-    return el;
-  }
+  const numEdit = Board.numEdit, textEdit = Board.textEdit;
 
   // the colour of the Pokémon (spec 9: the focused node has a ring in its own colour): its most used lively colour
   function ringColour(m) {
@@ -196,7 +143,7 @@ const MonBoard = (() => {
     const add = h('button', { class: 'bd-add', type: 'button', disabled: !can }, Frame.icon('plus'), T('Add a move'));
     add.onclick = () => pick(add, 0, v => {
       const lvl = ls.length ? Math.min(100, ls[ls.length - 1].lvl) : 1;
-      refocus = 'mv' + ls.length;                                     // the new move is the last one: its level opens to be typed
+      Board.next('mv' + ls.length);                                   // the new move is the last one: its level opens to be typed
       save(Tf('{move} added', { move: mv[v] }), [...ls, { lvl, move: v }]);
     });
     const tms = O().tmCompat >= 0 ? (() => { let n = 0; for (let i = 0; i < 58; i++) n += A().tmBit(sp, i); return n; })() : 0;
@@ -321,17 +268,13 @@ const MonBoard = (() => {
     return inp;
   }
 
-  // the room the frame's pills take: the top pills (and the context pill), the ladder at the bottom
-  const pad = () => ({ t: parseFloat(getComputedStyle(document.body).getPropertyValue('--fr-top')) || 76, b: 64 });
-
   // draw the board of Pokémon sp in root. n: { go(sp), rerender(), editor(tab, o), table(), places(kind), placeButtons() }
   function render(root, sp, n) {
     nav = n;
-    const keep = B && cur === sp && rom === App.rom ? B.state() : null;
     Board.closeMenu();
     Frame.context([...DataTable.viewSwitch('pokemon', { card: 'Board', icon: 'board' }), DataTable.dv(), finder(), DataTable.dv(), ...n.placeButtons()]);
     const host = h('div', { class: 'bd-host' }); root.append(host);
-    B = Board.create(host, { pad }); cur = sp; rom = App.rom;
+    B = P.open(host, sp);
     // warnings pinned to the card that causes them
     const ws = A().warnings(sp, true), at = k => ws.filter(w => w.at === k).map(w => w.msg);
     const nd = node(sp); B.put(nd, 0, 0);
@@ -349,8 +292,7 @@ const MonBoard = (() => {
       { name: 'All Pokémon', title: T('Every Pokémon in a table'), go: () => n.table() },
       { name: 'Family', on: true },
       { name: 'Editor', title: T('Every field of this Pokémon'), go: () => n.editor() }], B));
-    if (keep) B.setState(keep); else B.fit(null);
-    if (refocus) { const k = refocus; refocus = null; openKey(k); }
+    Board.show(B);
   }
   // the ladder over the table and under the full editor (no board under them, so no − and +); on: the stop lit
   const fixedLadder = (n, on) => h('div', { class: 'bd-ladder-fixed' }, Board.ladder([
@@ -358,5 +300,5 @@ const MonBoard = (() => {
     { name: 'Family', title: on === 'All Pokémon' ? T('The board of the Pokémon you opened last') : '', go: () => n.board() },
     { name: 'Editor', on: on === 'Editor', go: () => n.editor() }], null));
 
-  return { render, fixedLadder, get board() { return B; }, _test: { openKey } };
+  return { render, fixedLadder, get board() { return B; } };
 })();

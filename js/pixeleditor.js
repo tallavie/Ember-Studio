@@ -319,7 +319,7 @@ function PixelEditor(opts) {
   let keysOn = false;
   function onKey(e) {
     if (!el.isConnected) { document.removeEventListener('keydown', onKey); keysOn = false; if (PE_ACTIVE === api) PE_ACTIVE = null; return; }
-    if (PE_ACTIVE !== api || e.defaultPrevented || !(hover || el.contains(document.activeElement))) return;   // only while the mouse is over it (or it has the focus)
+    if (PE_ACTIVE !== api || e.defaultPrevented || !(BENCH || hover || el.contains(document.activeElement))) return;   // only while the mouse is over it (or it has the focus); a workbench has only this editor
     const t = e.target, tag = t && t.tagName;
     if (tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable) || (tag === 'INPUT' && !['range', 'checkbox', 'radio', 'button', 'file'].includes(t.type))) return;
     if (document.querySelector('.modal-back')) return;
@@ -355,6 +355,21 @@ function PixelEditor(opts) {
     replace: 'Click a colour in the picture: every pixel of that colour becomes the chosen colour.',
   };
   const bar = h('div', { class: 'pe-bar' }), tip = h('div', { class: 'muted pe-tip' });
+  // layout 'bench' (js/workbench.js): the tools become a labelled tray, the options a card; the page places the parts
+  const BENCH = opts.layout === 'bench', optsEl = h('div', { class: 'pe-opts-card' });
+  const SVG = {
+    pen: '<path d="M3 13l.8-3.2L10.5 3a1.4 1.4 0 0 1 2 2L5.8 11.7z"/><path d="M9.5 4l2.5 2.5"/>',
+    eraser: '<path d="M6.5 13.5h7"/><path d="M2.8 9.6 8.6 3.8a1.4 1.4 0 0 1 2 0l2.6 2.6a1.4 1.4 0 0 1 0 2l-5 5H5.4L2.8 10.8a.9.9 0 0 1 0-1.2z"/>',
+    fill: '<path d="M3 8.5 7.5 4l4.5 4.5-4.5 4.5z"/><path d="M5.5 2l2 2"/><path d="M13.3 11.5c0 .9-.6 1.5-1.3 1.5s-1.3-.6-1.3-1.5.8-1.8 1.3-2.5c.5.7 1.3 1.6 1.3 2.5z"/>',
+    pick: '<path d="M9.5 3.5l3 3"/><path d="M11 2.5a1.4 1.4 0 0 1 2 2l-1 1-2-2z"/><path d="M10 5.5 4 11.5l-1 2.5 2.5-1 6-6"/>',
+    line: '<path d="M3.5 12.5l9-9"/>', rect: '<rect x="3" y="4" width="10" height="8" rx="1"/>', ellipse: '<ellipse cx="8" cy="8" rx="5.5" ry="4.2"/>',
+    select: '<path d="M3 5V3h2M11 3h2v2M13 11v2h-2M5 13H3v-2M7.5 3h1M7.5 13h1M3 7.5v1M13 7.5v1"/>',
+    replace: '<path d="M3 6.5A5 5 0 0 1 12 5l1 1"/><path d="M13 3v3h-3"/><path d="M13 9.5A5 5 0 0 1 4 11l-1-1"/><path d="M3 13v-3h3"/>',
+    flip: '<path d="M8 2.5v11"/><path d="M5.5 5 2.5 8l3 3z"/><path d="M10.5 5l3 3-3 3z"/>', flipv: '<path d="M2.5 8h11"/><path d="M5 5.5 8 2.5l3 3z"/><path d="M5 10.5l3 3 3-3z"/>',
+    turn: '<path d="M12.5 8A4.5 4.5 0 1 1 8 3.5h2"/><path d="M8.5 1.5l2 2-2 2"/>',
+    undo: '<path d="M5.5 3.5 2.5 6.5l3 3"/><path d="M2.5 6.5h7a4 4 0 0 1 0 8H7"/>', redo: '<path d="m10.5 3.5 3 3-3 3"/><path d="M13.5 6.5h-7a4 4 0 0 0 0 8H9"/>',
+  };
+  const svgI = k => { const t = document.createElement('template'); t.innerHTML = '<svg class="i" viewBox="0 0 16 16">' + (SVG[k] || '') + '</svg>'; return t.content.firstChild; };
   const setZoom = z => { zoom = Math.max(1, Math.min(24, z)); zoomIn.value = zoom; draw(); };
   const setSize = s => { size = Math.max(1, Math.min(3, s)); buildBar(); };
   function setTool(t, keepSel) {
@@ -366,6 +381,7 @@ function PixelEditor(opts) {
     const tb = (t, icon, name, key) => h('button', { class: 'pe-tool' + (tool === t ? ' sel' : ''), 'data-tool': t, title: T(name) + ' (' + key + ')', onclick: () => setTool(t) }, icon + ' ' + T(name));
     const shown = TOOLS.filter(([t]) => advanced || BASIC.includes(t));
     if (!shown.some(([t]) => t === tool)) tool = 'pen';
+    if (BENCH) { benchBar(shown); return; }
     bar.replaceChildren(
       h('div', { class: 'row wrap pe-tools' }, ...shown.map(a => tb(...a)),
         h('span', { class: 'pe-sep' }),
@@ -390,7 +406,26 @@ function PixelEditor(opts) {
     tip.textContent = T(TIPS[tool] || '') + (advanced ? '  ' + T('Keys: B pen, E eraser, G fill, I pick, L line, U rectangle, O ellipse, M select, R replace, [ ] size, Ctrl+Z / Ctrl+Y undo / redo, Ctrl+wheel zoom.') : '');
   }
 
-  const el = h('div', { class: 'pixeleditor', tabindex: 0 }, bar, swatches, h('div', { class: 'pe-scroll' }, wrap), tip);
+  // the tray: tools with their names, the whole-picture actions, undo / redo; the options and files go to a card
+  function benchBar(shown) {
+    const tb = (t, name, key, fn) => h('button', { class: tool === t ? 'on' : '', 'data-tool': t, title: T(name) + (key ? ' (' + key + ')' : ''), onclick: fn || (() => setTool(t)) }, svgI(t), h('span', {}, T(name)));
+    bar.replaceChildren(...shown.map(([t, , name, key]) => tb(t, name, key)),
+      h('div', { class: 'tsep' }), h('div', { class: 'cap' }, T('Whole picture')),
+      tb('flip', 'Flip', '', () => transform('h')), advanced ? tb('flipv', 'Flip upside down', '', () => transform('v')) : '',
+      advanced ? tb('turn', 'Turn 90°', '', () => transform('r')) : '',
+      h('div', { class: 'tsep' }), tb('undo', 'Undo', 'Ctrl+Z', doUndo), tb('redo', 'Redo', 'Ctrl+Y', doRedo));
+    optsEl.replaceChildren(
+      advanced && ['pen', 'eraser'].includes(tool) ? h('div', { class: 'pe-orow' }, h('span', {}, T('Size')), h('span', { class: 'row', style: { gap: '4px' } }, ...[1, 2, 3].map(s => h('button', { class: 'pe-size' + (size === s ? ' sel' : ''), onclick: () => setSize(s) }, String(s))))) : '',
+      advanced && tool === 'pen' && size === 1 ? h('label', { class: 'pe-orow', title: T('Removes the extra corner pixel when drawing a diagonal line by hand') }, h('span', {}, T('Clean lines')), h('input', { type: 'checkbox', checked: clean, onchange: e => { clean = e.target.checked; } })) : '',
+      advanced && (tool === 'rect' || tool === 'ellipse') ? h('label', { class: 'pe-orow' }, h('span', {}, T('Filled')), h('input', { type: 'checkbox', checked: filled, onchange: e => { filled = e.target.checked; } })) : '',
+      h('div', { class: 'pe-orow' }, h('span', {}, T('Zoom')), zoomIn),
+      h('label', { class: 'pe-orow' }, h('span', {}, T('Grid')), h('input', { type: 'checkbox', checked: grid, onchange: e => { grid = e.target.checked; drawOver(); } })),
+      h('div', { class: 'pe-orow' }, CLEAR ? h('button', { class: 'fr-btn', title: T('The colour around the picture becomes transparent'), onclick: removeBackground }, T('Remove background')) : h('span'),
+        h('button', { class: 'fr-btn', onclick: () => { advanced = !advanced; try { localStorage.setItem('ember-pe-advanced', advanced ? '1' : '0'); } catch (e) { /* private mode */ } buildBar(); } }, advanced ? T('Fewer tools') : T('More tools'))));
+    tip.textContent = T(TIPS[tool] || '');
+  }
+  const scroll = h('div', { class: 'pe-scroll' }, wrap);
+  const el = BENCH ? h('div', { class: 'pixeleditor pe-bench', tabindex: 0 }, scroll, info) : h('div', { class: 'pixeleditor', tabindex: 0 }, bar, swatches, scroll, tip);
   let hover = false;
   el.addEventListener('pointerenter', () => { hover = true; activate(); });
   el.addEventListener('pointerleave', () => { hover = false; });
@@ -414,6 +449,7 @@ function PixelEditor(opts) {
 
   const api = {
     el, get px() { return px; }, get pal() { return pal; },
+    parts: { bar, swatches, tip, opts: optsEl, info }, exportPNG,
     setPal(p) { pal = p.slice(); changed(); drawSw(); }, importPNG, redraw: () => changed(),
     setPx(p) { px = p; float = base = sel = null; undo.length = redo.length = 0; changed(); }, setGhost(g) { ghost = g; draw(); },
     onDraw(fn) { onCommit.push(fn); },                 // after each finished change
@@ -429,6 +465,7 @@ function PixelEditor(opts) {
     get canUndo() { return undo.length; }, get canRedo() { return redo.length; }, get advanced() { return advanced; },
   };
   buildBar(); draw(); drawSw();
+  if (BENCH) activate();
   return api;
 }
 

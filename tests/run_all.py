@@ -25,7 +25,7 @@ FR_CRC = '84EE4776'
 def crc(path): return '%08X' % (zlib.crc32(open(path, 'rb').read()) & 0xFFFFFFFF)
 
 
-def browser(rom, langs):
+def browser(rom, langs, grep=None):
     rows, steps = [], []
     srv = subprocess.Popen([sys.executable, '-X', 'utf8', os.path.join(APP, 'ember', 'server.py'), str(PORT)])
     time.sleep(2)
@@ -33,7 +33,7 @@ def browser(rom, langs):
         for lang in langs:
             edge = Edge(CDP_PORT)
             try:
-                q = urllib.parse.urlencode({'testsuite': 1, 'lang': lang, 'rom': rom, 'out': OUT})
+                q = urllib.parse.urlencode(dict({'testsuite': 1, 'lang': lang, 'rom': rom, 'out': OUT}, **({'grep': grep, 'part': 'A'} if grep else {})))
                 edge.cmd('Page.navigate', url='http://127.0.0.1:%d/index.html?%s' % (PORT, q))
                 done = edge.wait_for('window.__testDone ? JSON.stringify(window.__testDone) : null', timeout=1200, every=1)
                 if not done: rows.append(('browser ' + lang, False, 0, 'the suite did not finish')); continue
@@ -115,6 +115,7 @@ def kl():
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--rom'); ap.add_argument('--only'); ap.add_argument('--lang', default='both'); ap.add_argument('--step')
+    ap.add_argument('--grep', help='browser tests: run only the ones whose name matches this (a JS regular expression)')
     a = ap.parse_args()
     rom = a.rom or server.load_settings().get('roms', {}).get(FR_CRC)
     if not rom or not os.path.isfile(rom): sys.exit('FireRed (US) v1.1 not found: pass --rom')
@@ -127,7 +128,7 @@ def main():
     rows, t0 = [], time.time()
     steps = []
     if a.only in (None, 'browser', 'steps'):
-        print('browser tests...'); r, steps = browser(rom, langs if a.only != 'steps' else ['en']); rows += r if a.only != 'steps' else []
+        print('browser tests...'); r, steps = browser(rom, langs if a.only != 'steps' else ['en'], a.grep); rows += r if a.only != 'steps' else []
     if a.only in (None, 'steps'):
         print('story steps in mGBA...'); rows += play_steps(steps) if steps else [('steps', False, 0, 'no step ROMs (the English browser run makes them)')]
     if a.only in (None, 'exe'):

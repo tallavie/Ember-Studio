@@ -10,7 +10,7 @@
 const TestSuite = (() => {
   const wait = ms => new Promise(r => setTimeout(r, ms));
   const results = [], errors = [];
-  let lang = 'en', out = '', baseRom = '';
+  let lang = 'en', out = '', baseRom = '', only = null;      // only: ?grep=… runs just the tests whose name matches (and the ROM loading)
 
   // ---------- capturing problems ----------
   window.addEventListener('error', e => errors.push('error: ' + e.message));
@@ -22,6 +22,7 @@ const TestSuite = (() => {
   if (typeof HackScan !== 'undefined') HackScan.cache.on = false;   // every test reads the ROM again, never a kept result
 
   async function test(name, fn) {
+    if (only && !only.test(name) && name !== 'load the base ROM') return;
     const t0 = performance.now(); errors.length = 0;
     let ok = true, msg = '';
     try { const r = await fn(); if (r) msg = String(r); } catch (e) { ok = false; msg = e.message || String(e); console.warn(name, e); }
@@ -439,6 +440,27 @@ const TestSuite = (() => {
       DataTable.setView('items', 'card'); App.show('home');
       return 'POTION ' + v + ' → 65535 → ' + v;
     });
+    // the workbench (js/workbench.js) with the pixel editor in it (js/pixelbench.js): a Pokémon picture opens it
+    await test('workbench: a stroke on a Pokémon picture is in the game at once as one History step; Undo keeps the bench open, Esc closes it', async () => {
+      const at = G().offsets.frontPics + 6 * 8, p0 = R().ptr(at), st = History.info().cur;
+      const dot = (x, y) => { const d = LZ.decompress(R().u8, R().ptr(at)).data, b = d[((y >> 3) * 8 + (x >> 3)) * 32 + (y & 7) * 4 + ((x & 7) >> 1)]; return x & 1 ? b >> 4 : b & 15; };
+      const was = dot(10, 10);
+      PokemonTab.select(6); App.show('pokemon'); await wait(30);
+      PokemonTab.bench(6, 'front', false); await wait(50);
+      try {
+        assert(Workbench.on && $$('.wb-tray button').length >= 10 && $$('.pb-pic').length === 4 && $$('.wb-card').length >= 3, 'the bench is open');
+        const B = PE_ACTIVE; B.color = was === 1 ? 2 : 1; B.stroke([[10, 10], [30, 20]]); await wait(30);
+        assert(History.info().cur === st + 1, 'one step: ' + (History.info().cur - st));
+        assert(/CHARIZARD/.test(History.list()[st].label), 'the step names the Pokémon: ' + History.list()[st].label);
+        assert(dot(10, 10) === B.color && B.px[10 * 64 + 10] === B.color, 'the dot is in the game: ' + dot(10, 10));
+        History.back(); await wait(50);
+        assert(Workbench.on && History.info().cur === st, 'Undo keeps the bench open: ' + Workbench.on + ', ' + (History.info().cur - st));
+        assert(R().ptr(at) === p0 && dot(10, 10) === was && PE_ACTIVE.px[10 * 64 + 10] === was, 'Undo put the picture back');
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await wait(50);
+        assert(!Workbench.on && App.tab === 'pokemon' && $('#main').textContent.includes('CHARIZARD'), 'Esc went back to the Pokémon');
+      } finally { Workbench.close(true); if (History.info().cur > st) History.goTo(st); App.show('home'); }
+      return 'CHARIZARD front: a stroke, Undo, Esc';
+    });
     await test('search: hovering a result keeps the row (so a mouse click lands), the click opens the Pokémon at the top', async () => {
       const was = App.tab; Search.open(); const inp = $('.sr-input'); inp.value = 'mew'; inp.oninput();
       const rows = $$('.sr-row'), mew = rows.find(x => x.querySelector('.sr-title').textContent === 'MEW');
@@ -779,6 +801,7 @@ const TestSuite = (() => {
 
   async function run(q) {
     lang = q.get('lang') || 'en'; out = q.get('out'); baseRom = q.get('rom');
+    if (q.get('grep')) only = new RegExp(q.get('grep'), 'i');
     try {
       if (q.get('part') !== 'B') await partA();
       if (q.get('part') !== 'A') await partB();

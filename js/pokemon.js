@@ -101,10 +101,16 @@ const PokemonTab = (() => {
 
   // ---------- pictures ----------
   const picture = (sp, kind, shiny) => Graphics.monInfo(sp, kind, shiny);
+  // blocks this editor wrote for pictures and colours (nobody else points at them): when a picture grows again, the
+  // block it leaves is given back (0xFF), so drawing stroke after stroke in the workbench does not eat the free space
+  const mine = { rom: null, set: new Set() };
   function saveLZ(entry, raw, tableBase) {
     const r = rom(), old = r.ptr(entry), d = old >= 0 ? LZ.decompress(r.u8, old) : null, data = LZ.compress(raw);
+    if (mine.rom !== r) { mine.rom = r; mine.set.clear(); }
     let shared = false; for (let i = 0; i < N(); i++) { const e = tableBase + i * 8; if (e !== entry && r.ptr(e) === old) { shared = true; break; } }
-    if (shared || !d) r.wptr(entry, r.writeNew(data)); else r.replaceData(old, d.srcLen, data, [entry]);
+    if (shared || !d) { const n = r.writeNew(data); r.wptr(entry, n); mine.set.add(n); return; }
+    const n = r.replaceData(old, d.srcLen, data, [entry], mine.set.has(old));
+    if (n !== old) { mine.set.delete(old); mine.set.add(n); }
   }
   // Emerald: a front picture holds both animation frames (64x128). frame2: pixels, 'copy' (= the new frame 1) or 'keep' (default)
   function savePicture(sp, kind, px, frame2 = 'keep') {
@@ -438,51 +444,75 @@ const PokemonTab = (() => {
     const cell = (k, sh, label) => {
       const m = picture(sp, k, sh), cv = m ? spriteCanvas(m.px, m.pal, 64, 64, 1.5) : '';
       thumbs[k + sh] = { m, cv };
-      return h('div', { class: 'piccell' + (picKind === k && picShiny === sh ? ' sel' : ''), onclick: () => { picKind = k; picShiny = sh; rerender(); } }, cv, h('div', {}, label));
+      return h('div', { class: 'piccell' + (picKind === k && picShiny === sh ? ' sel' : ''), 'data-pic': k + (sh ? 'S' : ''), title: 'Draw on it in the workbench', onclick: () => { picKind = k; picShiny = sh; bench(sp, k, sh); } }, cv, h('div', {}, label));
     };
     const iconCv = ic ? iconCanvas(sp, 64) : null, pv = h('div', {}, battlePreview(sp));
     out.append(h('div', { class: 'row wrap', style: { alignItems: 'flex-start', gap: '16px' } },
       h('div', {}, h('h4', {}, 'In battle' + (picShiny ? ' (shiny)' : '')), pv),
-      h('div', {}, h('h4', {}, 'Pictures (click one to edit it)'),
+      h('div', {}, h('h4', {}, 'Pictures (click one to draw on it)'),
         h('div', { class: 'row wrap' }, cell('front', false, 'Front'), cell('back', false, 'Back'), cell('front', true, 'Shiny front'), cell('back', true, 'Shiny back'),
           ic ? h('div', { class: 'piccell' + (picKind === 'icon' ? ' sel' : ''), onclick: () => { picKind = 'icon'; rerender(); } }, iconCv, h('div', {}, 'Menu icon')) : ''))));
     if (picKind === 'icon' && ic) { out.append(iconEditor(sp, ic, rerender, iconCv)); return out; }
-    const m = picture(sp, picKind, picShiny);
-    const ed = PixelEditor({ px: m.px.slice(0, 4096), w: 64, h: 64, pal: m.pal, transparent: true, ground: true, name: (L().species[sp] || sp) + '_' + picKind });
-    const unsaved = h('b', { class: 'warn', style: { display: 'none' } }, '● ' + T('Not saved yet'));
-    // while drawing: the battle preview and the pictures of the same colours follow (front and back share the colours)
-    ed.onChange(() => {
-      unsaved.style.display = '';
-      pv.replaceChildren(battlePreview(sp, { kind: picKind, shiny: picShiny, px: ed.px, pal: ed.pal }));
-      for (const k of ['front', 'back']) {
-        const t = thumbs[k + picShiny]; if (!t || !t.m || !t.cv) continue;
-        t.cv.getContext('2d').putImageData(Gfx.toImageData((k === picKind ? ed.px : t.m.px).subarray(0, 4096), 64, 64, ed.pal, true), 0, 0);
-      }
-    });
-    const imp = async file => {
-      try {
-        const newFront = picKind === 'front' && !picShiny;           // a new front may bring its own 15 colours
-        const res = await PixelImport.open(file, { w: 64, h: 64, pal: m.pal, transparent: true, allowNew: newFront, ground: true });
-        if (!res) return;
-        if (res.pal) {                                                 // its own colours: the back is recoloured to them; shiny = shifted colours
+    const pick = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: async e => { const fl = e.target.files[0]; e.target.value = ''; if (fl && await importPicture(sp, picKind, picShiny, fl)) rerender(); } });
+    out.append(h('div', { class: 'row wrap', style: { gap: '10px', marginTop: '12px' } },
+      h('button', { class: 'primary', onclick: () => bench(sp, picKind, picShiny) }, T('Draw on this picture')),
+      h('label', { class: 'btn' }, T('Import PNG (automatic)'), pick),
+      picShiny ? shinySlider(sp, rerender) : '',
+      h('span', { class: 'muted' }, T('Click a picture to draw on it. Every stroke is in the game at once (History keeps every step).'))));
+    return out;
+  }
+  // the shiny colours = the normal ones shifted round the colour wheel
+  function shinySlider(sp, done) {
+    return h('label', {}, T('Shiny = normal colours shifted by') + ' ', h('input', { type: 'range', min: -180, max: 180, value: 40, onchange: e => {
+      History.step('Pokémon · ' + (L().species[sp] || sp) + ': ' + T('Shiny colours'), () => savePalette(sp, true, hueShift(picture(sp, 'front', false).pal, +e.target.value)));
+      done();
+    } }));
+  }
+  // a picture file -> this picture, through the import window. A new normal front may bring its own 15 colours: the back
+  // is recoloured to them and a shiny set is made. -> true when something was written (one step in History)
+  async function importPicture(sp, kind, shiny, file) {
+    try {
+      const m = picture(sp, kind, shiny), newFront = kind === 'front' && !shiny;
+      const res = await PixelImport.open(file, { w: 64, h: 64, pal: m.pal, transparent: true, allowNew: newFront, ground: true });
+      if (!res) return false;
+      const label = 'Pokémon · ' + (L().species[sp] || sp) + ': ' + T('Import PNG');
+      if (res.pal) {
+        History.step(label, () => {
           const back = picture(sp, 'back', false);
           savePicture(sp, 'front', res.px, 'copy');                    // Emerald: a new picture, so its second frame starts the same
           savePicture(sp, 'back', remap(back.px.slice(0, 4096), back.pal, res.pal));
           savePalette(sp, false, res.pal); savePalette(sp, true, hueShift(res.pal, 40));
-          toast('New front picture (15 colours). The back was recoloured to its palette and a shiny palette was made (adjust it under "Shiny front").');
-        } else { savePicture(sp, picKind, res.px, 'copy'); toast('Imported with the Pokémon\'s current colours'); }
-        rerender();
-      } catch (x) { toast(x.message, 'err'); }
-    };
-    out.append(h('h4', {}, 'Edit: ' + (picShiny ? 'shiny ' : '') + picKind),
-      h('div', { class: 'row wrap' },
-        h('label', { class: 'btn primary' }, '🖼 Import PNG (automatic)', h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: e => { const fl = e.target.files[0]; e.target.value = ''; fl && imp(fl); } })),
-        h('button', { class: 'primary', onclick: () => { savePicture(sp, picKind, ed.px); savePalette(sp, picShiny, ed.pal); toast('Saved'); rerender(); } }, '💾 Save picture + colours'),
-        unsaved,
-        picShiny ? h('label', {}, 'Shiny = normal colours shifted by ', h('input', { type: 'range', min: -180, max: 180, value: 40, onchange: e => { savePalette(sp, true, hueShift(picture(sp, 'front', false).pal, +e.target.value)); rerender(); } }), '°') : '',
-        h('span', { class: 'muted' }, picKind === 'front' && !picShiny ? 'A new front picture gets its own 15 colours (the back is recoloured to match).' : 'Imports use the current colours (front and back share them).')),
-      ed.el);
-    return out;
+        });
+        toast(T('New front picture (15 colours). The back was recoloured to its palette and a shiny palette was made (adjust it under "Shiny front").'));
+      } else { History.step(label, () => savePicture(sp, kind, res.px, 'copy')); toast(T('Imported with the Pokémon\'s current colours')); }
+      return true;
+    } catch (x) { toast(x.message, 'err'); return false; }
+  }
+  // the pixel workbench for the four battle pictures (front, back, shiny front, shiny back)
+  function bench(sp, kind = 'front', shiny = false, back = 'Pokémon') {
+    const nm = L().species[sp] || '#' + sp;
+    const pic = (k, sh) => ({ k: k + (sh ? 'S' : ''), kind: k, set: sh ? 'shiny' : 'normal', ground: true,
+      label: sh ? (k === 'front' ? 'Shiny front' : 'Shiny back') : (k === 'front' ? 'Front' : 'Back'),
+      read: () => { const m = picture(sp, k, sh); return m && { px: m.px.slice(0, 4096), pal: m.pal, w: 64, h: 64 }; },
+      write: (px, pal) => { savePicture(sp, k, px); savePalette(sp, sh, pal); } });
+    const B = PixelBench.open({
+      back, file: nm, thing: { name: nm, pic: iconCanvas(sp, 24) },
+      pictures: [pic('front', false), pic('back', false), pic('front', true), pic('back', true)], cur: kind + (shiny ? 'S' : ''),
+      label: p => 'Pokémon · ' + nm + ': ' + T(p.label),
+      sets: [['normal', 'Normal'], ['shiny', 'Shiny']],
+      notes: [['First colour', 'see-through in the game'], ['Front and back', 'share these colours']],
+      importNote: '64 × 64, up to 15 colours and see-through. A new front picture recolours the back to match and makes a shiny set.',
+      stripNote: 'The four pictures of this Pokémon, at the size the game shows them',
+      importPNG: async p => { const f = await ImgTools.pick(); return f ? importPicture(sp, p.kind, p.set === 'shiny', f) : false; },
+      action: () => h('button', { class: 'wb-act', onclick: () => Tester.battle(sp) }, Frame.icon('play'), T('See it in a battle')),
+      side: (p, ed) => {
+        const pv = h('div', { class: 'pb-battle' }, battlePreview(sp, { kind: p.kind, shiny: p.set === 'shiny', px: ed.px, pal: ed.pal }));
+        ed.onChange(() => pv.replaceChildren(battlePreview(sp, { kind: p.kind, shiny: p.set === 'shiny', px: ed.px, pal: ed.pal })));
+        return [Workbench.card('In battle', '', pv), p.set === 'shiny' ? Workbench.card('Shiny colours', '', shinySlider(sp, () => B.reload())) : ''].filter(Boolean);
+      },
+      onClose: () => App.show(App.tab),
+    });
+    return B;
   }
   function iconEditor(sp, ic, rerender, iconCv) {
     const r = rom(), o = O();
@@ -582,6 +612,7 @@ const PokemonTab = (() => {
   return { render, select: s => { sel = s; view = 'mon'; toCard(); }, get sel() { return view === 'mon' && DataTable.view('pokemon') === 'card' ? sel : null; },
     legends: () => { view = 'legends'; toCard(); }, wizard: () => { view = 'wizard'; toCard(); }, iconCanvas, learnset, evolutions,
     // for scripts that build Pokémon (tools/kl): the same writes the tabs make
+    bench, importPicture,
     _api: { base, learnset, writeLearnset, evolutions, writeEvolutions, setName, savePicture, savePalette, icon, dexNum, dexEntry, trainersWith, tmBit,
       total, stageOf, averages, valid, preEvo, picture, hueShift, moveInfo, spriteCanvas, battlePreview, TYPE_COLORS, GROWTH, EGG, COLORS, STATS,
       reset: () => { avgCache = null; preCache = null; } } };

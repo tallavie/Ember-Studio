@@ -34,28 +34,19 @@ const Graphics = (() => {
     return rom.replaceData(oldPtr, oldLen, data, [entryLoc]);
   }
 
+  // the four battle pictures of one Pokémon; a click opens it in the pixel workbench (the same one as Cast › Pokémon)
   function renderMon(root) {
-    const L = App.getLists(), g = App.game;
-    const m = monInfo(monSel, monKind, monShiny);
-    const head = h('div', { class: 'panel row wrap' },
-      h('label', {}, 'Pokémon ', makeSelect(L.species, monSel, v => { monSel = v; render(root); })),
-      h('div', { class: 'tabs small' }, ...[['front', 'Front'], ['back', 'Back']].map(([k, n]) => h('button', { class: monKind === k ? 'sel' : '', onclick: () => { monKind = k; render(root); } }, n))),
-      h('label', {}, h('input', { type: 'checkbox', checked: monShiny, onchange: e => { monShiny = e.target.checked; render(root); } }), ' Shiny palette'));
-    root.append(head);
-    if (!m) { root.append(h('div', { class: 'panel' }, 'Sprite tables not found.')); return; }
-    const ed = PixelEditor({ px: m.px, w: m.w, h: m.h, pal: m.pal, transparent: true, name: L.species[monSel] + '_' + monKind });
-    const save = h('button', { class: 'primary', onclick: () => {
-      const o = g.offsets, tbl = monKind === 'front' ? o.frontPics : o.backPics, ptbl = monShiny ? o.shinyPals : o.pals;
-      const gNew = saveLZ(m.gEntry, m.gp, m.gLen, Gfx.pixelsToTiles(ed.px, m.w, m.h), tbl, g.speciesCount);
-      const pNew = saveLZ(m.pEntry, m.pp, m.pLen, Gfx.palBytes(ed.pal), ptbl, g.speciesCount);
-      toast('Sprite saved' + (gNew !== m.gp ? ' (graphics moved to ' + hex(gNew) + ')' : '') + (pNew !== m.pp ? ' (palette moved to ' + hex(pNew) + ')' : ''));
-      render(root);
-    } }, 'Save sprite + palette');
-    root.append(h('div', { class: 'panel' },
-      h('div', { class: 'row wrap' }, save,
-        h('label', { class: 'btn' }, 'Import with palette', h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: e => ed.importPNG(e.target.files[0], true) })),
-        h('span', { class: 'muted' }, `graphics ${hex(m.gp)} · palette ${hex(m.pp)} · ${m.w}×${m.h}. Color 0 is transparent. Front and back share the palette.`)),
-      ed.el));
+    const L = App.getLists();
+    root.append(h('div', { class: 'panel row wrap' }, h('label', {}, T('Pokémon') + ' ', makeSelect(L.species, monSel, v => { monSel = v; render(root); }))));
+    if (!monInfo(monSel, 'front', false)) { root.append(h('div', { class: 'panel' }, T('Sprite tables not found.'))); return; }
+    const cell = (k, sh, label) => {
+      const m = monInfo(monSel, k, sh); if (!m) return '';
+      const c = h('canvas', { class: 'pixel', width: 64, height: 64 }); c.style.width = '128px';
+      c.getContext('2d').putImageData(Gfx.toImageData(m.px.subarray(0, 4096), 64, 64, m.pal, true), 0, 0);
+      return h('button', { class: 'piccell', 'data-pic': k + (sh ? 'S' : ''), onclick: () => { monKind = k; monShiny = sh; PokemonTab.bench(monSel, k, sh, 'Graphics'); } }, c, h('div', {}, T(label)));
+    };
+    root.append(h('div', { class: 'panel' }, h('p', { class: 'muted' }, T('Click a picture to draw on it. Every stroke is in the game at once (History keeps every step).')),
+      h('div', { class: 'row wrap', style: { gap: '12px' } }, cell('front', false, 'Front'), cell('back', false, 'Back'), cell('front', true, 'Shiny front'), cell('back', true, 'Shiny back'))));
   }
 
   // ---------- LZ browser ----------

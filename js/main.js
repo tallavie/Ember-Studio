@@ -80,6 +80,7 @@ const App = {
     this.tab = tab;
     Frame.noteTab(tab); Frame.closePop(); Frame.context(null); Frame.update(true);
     if (typeof DataTable !== 'undefined') DataTable.leave(tab);
+    if (typeof Workbench !== 'undefined') Workbench.close(true);
     const root = $('#main');
     const lock = this.rom && this.locked(tab);
     if (lock) {
@@ -157,6 +158,7 @@ const App = {
     TextTab.reset(); Graphics.reset(); MusicTab.reset();
     if (typeof MapsTab !== 'undefined' && MapsTab.clearCaches) MapsTab.clearCaches();
     if (typeof WorldTab !== 'undefined' && WorldTab.refresh) WorldTab.refresh();
+    if (typeof Workbench !== 'undefined' && Workbench.on) { Workbench.refresh(); return; }   // the workbench stays open and reads the game again
     this.show(this.tab);
   },
   histUI() { Frame.update(); },

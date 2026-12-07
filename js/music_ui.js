@@ -116,10 +116,12 @@ const MusicTab = {
   // ---------- the workbench ----------
   draw() {
     const ui = this.ui; if (!ui || !this.song) return;
+    const sc = $('#mu-scroll'), keep = sc ? [sc.scrollLeft, sc.scrollTop] : null;
+    this.song.tracks.forEach(t => { if (!t.name) t.name = this.trackName(t); });
     ui.crumb.textContent = T('Song') + ' ' + this.song.index;
     this.drawTray(); this.drawStatus(); this.drawPlay();
     ui.stage.replaceChildren(h('div', { id: 'mu-import' }), this.tracksPanel(), h('div', { class: 'mu-cap' }), h('div', { class: 'mu-bottom' }));
-    this.drawCaption(); this.drawBottom();
+    this.drawCaption(); this.drawBottom(keep);
     this.layerCard(); this.songCard(); this.tracksCard(); this.fileCard();
   },
   drawTray() {
@@ -130,11 +132,12 @@ const MusicTab = {
   statusText(bar) {
     const s = this.song, len = Math.max(this.length(), 96), bars = Math.ceil(len / 96), tp = this.tempo(), lt = this.loopTick();
     return [bar ? Tf('bar {n} of {m}', { n: bar, m: bars }) : Tf('{n} bars', { n: bars }), (tp ? tp.args[0] * 2 : 150) + ' bpm', Synth.tempoMap(s).sec(len).toFixed(1) + ' s',
-      lt != null ? Tf('loops to bar {n}', { n: +(lt / 96 + 1).toFixed(2) }) : T('no loop')].join(' · ');
+      lt != null ? Tf('loops to bar {n}', { n: +(lt / 96 + 1).toFixed(2) }) : T('no loop')].map(x => '⁨' + x + '⁩').join(' · ');
   },
-  drawStatus(bar) { if (this.ui && this.song) Workbench.status(this.statusText(bar)); },
+  live() { return !!(this.ui && this.ui.stage.isConnected); },
+  drawStatus(bar) { if (this.live() && this.song) Workbench.status(this.statusText(bar)); },
   drawPlay() {
-    const b = this.ui && this.ui.play; if (!b) return;
+    const b = this.live() && this.ui.play; if (!b) return;
     const t = document.createElement('template'); t.innerHTML = this.src ? '<svg viewBox="0 0 10 10"><rect x="2" y="2" width="6" height="6"/></svg>' : '<svg viewBox="0 0 10 10"><path d="M2 1v8l7-4z"/></svg>';
     b.replaceChildren(t.content.firstChild, T(this.src ? 'Stop' : 'Play'));
   },
@@ -196,9 +199,9 @@ const MusicTab = {
       h('span', {}, Tf('{n} notes', { n: notes.length }) + (notes.length && !this.drums() ? ', ' + M4A.noteName(lo) + '–' + M4A.noteName(hi) : '') + ' · ' + T('the other layers in grey')));
   },
   drums() { const tr = this.song.tracks[this.sel], v = tr && tr.events.find(e => e.type === 'cmd' && e.op === 0xBD); return !!v && this.song.vg[v.args[0]][0] === 0x80; },
-  drawBottom() {
+  drawBottom(was) {
     const b = this.ui && this.ui.stage.querySelector('.mu-bottom'); if (!b) return;
-    const sc = $('#mu-scroll'), keep = sc ? [sc.scrollLeft, sc.scrollTop] : null;
+    const sc = $('#mu-scroll'), keep = was || (sc ? [sc.scrollLeft, sc.scrollTop] : null);
     if (this.view === 'events') { b.replaceChildren(this.tablePanel()); this.fillTable(); this.drawStrips(); }
     else if (this.view === 'instruments') { b.replaceChildren(this.instrumentPanel()); this.drawStrips(); }
     else {
@@ -538,7 +541,7 @@ const MusicTab = {
     return { L, R, tm, endSec };
   },
   play() {
-    this.stop();
+    this.stop(); if (!this.live()) return;
     Workbench.status(T('rendering…'));
     setTimeout(() => {
       const { L, R, tm, endSec } = this.mix(), ctx = this.ctx();
@@ -553,7 +556,7 @@ const MusicTab = {
       let lastBar = 0;
       const tick = () => {
         if (this.src !== src) return;
-        if (!this.ui || !this.ui.stage.isConnected) { this.stop(); return; }      // the workbench was closed: the song stops
+        if (!this.live()) { this.stop(); return; }                                  // the workbench was closed: the song stops
         let sec = ctx.currentTime - this.t0;
         if (loopS && sec > loopS[1]) sec = loopS[0] + (sec - loopS[0]) % (loopS[1] - loopS[0]);
         const t = tm.tick(sec);

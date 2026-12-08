@@ -2321,9 +2321,6 @@ Very frequent (~1 in 4 steps)
 YOUNG COUPLE
 YOUNGSTER
 YOUNGSTER מאמן חדש
-Z:\Projects\Pokemon Editor\projects\KacholLavan
-Z:\Projects\Pokemon Editor\projects\docs_en
-Z:\Projects\Pokemon Editor\projects\docs_he
 hero.png
 level 0 (transition)
 level 1 (water / surf)

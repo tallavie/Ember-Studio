@@ -1321,7 +1321,7 @@ From then on, you work on it like any other project.
 
 ## Build steps (advanced)
 
-A project can run its own **build steps**: Python scripts that run during the build and change the game further. The example game *Kachol-Lavan* uses one for its title screen and graphics. Steps are listed in `project.json`. Ember Studio runs them only when their files change, so builds stay fast.
+A project can run its own **build steps**: Python scripts that run during the build and change the game further. A game can use one, for example, for its title screen and graphics. Steps are listed in `project.json`. Ember Studio runs them only when their files change, so builds stay fast.
 
 # Troubleshooting
 

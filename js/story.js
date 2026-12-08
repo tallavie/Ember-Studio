@@ -127,7 +127,8 @@ const StoryTab = (() => {
   }
   function apply() {
     const s = story(), probs = problems(s);
-    if (probs.length) throw new Error(T('Fix these first:') + '\n• ' + probs.join('\n• '));
+    // what is still missing: a message for the person (e.user), not an error of the program
+    if (probs.length) throw Object.assign(new Error(T('Fix these first:') + '\n• ' + probs.join('\n• ')), { user: true });
     const r = R();
     undoPrevious(s);
     s.stageVar = s.stageVar || Script.freeVar();
@@ -427,7 +428,7 @@ const StoryTab = (() => {
       h('div', { class: 'row wrap' }, h('h2', {}, '📖 ' + T('Story')), h('span', { style: { flex: 1 } }),
         h('button', { class: 'primary', onclick: async () => {
           try { const res = apply(); toast(Tf('The story is in the game: {n} steps (story variable {v}). Save the project to keep it.', { n: res.steps, v: '0x' + res.stageVar.toString(16).toUpperCase() })); render(root); }
-          catch (e) { console.error(e); await ask(e.message, { ok: T('OK'), cancel: T('Close') }); }
+          catch (e) { if (!e.user) console.error(e); await ask(e.message, { ok: T('OK'), cancel: T('Close') }); }
         } }, '✨ ' + T('Apply the story to the game'))),
       h('p', { class: 'muted' }, T('The game\'s own story is in grey: open a moment to change what is said, what it gives or who you battle, to skip it, or to add your own steps right after it. Your steps happen in order, each one waits for the one before it.')),
       probs.length ? h('div', { class: 'warn' }, '⚠ ' + probs.length + ' ' + T('steps still need a place on the map')) : (s.applied ? h('div', { class: 'ok' }, '✓ ' + T('Applied') + ' ' + new Date(s.applied).toLocaleString() + (s.stageVar ? ' · ' + T('story variable') + ' 0x' + s.stageVar.toString(16).toUpperCase() : '')) : ''),

@@ -51,7 +51,8 @@ def shots(langs, names):
                 res = edge.cmd('Page.captureScreenshot', format='png', **({'clip': clip} if clip else {}))
                 open(os.path.join(d, name + '.png'), 'wb').write(base64.b64decode(res['data']))
                 print('  %s/%s' % (lang, name))
-            if lang != 'en': open(os.path.join(HERE, 'missing_' + lang + '.txt'), 'w', encoding='utf8').write('\n'.join(sorted(missing)))
+            # (a folder of this computer, like a recent project, is not a word to translate and stays out of the report)
+            if lang != 'en': open(os.path.join(HERE, 'missing_' + lang + '.txt'), 'w', encoding='utf8').write('\n'.join(sorted(m for m in missing if not re.match(r'^[A-Za-z]:[\\/]', m))))
     finally:
         edge.close(); srv.kill()
 

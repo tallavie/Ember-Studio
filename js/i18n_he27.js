@@ -30,4 +30,6 @@ Object.assign(I18N.dicts.he, {
   // the guide's History picture: the name of its snapshot
   'Before the gyms': 'לפני המכונים',
   'runs when var {v} = {n}': 'רץ כשהמשתנה {v} = {n}', 'World view (all connected maps)': 'תצוגת עולם (כל המפות המחוברות)',
+  // the new-map form of the world view: the name a new map gets when none is typed
+  'Name in the game': 'שם במשחק', 'NEW TOWN': 'עיר חדשה', 'NEW ROUTE': 'דרך חדשה',
 });

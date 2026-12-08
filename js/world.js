@@ -1249,7 +1249,7 @@ const WorldTab = (() => {
     const pool = freeSections(fly);
     if (!pool.length) throw new Error(fly ? 'No free Fly slot left (the 7 Sevii island towns are used)' : 'No free map-section (name) slot left');
     const sec = pool[0];
-    const name = (spec.name || '').trim() || (city ? 'עיר חדשה' : 'דרך חדשה');
+    const name = (spec.name || '').trim() || T(city ? 'NEW TOWN' : 'NEW ROUTE');      // in the program's language, like a new item
     r.wptr(secNameAt(sec), r.writeNew(Charmap.encode(name, { rtl: App.settings.rtl })));
     const OG = NEW().group, [PCG, PCN] = NEW().pcSrc, [MG, MN] = NEW().martSrc;      // the outdoor map group, the interiors to copy
     // layout (+ a new layout id)
@@ -1373,8 +1373,8 @@ const WorldTab = (() => {
         h('label', { class: 'field' }, 'Width', h('input', { type: 'number', value: P.w, onchange: e => { P.w = Math.max(4, +e.target.value); draw(); side(); } })),
         h('label', { class: 'field' }, 'Height', h('input', { type: 'number', value: P.h, onchange: e => { P.h = Math.max(4, +e.target.value); draw(); side(); } })),
         h('label', { class: 'field' }, 'Graphics like', srcSel)),
-      h('label', { class: 'field', style: { marginTop: '6px' } }, 'Name in the game (Hebrew)',
-        h('input', { dir: 'rtl', placeholder: P.type === 'city' ? 'שם העיר' : 'שם הדרך', value: P.name, style: { width: '100%' }, oninput: e => P.name = e.target.value })),
+      h('label', { class: 'field', style: { marginTop: '6px' } }, 'Name in the game',
+        h('input', { dir: 'auto', placeholder: T(P.type === 'city' ? 'NEW TOWN' : 'NEW ROUTE'), value: P.name, style: { width: '100%' }, oninput: e => P.name = e.target.value })),
       P.type === 'city' ? h('label', {}, h('input', { type: 'checkbox', checked: P.fly && flyFree > 0, disabled: !flyFree, onchange: e => P.fly = e.target.checked }),
         ' Fly point + Pokémon Center to return to (' + flyFree + ' free)' + (P.w < 16 || P.h < 13 ? ' · needs at least 16×13 for the Center and Mart' : '')) : '',
       h('div', { class: 'muted', style: { fontSize: '12px' } }, 'Free name slots: ' + secFree + '. The town map in the game is redrawn after creating.'),

@@ -399,14 +399,15 @@ The world view is the region step of **Maps & Wild**. Here you can see the shape
 
 ## What you can do here
 
-- **Navigate**: drag with the mouse to move around, and use the mouse wheel to zoom. The mini-map in the corner shows where you are.
+- **Navigate**: the mouse wheel zooms in and out. Drag with the middle button, or hold Space and drag, to move around. The mini-map in the corner shows where you are.
 - **🧭 General map management** (the first mode, and a button at the top of the side panel): click a map to select it, and drag it to move it anywhere. Connections to maps it moves away from are removed, and maps it touches after the move are connected. Ctrl+Z undoes it. A map that ends up connected to nothing stays where you put it, marked *not connected*.
+- **A new map**: drag a rectangle on the black area. A form opens in the side panel: **Type** (city or route), the size, **Graphics like** (the map whose look it takes) and **Name in the game** (left empty, it is *NEW TOWN* or *NEW ROUTE*). **Create map** makes it. A city of at least 16×13 blocks gets a Pokémon Center and a Mart, and in FireRed also a Fly point. A new map that touches a map is connected to it, with a path between them.
 - **The name tag** in the corner of every map moves the map when you drag it, in every mode, even while painting.
 - **Deselect** with Esc, a click on the empty area (in management mode), or *Deselect* in the right-click menu.
 - **Right click on a map** opens a menu with everything you can do with it: open the map (its board), select or deselect, paint, collision, people & doors, resize, connections, pick the block under the mouse, play from here, 📖 Story here, build the world from this map, and delete the map. Dragging with the right button still copies blocks.
 - **Select a map** by clicking it. The side panel shows its name, size and connections, plus **Open the map**, **📖 Story here** and the buttons of the tools.
 - **🖌 Paint** on any map. Painting works across the edges between maps.
-- **↔ Resize: drag an edge**: a thick yellow frame appears around the map. Drag an edge or a corner to make the map bigger or smaller, like a window.
+- **↔ Resize** (in the toolbar or the right-click menu) opens the map on the workbench, in a thick yellow frame. Drag an edge or a corner to make the map bigger or smaller, like a window. Shrinking stops at the nearest person, door or sign.
 - **🗑 Delete map** (right-click menu) removes all the map's connections, and the map leaves the world. It also leaves the game's map list only when it is the last map of its group and no door leads to it (for example a map you just made). Otherwise it stays in the list, because removing it from the middle would renumber the maps after it and break their doors. The question before deleting says which maps have doors to it.
 - **🔗 Connections** shows and edits which maps lead to which.
 - **🗺 Redraw town map** redraws the town map (the region map in the game) so that it follows your world.

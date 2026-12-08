@@ -1,8 +1,8 @@
 // Things › Items & shops: a shop as a board (spec 5.1, b7). The seller is the node; a coloured line runs to every item on
 // the shelf, in the order the shop shows them, each with its icon, how many shops sell it and its price typed in place
 // (a price belongs to the item, so it changes in every shop that sells it). Where the shop stands is on the start side,
-// the other shops under it. Every change is one History step named after the shop. The list of every shop with its
-// seller buttons stays in the full editor, the ladder's last stop.
+// the other shops under it. Every change is one History step named after the shop. All the shops are the ladder's stop
+// over it (js/shopsboard.js); the list of every shop with its seller buttons stays in the full editor, the last stop.
 'use strict';
 
 const ShopBoard = (() => {
@@ -165,14 +165,14 @@ const ShopBoard = (() => {
     for (const c of shelfEls) B.link(c, nd, 'relation', 'var(--blue, #5B8DEF)');
     B.view.append(Board.ladder([
       { name: 'Game', go: () => App.show('home') },
-      { name: 'All shops', off: true },
+      { name: 'All shops', title: T('Every shop of the game, by town'), go: () => n.shops() },
       { name: 'Shop', on: true },
       { name: 'Editor', title: T('Every shop in a list'), go: () => n.editor() }], B));
     Board.show(B);
   }
   const fixedLadder = n => h('div', { class: 'bd-ladder-fixed' }, Board.ladder([
-    { name: 'Game', go: () => App.show('home') }, { name: 'All shops', off: true },
+    { name: 'Game', go: () => App.show('home') }, { name: 'All shops', title: T('Every shop of the game, by town'), go: () => n.shops() },
     { name: 'Shop', go: () => n.board() }, { name: 'Editor', on: true }], null));
 
-  return { render, fixedLadder, title, get board() { return B; } };
+  return { render, fixedLadder, title, seller, get board() { return B; } };
 })();

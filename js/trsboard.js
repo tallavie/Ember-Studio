@@ -166,16 +166,7 @@ const TrsBoard = (() => {
     box.querySelectorAll('.bd-tt.on').forEach(x => x !== te && x.classList.remove('on'));
     te.classList.add('on'); call._t = te;
     fillCall(people[+te.dataset.p]); call.hidden = false;
-    // under the trainer (over them when the screen ends first), its arrow at the trainer's middle
-    const z = B.zoom, ar = box.getBoundingClientRect(), fr = te.getBoundingClientRect(), W = box.offsetWidth, cw = call.offsetWidth, ch = call.offsetHeight;
-    const mid = ((fr.left + fr.right) / 2 - ar.left) / z;
-    let x = B.rtl ? (fr.right - ar.left) / z + 6 - cw : (fr.left - ar.left) / z - 6;
-    x = Math.max(0, Math.min(W - cw, x));
-    const below = fr.bottom + (ch + 16) * z < innerHeight - 70;
-    const y = below ? (fr.bottom - ar.top) / z + 12 : (fr.top - ar.top) / z - 12 - ch;
-    Object.assign(call.style, { left: x + 'px', top: y + 'px' });
-    call.classList.toggle('up', !below);
-    call.style.setProperty('--tip', Math.max(14, Math.min(cw - 14, mid - x)) - 6 + 'px');
+    Board.callAt(B, box, call, te);   // under the trainer (over them when the screen ends first)
   }
   function hideCall() {
     if (!call) return;

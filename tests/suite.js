@@ -306,6 +306,54 @@ const TestSuite = (() => {
       } finally { A.setFilter(f0); App.show('home'); }
       return 'all trainers';
     });
+    await test('items and shops: the place opens on all the items, by pocket; the callout says where an item comes from; Highlight and Find; a click opens its card, the ladder comes back; all the shops in the story\'s order, Find by item, a click opens the shop', async () => {
+      const A = ItemsTab._api, find = v => { const f = $('#ctxpill .ctx-find'); f.value = v; f.dispatchEvent(new Event('input')); };
+      const press = (el, x = 8) => { const r = el.getBoundingClientRect(), o = { bubbles: true, clientX: r.left + x, clientY: r.top + x }; el.dispatchEvent(new PointerEvent('pointerdown', o)); el.dispatchEvent(new MouseEvent('click', o)); };
+      const step = name => $$('.bd-ladder .bd-step').find(x => x.textContent === T(name));
+      try {
+        ItemsTab.select(13); App.show('home'); await wait(200);
+        $('.gb-place[data-tab=items]').click(); await wait(500);
+        assert($('.bd-its') && ItemsTab.itemView === 'all' && ItemsTab.sel === null, 'the Game board opens all the items');
+        const heads = $$('.bd-its .bd-abh b').map(x => x.textContent);
+        assert(heads.join('|') === ['Items', 'Key items', 'Poké Balls', 'TMs & HMs', 'Berries'].map(x => T(x)).join('|'), 'the pockets in the bag\'s order: ' + heads.join(' | '));
+        assert($$('.bd-itt').length > 300 && $('.bd-tg[data-kind=med] .bd-itt[data-it="13"]') && $('.bd-tg[data-kind=stone] .bd-itt[data-it="95"]'), 'POTION with the medicine, FIRE STONE with the stones');
+        $('.bd-itt[data-it="262"]').dispatchEvent(new PointerEvent('pointerover', { bubbles: true })); await wait(50);
+        const c = $('.bd-icall:not([hidden])');
+        assert(c && c.textContent.includes('OLD ROD') && c.textContent.includes(T('Given on')) && c.textContent.includes('VERMILION CITY'), 'the callout: the OLD ROD is given in Vermilion');
+        $('.bd-itt[data-it="290"]').dispatchEvent(new PointerEvent('pointerover', { bubbles: true })); await wait(50);
+        assert($('.bd-icall:not([hidden])').textContent.includes('DRAGON CLAW'), 'TM02 teaches DRAGON CLAW');
+        $('#ctxpill button.dd').click(); await wait(50);
+        $$('.bd-menu .mi').find(x => x.textContent.includes(T('Sold in shops'))).click(); await wait(100);
+        const sold = new Set(A.shops().flatMap(s => s.items)).size;
+        assert($$('.bd-itt.hit').length === sold && $('.bd-itt[data-it="4"]').classList.contains('hit'), 'Sold in shops lights the ' + sold + ' items on a shelf');
+        $('#ctxpill button.dd').click(); await wait(50); $$('.bd-menu .mi')[0].click(); await wait(50);
+        find('potion'); await wait(50);
+        assert($$('.bd-itt.hit').map(x => x.dataset.it).join() === '13,20,21,22', 'Find: the four potions');
+        find(''); await wait(50);
+        const s0 = JSON.stringify(ItemsBoard.board.state());
+        press($('.bd-itt[data-it="13"]')); await wait(400);
+        assert(ItemsTab.sel === 13 && $('.tr-card') && step('Item').classList.contains('on'), 'a click opens its card, the ladder under it');
+        step('All items').click(); await wait(400);
+        assert(ItemsTab.itemView === 'all' && JSON.stringify(ItemsBoard.board.state()) === s0, 'the ladder comes back to all the items, where they were');
+        // all the shops
+        $$('#ctxpill button').find(x => x.textContent.trim() === T('Shops')).click(); await wait(400);
+        assert($('.bd-shs') && ItemsTab.shopView === 'all' && ItemsTab.selShop === null && $$('.bd-shc').length === A.shops().length, 'Show: Shops opens all the shops');
+        const towns = $$('.bd-shs .bd-tgh').map(x => x.textContent);
+        assert(towns[0] === 'VIRIDIAN CITY' && towns.indexOf('PEWTER CITY') === 1 && towns.indexOf('CELADON CITY') < towns.indexOf('FUCHSIA CITY'), 'the towns in the story\'s order: ' + towns.slice(0, 6).join(', '));
+        find('ultra ball'); await wait(50);
+        const hits = $$('.bd-shc.hit').map(x => +x.dataset.shop);
+        assert(hits.length && hits.length === A.shops().filter(s => s.items.includes(2)).length && $$('.bd-shc.hit .bd-shi:not(.dimi)').every(x => x.dataset.it === '2'), 'Find an item: the ' + hits.length + ' shops that sell it, the item lit on their shelves');
+        find(''); await wait(50);
+        const s1 = JSON.stringify(ShopsBoard.board.state());
+        press($('.bd-shc[data-shop="3"]'), 30); await wait(400);
+        assert(ItemsTab.selShop === 3 && $('.bd-node[data-shop="3"]'), 'a click opens the shop\'s board');
+        step('All shops').click(); await wait(400);
+        assert(ItemsTab.shopView === 'all' && JSON.stringify(ShopsBoard.board.state()) === s1, 'its ladder comes back to all the shops');
+        $$('#ctxpill button').find(x => x.textContent.trim() === T('Items')).click(); await wait(400);
+        assert(ItemsTab.itemView === 'all' && $('.bd-its'), 'Show: Items comes back to all the items');
+      } finally { try { find(''); } catch (e) { /* */ } App.show('home'); }
+      return 'all items, all shops';
+    });
     await test('History panel: a workbench and a board make room for it, the ladder sits in the middle of what is left; its edge drags, double-click gives the usual width', async () => {
       const rtl = getComputedStyle(document.body).direction === 'rtl', side = () => $('#sidepanel').getBoundingClientRect();
       const beside = el => { const r = el.getBoundingClientRect(); return rtl ? r.left >= side().right - 1 : r.right <= side().left + 1; };

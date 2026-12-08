@@ -131,7 +131,8 @@ const Frame = (() => {
   // second stop); links, Search and chips open one thing with select() + App.show and are not changed by this
   function enter(k) {
     const top = { pokemon: () => typeof PokemonTab !== 'undefined' && PokemonTab.top && PokemonTab.top(),
-      trainers: () => typeof TrainersTab !== 'undefined' && TrainersTab.top && TrainersTab.top() }[k];
+      trainers: () => typeof TrainersTab !== 'undefined' && TrainersTab.top && TrainersTab.top(),
+      items: () => typeof ItemsTab !== 'undefined' && ItemsTab.top && ItemsTab.top() }[k];
     if (top) top();
     App.show(k);
   }

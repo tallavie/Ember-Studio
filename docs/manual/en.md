@@ -940,17 +940,33 @@ The **📈 Difficulty along the story** chart shows every trainer as a point: ho
 
 # Items and shops
 
-**Things › Items & shops** opens on the items: the list on the side and the card of the chosen item. The place's pill has three things:
+**Things › Items & shops** opens on **all items**. Click an item to open its **card**. The place's pill has:
 
-- **Card** or **Table** (see *Tables*);
-- **Items**, **Shops** and **Gym badges**;
-- a search box.
+- **Board** or **Table** (see *Tables*);
+- **Show**: **Items**, **Shops** and **Gym badges**;
+- **Highlight** and a search box.
 
-![Items](img/en/items.png)
+## All items
+
+The place opens here, and the **All items** step of the ladder comes back here: every item of the game on one board, by its icon.
+
+![The board of all items](img/en/items-all.png)
+
+- **The bands** are the pockets of the bag, in the bag's order. The **Items** pocket is in groups: medicine, in battle, evolution stones, held by Pokémon, and other items.
+- **Point at an item** to see it closer: its price, its description, what it does (for a TM, the move it teaches) and where it comes from: the towns whose shops sell it, the maps it lies on (with how many are hidden) and the maps where a script gives it. Click it to open its card.
+- **Highlight** lights up the items sold in shops, lying on the maps, given in the story, or none of these, and dims the rest. An item in *None of these* may still come from somewhere the program can't read, such as a prize, a berry tree or what a wild Pokémon holds.
+- **Search** finds an item by its name or number. Enter opens the first one.
+- **⋯** has the full editor (every item in a list) and the kinds of **new item** (see *New items*).
+
+## An item
+
+![An item](img/en/items.png)
+
+The card of one item, with the list of all items on the side. **All items** on the ladder goes back to the board.
 
 For each item:
 
-- **Name**, **price** and **description**, where it is sold and where it lies on the maps.
+- **Name**, **price** and **description**, where it is sold, where it lies on the maps and where it is given in the story.
 - **Pocket** (items, key items, Poké Balls, TMs, berries).
 
 ## ✨ What it does
@@ -988,11 +1004,21 @@ New Poké Balls and new berries are not possible: the game recognises them by th
 
 **Gym badges** (in the place's pill) holds the pictures of the eight badges on the trainer card, 16×16 each (FireRed). Draw on them or import a picture. The badges share one palette of 16 colours and use only five of them, so there is room for colour: an imported picture takes colours no other badge uses, and the others stay as they are.
 
-## Shops
+## All shops
 
-![Shops](img/en/shops.png)
+**Show › Shops** opens **all shops**: every shop of the game on one board, in groups by town.
 
-**Shops** shows every shop in the game, each Poké Mart counter and each special shop, as a board.
+![The board of all shops](img/en/shops-all.png)
+
+- **The towns** come in the story's order (FireRed and Emerald; in other games, from the cheapest shelf to the dearest). A town with more than one shop, like a department store, has a numbered card for each counter.
+- **A shop's card** shows its seller and its shelf, in the order the shop shows it. Point at an item to see it closer. Click a shop to open its board.
+- **Search** finds the shops of a town, or the shops that sell an item: the item lights up on their shelves.
+
+## A shop
+
+![A shop](img/en/shops.png)
+
+Every shop, each Poké Mart counter and each special shop, has a board. **All shops** on the ladder goes back to all of them.
 
 **In the middle** is the shop's clerk, named after the town.
 

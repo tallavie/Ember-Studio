@@ -16,7 +16,7 @@ PROJECTS = {'he': os.path.join(ROOT, 'projects', 'docs_he'), 'en': os.path.join(
 SHOTS = ['home', 'wizard-basics', 'wizard-starters', 'wizard-gyms', 'game-board', 'game-menu', 'settings', 'history', 'check', 'search', 'mon-table',
          'world', 'map-board', 'map-bench', 'map-collision', 'map-objects', 'object-trainer', 'object-item', 'object-blocks', 'sprite-gallery', 'world-wild', 'tiles',
          'story-board', 'story', 'story-choice', 'story-add', 'block-palette', 'story-original', 'story-flow', 'story-place', 'scene',
-         'pokemon', 'mon-all', 'gifts', 'legends', 'trainers', 'trainers-all', 'items', 'item-icon', 'shops', 'moves', 'move-card', 'tms', 'text', 'hebrew', 'graphics', 'pixel-bench',
+         'pokemon', 'mon-all', 'gifts', 'legends', 'trainers', 'trainers-all', 'items-all', 'items', 'item-icon', 'shops-all', 'shops', 'moves', 'move-card', 'tms', 'text', 'hebrew', 'graphics', 'pixel-bench',
          'character', 'music', 'doctor', 'emulator']
 TITLES = {'he': 'Ember Studio – מדריך למשתמש', 'en': 'Ember Studio – User Guide'}
 OUT = {'he': os.path.join(APP, 'docs', 'Ember-Studio-Guide-he.pdf'), 'en': os.path.join(APP, 'docs', 'Ember-Studio-Guide-en.pdf')}

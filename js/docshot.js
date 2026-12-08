@@ -73,11 +73,16 @@ const DocShot = (() => {
     trainers: async () => { TrainersTab.select(414); App.show('trainers'); await wait(800); return null; },
     // the board of all trainers (the ladder's step up from one trainer)
     'trainers-all': async () => { TrainersTab.select(414); App.show('trainers'); await wait(300); document.querySelectorAll('.bd-ladder .bd-step')[1].click(); await wait(900); return null; },
-    items: async () => { App.show('items'); await wait(500); return null; },
-    'item-icon': async () => { App.show('items'); await wait(400); const b = [...document.querySelectorAll('.tr-item')].find(x => /ULTRA|אולטרה/i.test(x.textContent)); if (b) b.click(); await wait(400); const d = document.querySelector('.tr-card details.tr-sec'); if (d) { d.open = true; d.style.scrollMarginTop = '120px'; d.scrollIntoView(); } await wait(300); return null; },
+    // all the items, POTION pointed at (its callout: what it does, the towns that sell it)
+    'items-all': async () => { ItemsTab.top(); App.show('items'); await wait(700); const te = document.querySelector('.bd-itt[data-it="13"]'); if (te) te.dispatchEvent(new PointerEvent('pointerover', { bubbles: true })); await wait(300); return null; },
+    items: async () => { ItemsTab.select(13); App.show('items'); await wait(500); return null; },
+    'item-icon': async () => { ItemsTab.select(2); App.show('items'); await wait(400); const d = document.querySelector('.tr-card details.tr-sec'); if (d) { d.open = true; d.style.scrollMarginTop = '120px'; d.scrollIntoView(); } await wait(300); return null; },
     legends: async () => { App.show('pokemon'); await wait(300); const b = $b('Legendaries in the world'); if (b) b.click(); await wait(500); const l = [...document.querySelectorAll('.leg-list .monrow')].find(x => /LUGIA|לוגיה/i.test(x.textContent)); if (l) l.click(); await wait(500); return null; },
     // the Shops button of the Items screen (the area pill's "Items & shops" has the word too)
-    shops: async () => { App.show('items'); await wait(300); const b = [...document.querySelectorAll('#main button')].find(x => x.textContent.trim().endsWith(T('Shops'))); if (b) b.click(); await wait(500); return null; },
+    // all the shops, the POKé BALL on the first shelf pointed at
+    'shops-all': async () => { ItemsTab.top(); App.show('items'); await wait(400); const b = [...document.querySelectorAll('#ctxpill button')].find(x => x.textContent.trim() === T('Shops')); if (b) b.click(); await wait(700);
+      const ie = document.querySelector('.bd-shc .bd-shi[data-it="4"]'); if (ie) ie.dispatchEvent(new PointerEvent('pointerover', { bubbles: true })); await wait(300); return null; },
+    shops: async () => { ItemsTab.selectShop(0); App.show('items'); await wait(500); return null; },
     moves: async () => { DataTable.setView('moves', 'table'); App.show('moves'); await wait(600); return null; },
     'move-card': async () => { MovesTab.select(53); App.show('moves'); await wait(500); return null; },
     tms: async () => { App.show('moves'); await wait(300); const b = $b('TMs, HMs & tutors'); if (b) b.click(); await wait(400); return null; },

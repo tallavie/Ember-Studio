@@ -558,3 +558,37 @@ html[dir=rtl] .bd-acall::before { inset-inline-start: auto; left: var(--tip); }
 .bd-tct .m { display: flex; flex-direction: column; align-items: center; gap: 1px; width: 40px; }
 .bd-tct .m canvas { width: 32px; height: 32px; image-rendering: pixelated; }
 .bd-tct small { font-size: 10px; color: var(--ink2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* ---------- all the items (js/itemsboard.js): an icon per item, in groups, in bands by pocket ---------- */
+.bd-its .bd-tgf { gap: 4px; }
+.bd-itt { width: 42px; height: 42px; }
+.bd-itt canvas, .bd-itt .it-ic { width: 36px !important; height: 36px; image-rendering: pixelated; pointer-events: none; }
+/* the callout of an item (also on all the shops): icon, pocket, name, price; its words; where it comes from */
+.bd-icall { width: 320px; }
+.bd-icall .bd-tch .gr { width: 60px; height: 60px; }
+.bd-icall .bd-tch .gr canvas { width: 48px !important; height: 48px; image-rendering: pixelated; }
+.bd-icall .bd-tch .tx { gap: 3px; }
+.bd-icd { margin-top: 10px; font-size: 11.5px; line-height: 1.45; color: var(--ink2); }
+.bd-ics { margin-top: 6px; font-size: 11px; line-height: 1.45; color: var(--ink3); }
+.bd-icws { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--edge); display: flex; flex-direction: column; gap: 5px; }
+.bd-icw { display: flex; gap: 8px; font-size: 11.5px; line-height: 1.4; color: var(--ink2); }
+.bd-icw .lab { flex: none; width: 70px; font-size: 10.5px; color: var(--ink3); padding-top: 1px; }
+.bd-icw .v { min-width: 0; }
+.bd-icw.none { color: var(--ink3); }
+/* ---------- all the shops (js/shopsboard.js): a card per shop (its seller, its shelf), in groups by town ---------- */
+.bd-shs .bd-tgf { gap: 10px; }
+.bd-shc { width: 184px; padding: 10px 10px 9px; border-radius: 12px; background: var(--card2, #17191C); box-shadow: 0 0 0 1px var(--edge); cursor: pointer;
+  display: flex; flex-direction: column; gap: 8px; }
+.bd-shc.on { box-shadow: 0 0 0 2px var(--acc); }
+.bd-shc .hd { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.bd-shc .sl { width: 22px; height: 32px; display: flex; align-items: flex-end; justify-content: center; flex: none; overflow: hidden; }
+.bd-shc .sl canvas { image-rendering: pixelated; pointer-events: none; }
+.bd-shc .tx { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.bd-shc .g { font-size: 11.5px; font-weight: 600; letter-spacing: .04em; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bd-shc small { font-size: 10.5px; color: var(--ink3); }
+.bd-shc .sf { display: grid; grid-template-columns: repeat(6, 26px); gap: 2px; }
+.bd-shi { width: 26px; height: 26px; border-radius: 6px; display: flex; align-items: center; justify-content: center; }
+.bd-shi canvas { image-rendering: pixelated; pointer-events: none; }
+.bd-shi.on { background: rgba(var(--acc-rgb), .16); box-shadow: 0 0 0 1px var(--acc); }
+.bd-shs.dim .bd-shc { opacity: .18; }
+.bd-shs.dim .bd-shc.hit { opacity: 1; }
+.bd-shc .bd-shi.dimi { opacity: .22; }

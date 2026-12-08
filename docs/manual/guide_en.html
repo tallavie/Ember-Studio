@@ -138,11 +138,14 @@ blockquote { margin: 10px 0; padding: 6px 12px; background: #fff7e6; border-inli
 </ul>
 </li>
 <li><a href="#items-and-shops">Items and shops</a><ul>
+<li><a href="#all-items">All items</a></li>
+<li><a href="#an-item">An item</a></li>
 <li><a href="#what-it-does">✨ What it does</a></li>
 <li><a href="#how-it-looks">🎨 How it looks</a></li>
 <li><a href="#new-items">➕ New items</a></li>
 <li><a href="#gym-badges">🏅 Gym badges</a></li>
-<li><a href="#shops">Shops</a></li>
+<li><a href="#all-shops">All shops</a></li>
+<li><a href="#a-shop">A shop</a></li>
 </ul>
 </li>
 <li><a href="#moves">Moves</a><ul>
@@ -1190,16 +1193,28 @@ python editor/ember/app.py         # the same window as the EXE (pip install pyw
 <li><strong>All trainers on the map… %</strong> makes all the trainers of a map stronger or weaker by a percentage.</li>
 </ul>
 <h1 id="items-and-shops">Items and shops</h1>
-<p><strong>Things › Items &amp; shops</strong> opens on the items: the list on the side and the card of the chosen item. The place's pill has three things:</p>
+<p><strong>Things › Items &amp; shops</strong> opens on <strong>all items</strong>. Click an item to open its <strong>card</strong>. The place's pill has:</p>
 <ul>
-<li><strong>Card</strong> or <strong>Table</strong> (see <em>Tables</em>);</li>
-<li><strong>Items</strong>, <strong>Shops</strong> and <strong>Gym badges</strong>;</li>
-<li>a search box.</li>
+<li><strong>Board</strong> or <strong>Table</strong> (see <em>Tables</em>);</li>
+<li><strong>Show</strong>: <strong>Items</strong>, <strong>Shops</strong> and <strong>Gym badges</strong>;</li>
+<li><strong>Highlight</strong> and a search box.</li>
 </ul>
-<figure><img src="img/en/items.png" alt="Items"><figcaption>Items</figcaption></figure>
+<h2 id="all-items">All items</h2>
+<p>The place opens here, and the <strong>All items</strong> step of the ladder comes back here: every item of the game on one board, by its icon.</p>
+<figure><img src="img/en/items-all.png" alt="The board of all items"><figcaption>The board of all items</figcaption></figure>
+<ul>
+<li><strong>The bands</strong> are the pockets of the bag, in the bag's order. The <strong>Items</strong> pocket is in groups: medicine, in battle, evolution stones, held by Pokémon, and other items.</li>
+<li><strong>Point at an item</strong> to see it closer: its price, its description, what it does (for a TM, the move it teaches) and where it comes from: the towns whose shops sell it, the maps it lies on (with how many are hidden) and the maps where a script gives it. Click it to open its card.</li>
+<li><strong>Highlight</strong> lights up the items sold in shops, lying on the maps, given in the story, or none of these, and dims the rest. An item in <em>None of these</em> may still come from somewhere the program can't read, such as a prize, a berry tree or what a wild Pokémon holds.</li>
+<li><strong>Search</strong> finds an item by its name or number. Enter opens the first one.</li>
+<li><strong>⋯</strong> has the full editor (every item in a list) and the kinds of <strong>new item</strong> (see <em>New items</em>).</li>
+</ul>
+<h2 id="an-item">An item</h2>
+<figure><img src="img/en/items.png" alt="An item"><figcaption>An item</figcaption></figure>
+<p>The card of one item, with the list of all items on the side. <strong>All items</strong> on the ladder goes back to the board.</p>
 <p>For each item:</p>
 <ul>
-<li><strong>Name</strong>, <strong>price</strong> and <strong>description</strong>, where it is sold and where it lies on the maps.</li>
+<li><strong>Name</strong>, <strong>price</strong> and <strong>description</strong>, where it is sold, where it lies on the maps and where it is given in the story.</li>
 <li><strong>Pocket</strong> (items, key items, Poké Balls, TMs, berries).</li>
 </ul>
 <h2 id="what-it-does">✨ What it does</h2>
@@ -1228,9 +1243,17 @@ python editor/ember/app.py         # the same window as the EXE (pip install pyw
 <p>New Poké Balls and new berries are not possible: the game recognises them by their number.</p>
 <h2 id="gym-badges">🏅 Gym badges</h2>
 <p><strong>Gym badges</strong> (in the place's pill) holds the pictures of the eight badges on the trainer card, 16×16 each (FireRed). Draw on them or import a picture. The badges share one palette of 16 colours and use only five of them, so there is room for colour: an imported picture takes colours no other badge uses, and the others stay as they are.</p>
-<h2 id="shops">Shops</h2>
-<figure><img src="img/en/shops.png" alt="Shops"><figcaption>Shops</figcaption></figure>
-<p><strong>Shops</strong> shows every shop in the game, each Poké Mart counter and each special shop, as a board.</p>
+<h2 id="all-shops">All shops</h2>
+<p><strong>Show › Shops</strong> opens <strong>all shops</strong>: every shop of the game on one board, in groups by town.</p>
+<figure><img src="img/en/shops-all.png" alt="The board of all shops"><figcaption>The board of all shops</figcaption></figure>
+<ul>
+<li><strong>The towns</strong> come in the story's order (FireRed and Emerald; in other games, from the cheapest shelf to the dearest). A town with more than one shop, like a department store, has a numbered card for each counter.</li>
+<li><strong>A shop's card</strong> shows its seller and its shelf, in the order the shop shows it. Point at an item to see it closer. Click a shop to open its board.</li>
+<li><strong>Search</strong> finds the shops of a town, or the shops that sell an item: the item lights up on their shelves.</li>
+</ul>
+<h2 id="a-shop">A shop</h2>
+<figure><img src="img/en/shops.png" alt="A shop"><figcaption>A shop</figcaption></figure>
+<p>Every shop, each Poké Mart counter and each special shop, has a board. <strong>All shops</strong> on the ladder goes back to all of them.</p>
 <p><strong>In the middle</strong> is the shop's clerk, named after the town.</p>
 <p><strong>On the shelf</strong> is what it sells, in the order the shop shows it:</p>
 <ul>

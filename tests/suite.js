@@ -275,6 +275,37 @@ const TestSuite = (() => {
       assert($('.bd-all'), 'Board goes back to all of them');
       App.show('home');
     });
+    await test('trainers: the place opens on the board of all trainers; the rival is one tile, lit, found by any battle; a click opens him, the ladder comes back', async () => {
+      const A = TrainersTab._api, f0 = A.filter;
+      try {
+        TrainersTab.select(89); App.show('home'); await wait(200);
+        $('.gb-place[data-tab=trainers]').click(); await wait(500);
+        assert($('.bd-trs') && TrainersTab.view === 'all' && TrainersTab.sel === null, 'the Game board opens all of them');
+        const tiles = $$('.bd-trs .bd-tt:not(.free)').length, free = $$('.bd-trs .bd-tt.free').length;
+        assert(tiles > 400 && free > 50, tiles + ' trainers, ' + free + ' free slots');
+        const heads = $$('.bd-trs .bd-abh b').map(x => x.textContent), subs = $$('.bd-trs .bd-abh').map(x => x.textContent);
+        assert(heads[0] === Tf('Badge {n}', { n: 1 }) && heads.filter(x => x.startsWith(Tf('Badge {n}', { n: '' }).trim())).length === 8 && /BROCK/.test(subs[0]), 'eight badges, Brock first: ' + heads.join(' | '));
+        assert(subs.findIndex(x => /KOGA/.test(x)) < subs.findIndex(x => /SABRINA/.test(x)) && /GIOVANNI/.test(subs[7]), 'Koga before Sabrina, Giovanni last');
+        const rival = TrsBoard.people.filter(x => x.slots.includes(432));
+        assert(rival.length === 1 && rival[0].n === 9 && rival[0].slots.length === 27 && $$('.bd-tt[data-tr="326"]').length === 1, 'the rival is one tile');
+        assert($('.bd-tt[data-tr="326"]').classList.contains('hit') && $('.bd-tt[data-tr="326"]').closest('.bd-tg').dataset.sec === String(R().u8[App.game.mapGroups[A.battleMaps(326)[0].g][A.battleMaps(326)[0].n] + 20]), 'lit on the maps, at his first battle');
+        const find = $('#ctxpill .ctx-find'); find.value = '#435'; find.dispatchEvent(new Event('input')); await wait(100);
+        assert($$('.bd-tt.hit').map(x => x.dataset.tr).join() === '326', 'a later battle finds the same tile');
+        find.value = ''; find.dispatchEvent(new Event('input'));
+        $('#ctxpill [data-filter=leader]').click(); await wait(100);
+        assert($$('.bd-tt.hit').length === 13 && $$('.bd-tt.hit.k-leader').length === 8, 'the leaders and the Elite Four: ' + $$('.bd-tt.hit').length);
+        $('#ctxpill [data-filter=map]').click(); await wait(100);
+        const s0 = JSON.stringify(TrsBoard.board.state()), te = $('.bd-tt[data-tr="326"]'), r = te.getBoundingClientRect(), o = { bubbles: true, clientX: r.left + 10, clientY: r.top + 10 };
+        te.dispatchEvent(new PointerEvent('pointerdown', o)); te.dispatchEvent(new MouseEvent('click', o)); await wait(400);
+        assert(TrainersTab.view === 'board' && TrainersTab.sel === 326 && $('.bd-meet'), 'a click opens his board');
+        $$('.bd-ladder .bd-step').find(x => x.textContent === T('All trainers')).click(); await wait(400);
+        assert(TrainersTab.view === 'all' && JSON.stringify(TrsBoard.board.state()) === s0, 'the ladder comes back to all of them, where it was');
+        TrainersTab.select(89); App.show('trainers'); await wait(300);
+        $('#nav [data-tab=trainers]').click(); await wait(400);
+        assert(TrainersTab.view === 'all', 'the areas pill opens all of them');
+      } finally { A.setFilter(f0); App.show('home'); }
+      return 'all trainers';
+    });
     await test('History panel: a workbench and a board make room for it, the ladder sits in the middle of what is left; its edge drags, double-click gives the usual width', async () => {
       const rtl = getComputedStyle(document.body).direction === 'rtl', side = () => $('#sidepanel').getBoundingClientRect();
       const beside = el => { const r = el.getBoundingClientRect(); return rtl ? r.left >= side().right - 1 : r.right <= side().left + 1; };

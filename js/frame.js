@@ -130,7 +130,8 @@ const Frame = (() => {
   // a place opened from the areas pill or the Game board starts at its top, all of its things (the zoom ladder's
   // second stop); links, Search and chips open one thing with select() + App.show and are not changed by this
   function enter(k) {
-    const top = { pokemon: () => typeof PokemonTab !== 'undefined' && PokemonTab.top && PokemonTab.top() }[k];
+    const top = { pokemon: () => typeof PokemonTab !== 'undefined' && PokemonTab.top && PokemonTab.top(),
+      trainers: () => typeof TrainersTab !== 'undefined' && TrainersTab.top && TrainersTab.top() }[k];
     if (top) top();
     App.show(k);
   }

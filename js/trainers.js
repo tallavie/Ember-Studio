@@ -15,7 +15,7 @@ const TrainersTab = (() => {
     0x7B, 0x84, 0x61, 0x89, 0x92, 0xB1, 0x93, 0xA1, 0xA2, 0xB2, 0x95, 0xA4, 0xA5, 0xA6, 0xA9, 0xAA, 0x94, 0xA7, 0xB3, 0x8D];
   // a project with its own route (a new world) lists its map sections in story order: data/progress.json { sections: [...] }
   const order = () => { const p = Project.getData('progress', null); return p && p.sections && p.sections.length ? p.sections : PROG; };
-  let sel = 0, filter = 'map', query = '', root = null, editPic = false, editOw = -1, view = 'board';   // view: 'board' (js/trboard.js) or 'editor' (this screen)
+  let sel = 0, filter = 'map', query = '', root = null, editPic = false, editOw = -1, view = 'all';   // view: 'all' (js/trsboard.js), 'board' (js/trboard.js) or 'editor' (this screen)
 
   // ---------- data ----------
   const base = id => O().trainers + id * 40;
@@ -106,17 +106,21 @@ const TrainersTab = (() => {
     return !t || !t.name.trim() || labCount.get(l) > 1 ? (l ? l + ' ' : '') + '#' + id : l;
   }
   const mapLabel = (g, n) => Game.mapName(R(), G(), R().u8[G().mapGroups[g][n] + 20]) + ' ' + g + '.' + n;
-  const leaderCls = () => { const p = Project.getData('progress', null); return [LEADER].concat(p && p.leaderClasses || []); };
-  const group = t => leaderCls().includes(t.cls) ? 'leader' : t.cls === ELITE || t.cls === CHAMPION ? 'elite' : RIVALS.includes(t.cls) ? 'rival' : 'other';
-  // the trainers of a filter (on the maps, leaders, rival, all, free slots) whose class + name or number matches q
+  // the classes of the gym leaders, the Elite Four with the champion, and the rival: FireRed's, or Emerald's (where the rival
+  // shares the class PKMN TRAINER with Wally and Steven)
+  const CLS = () => App.game.isEmerald ? { leader: 0x20, elite: [0x1F, 0x26], rival: [0x32] } : { leader: LEADER, elite: [ELITE, CHAMPION], rival: RIVALS };
+  const leaderCls = () => { const p = Project.getData('progress', null); return [CLS().leader].concat(p && p.leaderClasses || []); };
+  const group = t => leaderCls().includes(t.cls) ? 'leader' : CLS().elite.includes(t.cls) ? 'elite' : CLS().rival.includes(t.cls) ? 'rival' : 'other';
+  // the trainers of a filter (on the maps, leaders, rival, all, free slots) whose class + name or number matches q. On the
+  // maps: standing on one, or a battle a map's story starts (the rival's)
   function ids(f = filter, q = '') {
     const classes = Objects.classNames(), out = []; q = q.trim().toLowerCase();
     for (let id = 1; id < App.game.trainerCount; id++) {
-      const t = info(id), at = where(id), gk = group(t);
-      if (f === 'map' && !at.length) continue;
+      const t = info(id), on = where(id).length > 0 || battleMaps(id).length > 0, gk = group(t);
+      if (f === 'map' && !on) continue;
       if (f === 'leader' && gk !== 'leader' && gk !== 'elite') continue;
       if (f === 'rival' && gk !== 'rival') continue;
-      if (f === 'unused' && (at.length || gk !== 'other')) continue;
+      if (f === 'unused' && (on || gk !== 'other')) continue;
       if (q && !((classes[t.cls] || '') + ' ' + t.name).toLowerCase().includes(q) && String(id) !== q) continue;
       out.push(id);
     }
@@ -239,7 +243,8 @@ const TrainersTab = (() => {
     root = el; el.innerHTML = '';
     if (O().trainers < 0) { el.append(h('div', { class: 'panel err' }, T('The trainer table was not found in this ROM.'))); return; }
     if (!sel) { const first = ids('map')[0]; sel = first || 1; }
-    if (view === 'board' && typeof TrBoard !== 'undefined') { TrBoard.render(el, sel, nav(el)); return; }
+    if (view === 'all' && typeof TrsBoard !== 'undefined') { TrsBoard.render(el, nav(el)); return; }
+    if (view !== 'editor' && typeof TrBoard !== 'undefined') { TrBoard.render(el, sel, nav(el)); return; }
     Frame.context(null);
     const classes = Objects.classNames();
     const listEl = h('div', { class: 'tr-list' });
@@ -260,9 +265,10 @@ const TrainersTab = (() => {
     el.append(h('div', { class: 'cols tr-cols' }, left, card(sel, classes), curvePanel()));
     if (typeof TrBoard !== 'undefined') el.append(TrBoard.fixedLadder(nav(el)));
   }
-  // the board of one trainer (js/trboard.js) and the full editor of before, the ladder's last stop
+  // all the trainers (js/trsboard.js), the board of one (js/trboard.js) and the full editor of before, the ladder's last stop
   const nav = el => ({
     go: id => { sel = id; view = 'board'; render(el); },
+    all: () => { view = 'all'; render(el); },
     rerender: () => render(el),
     board: () => { view = 'board'; render(el); },
     editor: (o = {}) => {
@@ -366,9 +372,13 @@ const TrainersTab = (() => {
     return h('div', { class: 'panel tr-card' }, head, picSec, teamSec, battleSec, whereSec);
   }
 
-  return { render, info, curve, movesAt, writeTeam, picCanvas, label, plain, get sel() { return sel || null; }, get PICS() { return O().trainerPics; }, get PALS() { return O().trainerPals; }, get PIC_COUNT() { return App.game.trainerPicCount; }, select: id => { sel = id; view = 'board'; }, get COUNT() { return App.game.trainerCount; },
+  return { render, info, curve, movesAt, writeTeam, picCanvas, label, plain,
+    // the areas pill and the Game board open the place at its top: all of them
+    top: () => { view = 'all'; },
+    get sel() { return view === 'all' ? null : sel || null; },
+    get PICS() { return O().trainerPics; }, get PALS() { return O().trainerPals; }, get PIC_COUNT() { return App.game.trainerPicCount; }, select: id => { sel = id; view = 'board'; }, get COUNT() { return App.game.trainerCount; },
     get view() { return view; },
     // for the board (js/trboard.js)
-    _api: { base, info, where, mapLabel, group, picUsers, picData, picCanvas, movesAt, writeTeam, ids, meetings, battleMaps, MUSIC, AI_PRESETS, AI_BITS,
+    _api: { base, info, where, mapLabel, group, picUsers, picData, picCanvas, movesAt, writeTeam, ids, meetings, battleMaps, order, MUSIC, AI_PRESETS, AI_BITS,
       get filter() { return filter; }, setFilter: f => { filter = f; }, get PIC_COUNT() { return App.game.trainerPicCount; }, get COUNT() { return App.game.trainerCount; } } };
 })();

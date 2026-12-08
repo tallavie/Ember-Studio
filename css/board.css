@@ -519,3 +519,42 @@ html[dir=rtl] .bd-acall::before { inset-inline-start: auto; left: var(--tip); }
 .sr-types { display: flex; gap: 3px; flex: none; }
 .sr-ic canvas { display: block; margin: -4px auto; image-rendering: pixelated; }
 .bd-acall .ft .k { margin-inline-start: auto; color: var(--ink3); }
+
+/* ---------- all the trainers (js/trsboard.js): a picture per person, in groups by place, in bands by badge ---------- */
+.bd-trs .bd-abh, .bd-trs .bd-abf { padding-inline-start: 0; }
+.bd-trs .bd-ab { margin-bottom: 30px; }
+.bd-trs .bd-abh span { color: var(--ink3); }
+.bd-trs .bd-abf { column-gap: 28px; row-gap: 20px; align-items: flex-start; }
+.bd-tg { display: flex; flex-direction: column; gap: 6px; }
+.bd-tgh { font-size: 10.5px; font-weight: 600; letter-spacing: .05em; color: var(--ink3); white-space: nowrap; line-height: 1.2; }
+.bd-tgf { display: flex; flex-wrap: wrap; gap: 6px; }
+.bd-tt { position: relative; width: 44px; height: 44px; border-radius: 10px; background: var(--card2, #17191C); box-shadow: 0 0 0 1px var(--edge); cursor: pointer;
+  display: flex; align-items: center; justify-content: center; }
+.bd-tt img { width: 40px; height: 40px; display: block; pointer-events: none; }
+.bd-tt.k-leader { box-shadow: 0 0 0 1.5px #F2B705; }
+.bd-tt.k-elite { box-shadow: 0 0 0 1.5px #9B59B6; }
+.bd-tt.k-rival { box-shadow: 0 0 0 1.5px #3B82F6; }
+.bd-tt.on { box-shadow: 0 0 0 2px var(--acc); background: rgba(var(--acc-rgb), .1); }
+.bd-ttn { position: absolute; inset-inline-end: -6px; top: -7px; z-index: 1; min-width: 16px; height: 16px; border-radius: 8px; padding: 0 4px; background: var(--acc); color: #fff;
+  font-size: 9.5px; font-weight: 700; display: flex; align-items: center; justify-content: center; font-variant-numeric: tabular-nums; }
+.bd-tt.free { width: 32px; height: 32px; border-radius: 8px; background: none; box-shadow: none; border: 1px dashed var(--wire); font-size: 9.5px; color: var(--ink3); font-variant-numeric: tabular-nums; }
+.bd-tt.free:hover { color: var(--ink); border-color: var(--acc); }
+.bd-trs.dim .bd-tt { opacity: .16; }
+.bd-trs.dim .bd-tt.hit { opacity: 1; }
+.bd-trs.dim .bd-tg:not(.hit) .bd-tgh { opacity: .35; }
+.bd-tnm { position: absolute; bottom: -8px; left: 50%; transform: translateX(-50%); z-index: 2; height: 15px; padding: 0 5px; border-radius: 5px; background: var(--card); box-shadow: 0 0 0 1px var(--edge);
+  font-size: 9.5px; font-weight: 600; letter-spacing: .04em; color: var(--ink); white-space: nowrap; line-height: 15px; pointer-events: none; }
+/* its callout: the picture, class, name, place; the team of the first battle (and of the last, for someone met again) */
+.bd-tch { display: flex; gap: 12px; align-items: center; }
+.bd-tch .gr { width: 72px; height: 72px; border-radius: 12px; background: var(--card2, #17191C); box-shadow: 0 0 0 1px var(--edge); display: flex; align-items: center; justify-content: center; flex: none; }
+.bd-tch .gr canvas { width: 64px; height: 64px; image-rendering: pixelated; }
+.bd-tch .tx { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.bd-tch .tx small { font-size: 11px; color: var(--ink3); white-space: nowrap; }
+.bd-tch .g { font-size: 13px; font-weight: 600; letter-spacing: .04em; color: var(--ink); }
+.bd-tch .tx small.n { color: var(--acc); }
+.bd-tcr { margin-top: 10px; }
+.bd-tcr .lab { display: block; font-size: 10.5px; color: var(--ink3); margin-bottom: 4px; }
+.bd-tct { display: flex; gap: 4px; }
+.bd-tct .m { display: flex; flex-direction: column; align-items: center; gap: 1px; width: 40px; }
+.bd-tct .m canvas { width: 32px; height: 32px; image-rendering: pixelated; }
+.bd-tct small { font-size: 10px; color: var(--ink2); font-variant-numeric: tabular-nums; white-space: nowrap; }

@@ -71,6 +71,8 @@ const DocShot = (() => {
     'pixel-bench': async () => { PokemonTab.bench(152, 'front'); await wait(900); return null; },
     gifts: async () => { App.show('pokemon'); await wait(300); const b = $b('🎁 Starters & gift Pokémon'); if (b) b.click(); await wait(500); return null; },
     trainers: async () => { TrainersTab.select(414); App.show('trainers'); await wait(800); return null; },
+    // the board of all trainers (the ladder's step up from one trainer)
+    'trainers-all': async () => { TrainersTab.select(414); App.show('trainers'); await wait(300); document.querySelectorAll('.bd-ladder .bd-step')[1].click(); await wait(900); return null; },
     items: async () => { App.show('items'); await wait(500); return null; },
     'item-icon': async () => { App.show('items'); await wait(400); const b = [...document.querySelectorAll('.tr-item')].find(x => /ULTRA|אולטרה/i.test(x.textContent)); if (b) b.click(); await wait(400); const d = document.querySelector('.tr-card details.tr-sec'); if (d) { d.open = true; d.style.scrollMarginTop = '120px'; d.scrollIntoView(); } await wait(300); return null; },
     legends: async () => { App.show('pokemon'); await wait(300); const b = $b('Legendaries in the world'); if (b) b.click(); await wait(500); const l = [...document.querySelectorAll('.leg-list .monrow')].find(x => /LUGIA|לוגיה/i.test(x.textContent)); if (l) l.click(); await wait(500); return null; },

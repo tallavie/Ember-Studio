@@ -296,14 +296,14 @@ const TrBoard = (() => {
     if (ms) { B.world.append(ms); const top = Math.min(0, (box.h - hs) / 2, (box.h - he) / 2); B.put(ms, (box.w - ms.offsetWidth) / 2, top - ms.offsetHeight - 36); }
     B.view.append(Board.ladder([
       { name: 'Game', go: () => App.show('home') },
-      { name: 'All trainers', off: true },
+      { name: 'All trainers', go: () => n.all() },
       { name: 'Trainer', on: true },
       { name: 'Editor', title: T('Every field of this trainer'), go: () => n.editor() }], B));
     Board.show(B);
   }
   // the ladder under the full editor (no board under it, so no − and +)
   const fixedLadder = n => h('div', { class: 'bd-ladder-fixed' }, Board.ladder([
-    { name: 'Game', go: () => App.show('home') }, { name: 'All trainers', off: true },
+    { name: 'Game', go: () => App.show('home') }, { name: 'All trainers', go: () => n.all() },
     { name: 'Trainer', go: () => n.board() }, { name: 'Editor', on: true }], null));
 
   return { render, fixedLadder, get board() { return B; } };

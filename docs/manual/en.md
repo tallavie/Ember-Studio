@@ -873,7 +873,22 @@ The preview plays it beside the editor, and **Test in battle** shows it in the g
 
 # Trainers
 
-**Cast › Trainers** opens on the **board** of one trainer.
+**Cast › Trainers** opens on **all trainers**. Click one to open their own **board**.
+
+## All trainers
+
+The place opens here, and the ladder's **All trainers** step comes back here: every trainer of the game on one board, with their battle picture.
+
+![The board of all trainers](img/en/trainers-all.png)
+
+- **One picture per person.** A trainer you meet more than once, like the rival or a gym leader with rematches, is one picture. The number in its corner says how many times you meet them.
+- **The groups** are the places of their first battle. **The bands** end at the gym leaders: *Badge 1* ends with Brock. In a game whose story order the program does not know, like Emerald, the bands go by level: *Up to level 15* ends with Roxanne.
+- Gym leaders have a gold ring, the Elite Four and the champion a purple one, and the rival a blue one.
+- **Hold the mouse over a trainer** to see their picture, place and team. For someone you meet again, it shows the team of the first battle and of the last one. Click to open their board.
+- **The filters** in the place's pill dim the trainers they leave out, and **Find** looks for a name, class, number or map.
+- **Not on any map** has the trainers whose battle no map starts, as far as the program can read. **Free slots** are trainer numbers with no name: click one to make a new trainer there.
+
+## A trainer's board
 
 ![The board of a trainer](img/en/trainers.png)
 

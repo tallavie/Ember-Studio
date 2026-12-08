@@ -37,4 +37,12 @@ Object.assign(I18N.dicts.he, {
   "The battle starts from the map's story (a step on a spot, or after a talk), not from a person standing there.": 'הקרב מתחיל מהעלילה של המפה (צעד על משבצת, או אחרי שיחה), ולא מאדם שעומד שם.',
   // the edge of the History / Check panel
   'Drag to make it wider or narrower · double-click: the usual width': 'גררו כדי להרחיב או לצמצם · לחיצה כפולה: הרוחב הרגיל',
+  // the board of all trainers
+  '{n} trainers': '{n} מאמנים', '1 trainer': 'מאמן אחד', 'First battle': 'הקרב הראשון', 'Last battle': 'הקרב האחרון', '{n} versions': '{n} גרסאות',
+  'Up to level {n}': 'עד רמה {n}', 'Above level {n}': 'מעל רמה {n}', 'After the last badge': 'אחרי התג האחרון', 'Not on any map': 'לא באף מפה',
+  'No map starts their battle, as far as the program can read': 'אף מפה לא מתחילה את הקרב שלהם, ככל שהתוכנה יכולה לקרוא',
+  'No name: room for a new trainer': 'בלי שם: מקום למאמן חדש', 'Free slot #{n}: click to make a new trainer here': 'מקום פנוי #{n}: לחיצה יוצרת כאן מאמן חדש',
+  'Click to open their board': 'לחיצה פותחת את הלוח שלהם',
+  'Find a trainer: name, class, number or map (Enter opens the first)': 'חיפוש מאמן: שם, מחלקה, מספר או מפה (Enter פותח את הראשון)',
+  'The board of the trainer you opened last': 'הלוח של המאמן שפתחת אחרון', 'Every field of the trainer you opened last': 'כל השדות של המאמן שפתחת אחרון',
 });

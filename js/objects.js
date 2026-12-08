@@ -303,7 +303,7 @@ const Objects = (() => {
         else { d.type = 'person'; d.who = gfxName(d.gfx); const t = allTexts(tree)[0]; if (t >= 0) { d.says = firstLine(t); d.textPtr = t; } }
       }
     } else if (e.kind === 'warp') { d.icon = '🚪'; d.who = '→ ' + mapLabel(r.u8[o + 7], r.u8[o + 6]); }
-    else if (e.kind === 'coord') { d.icon = '⚡'; d.who = 'runs when var ' + flagHex(r.r16(o + 6)) + ' = ' + r.r16(o + 8); const t = sp >= 0 ? allTexts(analyze(sp))[0] : -1; if (t >= 0) d.says = firstLine(t); }
+    else if (e.kind === 'coord') { d.icon = '⚡'; d.who = Tf('runs when var {v} = {n}', { v: flagHex(r.r16(o + 6)), n: r.r16(o + 8) }); const t = sp >= 0 ? allTexts(analyze(sp))[0] : -1; if (t >= 0) d.says = firstLine(t); }
     else if (r.u8[o + 5] === 7) { d.type = 'hidden item'; d.icon = '✨'; d.who = itemName(r.r16(o + 8)) + (((r.u8[o + 11] & 0x7F) > 1) ? ' ×' + (r.u8[o + 11] & 0x7F) : ''); }
     else { d.type = 'sign'; d.icon = '📋'; const t = sp >= 0 ? allTexts(analyze(sp))[0] : -1; if (t >= 0) { d.says = firstLine(t); d.textPtr = t; } }
     if (own) d.who = own + (d.who && e.kind === 'obj' && d.type === 'person' ? '' : ' · ' + d.who);
@@ -374,7 +374,7 @@ const Objects = (() => {
     };
     q.oninput = fill; fill();
     back.append(h('div', { class: 'panel modal ob-modal' }, h('div', { class: 'row' }, h('h3', {}, 'Choose a sprite'), q, h('button', { onclick: () => back.remove() }, '✕')),
-      h('p', { class: 'muted' }, '★ = the game\'s own characters (from data/kachol_lavan/game.json)'), body));
+      Object.keys(chars).length ? h('p', { class: 'muted' }, '★ = the game\'s own characters (from data/kachol_lavan/game.json)') : '', body));   // only where that file is (not in the repository)
     document.body.append(back); q.focus();
   }
 
@@ -467,7 +467,7 @@ const Objects = (() => {
         const scriptEdit = (label, off, v) => { if (ctx.commit(label, () => { ownScript(e); const b2 = itemBall(r.ptr(o + 16)); r.w16(b2[off], v); })) ctx.refresh(); };
         wrap.append(sec('Item', h('div', { class: 'row wrap' }, itemPicker(b.item, v => scriptEdit('item', 'itemOff', v)), h('label', {}, ' × ', num(b.qty, v => scriptEdit('quantity', 'qtyOff', Math.max(1, Math.min(99, v))), { min: 1, max: 99, style: { width: '52px' } }))),
           h('div', { class: f && users <= 1 ? 'muted' : 'warn', style: { marginTop: '4px' } },
-            !f ? '⚠ It has no picked-up flag: it comes back every time you enter the map. ' : 'Remembers it was picked up with flag ' + flagHex(f) + (users > 1 ? ' — ⚠ shared with ' + (users - 1) + ' other thing(s): picking one up hides the others. ' : ' (only this ball uses it ✓) '),
+            ...(!f ? ['⚠ It has no picked-up flag: it comes back every time you enter the map. '] : ['Remembers it was picked up with flag ', flagHex(f), users > 1 ? ' — ⚠ shared with ' + (users - 1) + ' other thing(s): picking one up hides the others. ' : ' (only this ball uses it ✓) ']),
             !f || users > 1 ? h('button', { onclick: () => { const nf = freeFlag(); set16('picked-up flag', o + 20, nf); toast('Gave it the free flag ' + flagHex(nf)); } }, 'Give it its own flag') : '')));
       }
       if (d.type === 'trainer') wrap.append(trainerSection(d.trainer.id, ctx, o));

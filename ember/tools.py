@@ -150,7 +150,7 @@ callbacks:add("frame", function()
   if g == TG and m == TN and x == TX and y == TY and f > 1000 then arrived = f emu:clearKeys(0x3FF) held = nil return end
   if f > 60 * 60 * 5 then os.exit(1) end
   if not held and f > 120 and f %% 20 == 0 then
-    local key = (f %% 300 == 140) and K.START or K.A
+    local key = (f %% 300 == 140 and x < 0) and K.START or K.A   -- START only before the player stands in the world: in the room it opened the start menu over the warp
     emu:addKey(key) held = key holdUntil = f + 3
   end
 end)

@@ -27,7 +27,7 @@ blockquote { margin: 10px 0; padding: 6px 12px; background: #fff7e6; border-inli
 .tocpage li li { padding-inline-start: 18px; font-size: 9.5pt; font-weight: 400; margin: 1px 0; }
 .tocpage a { color: #1d2230; text-decoration: none; }
 </style></head><body>
-<div class="cover"><img src="../../ember/icon.png"><h1>Ember Studio</h1><div class="sub">User Guide</div><div class="ver">Version 0.6.1-beta</div></div>
+<div class="cover"><img src="../../ember/icon.png"><h1>Ember Studio</h1><div class="sub">User Guide</div><div class="ver">Version 0.7.0-beta</div></div>
 <div class="tocpage"><h1>Contents</h1><div class="toc">
 <ul>
 <li><a href="#welcome">Welcome</a><ul>
@@ -53,13 +53,20 @@ blockquote { margin: 10px 0; padding: 6px 12px; background: #fff7e6; border-inli
 <li><a href="#step-6-create">Step 6: Create</a></li>
 </ul>
 </li>
-<li><a href="#a-tour-of-the-window">A tour of the window</a><ul>
+<li><a href="#the-game-board">The game board</a><ul>
+<li><a href="#the-pills-at-the-top">The pills at the top</a></li>
+<li><a href="#boards-tables-and-the-editor">Boards, tables and the editor</a></li>
+<li><a href="#tables">Tables</a></li>
+<li><a href="#search">Search</a></li>
+<li><a href="#the-game-menu">The Game menu</a></li>
 <li><a href="#saving-and-building-in-short">Saving and building, in short</a></li>
 </ul>
 </li>
+<li><a href="#history">History</a></li>
 <li><a href="#maps">Maps</a><ul>
 <li><a href="#finding-a-map">Finding a map</a></li>
-<li><a href="#the-tool-windows">The tool windows</a></li>
+<li><a href="#the-map-board">The map board</a></li>
+<li><a href="#the-map-workbench">The map workbench</a></li>
 <li><a href="#painting">Painting</a></li>
 <li><a href="#collision-where-the-player-can-walk">Collision: where the player can walk</a></li>
 <li><a href="#objects">Objects</a></li>
@@ -94,6 +101,7 @@ blockquote { margin: 10px 0; padding: 6px 12px; background: #fff7e6; border-inli
 </ul>
 </li>
 <li><a href="#the-story">The story</a><ul>
+<li><a href="#the-story-board">The story board</a></li>
 <li><a href="#the-journey">🧭 The journey</a></li>
 <li><a href="#how-it-works">How it works</a></li>
 <li><a href="#kinds-of-steps">Kinds of steps</a></li>
@@ -115,6 +123,8 @@ blockquote { margin: 10px 0; padding: 6px 12px; background: #fff7e6; border-inli
 </ul>
 </li>
 <li><a href="#pokémon">Pokémon</a><ul>
+<li><a href="#all-pokémon">All Pokémon</a></li>
+<li><a href="#the-table-and-the-editor">The table and the editor</a></li>
 <li><a href="#starters-gift-pokémon-and-fixed-battles">Starters, gift Pokémon and fixed battles</a></li>
 <li><a href="#legendaries-in-the-world">Legendaries in the world</a></li>
 <li><a href="#animation-emerald">Animation (Emerald)</a></li>
@@ -144,12 +154,13 @@ blockquote { margin: 10px 0; padding: 6px 12px; background: #fff7e6; border-inli
 </li>
 <li><a href="#hebrew-and-fonts">Hebrew and fonts</a></li>
 <li><a href="#graphics">Graphics</a><ul>
+<li><a href="#the-pixel-workbench">The pixel workbench</a></li>
 <li><a href="#a-character-from-a-picture">A character from a picture</a></li>
 <li><a href="#the-title-screen">The title screen</a></li>
 </ul>
 </li>
 <li><a href="#music">Music</a></li>
-<li><a href="#game-check">Game check</a><ul>
+<li><a href="#check">Check</a><ul>
 <li><a href="#can-the-game-be-finished">🧭 Can the game be finished?</a></li>
 </ul>
 </li>
@@ -185,15 +196,16 @@ blockquote { margin: 10px 0; padding: 6px 12px; background: #fff7e6; border-inli
 <li><strong>Translate</strong> all the text, with full right-to-left Hebrew support.</li>
 <li><strong>Replace graphics</strong>: a new hero or character from a picture, your own title screen, and new map blocks.</li>
 <li><strong>Play instantly</strong> in the built-in emulator. Start from the beginning, or from any spot on any map with <strong>▶ Play from here</strong>.</li>
+<li><strong>Go back to any change</strong> with <strong>History</strong>: every change is a step, and you can keep snapshots of moments you like.</li>
 <li><strong>Check the game</strong> for common mistakes before you share it.</li>
 </ul>
 <h2 id="how-this-guide-is-organised">How this guide is organised</h2>
 <ol>
 <li><strong>Installing</strong> Ember Studio and starting it.</li>
 <li><strong>Your first game</strong> with the wizard.</li>
-<li>A <strong>tour of the window</strong>.</li>
+<li><strong>The game board</strong>: the five areas, the pills at the top, boards and tables, search and the Game menu. Then <strong>History</strong>.</li>
 <li>One chapter for each part of the game: maps and the world, objects and blocks, the story, Pokémon, trainers, items, moves, text, graphics and music.</li>
-<li><strong>Testing and playing</strong>, the <strong>game check</strong>, and <strong>projects and sharing</strong>.</li>
+<li><strong>Check</strong>, <strong>testing and playing</strong>, and <strong>projects and sharing</strong>.</li>
 <li><strong>Troubleshooting</strong>, and the licences.</li>
 </ol>
 <blockquote>
@@ -210,7 +222,7 @@ blockquote { margin: 10px 0; padding: 6px 12px; background: #fff7e6; border-inli
 <li>About 200 MB of free disk space.</li>
 </ul>
 <h2 id="installing">Installing</h2>
-<p>Ember Studio is a single file, for example <strong><code>EmberStudio-0.5.0.exe</code></strong> (the version is in the name), so there is nothing to install. Download it from the project's <em>Releases</em> page on GitHub and put it in any folder, for example <code>Documents\Ember Studio</code>. Then double-click it.</p>
+<p>Ember Studio is a single file, for example <strong><code>EmberStudio-0.7.0-beta.exe</code></strong> (the version is in the name), so there is nothing to install. Download it from the project's <em>Releases</em> page on GitHub and put it in any folder, for example <code>Documents\Ember Studio</code>. Then double-click it.</p>
 <h3 id="the-windows-protected-your-pc-message">The "Windows protected your PC" message</h3>
 <p>The first time you run it, Windows SmartScreen may show a blue window saying the app is not recognised. This happens with new programs from small open-source projects, not because something is wrong.</p>
 <ol>
@@ -225,7 +237,7 @@ blockquote { margin: 10px 0; padding: 6px 12px; background: #fff7e6; border-inli
 <li>Your settings, the language, the autosave and a work folder are kept in <code>%LOCALAPPDATA%\EmberStudio</code>. Your projects themselves live wherever you choose, usually in <code>Documents</code>.</li>
 </ul>
 <h2 id="choosing-the-language">Choosing the language</h2>
-<p>The button at the top right toggles between <strong>English</strong> and <strong>עברית</strong>. The whole interface switches immediately, and in Hebrew the layout runs right-to-left. The language of the <em>interface</em> has nothing to do with the language of <em>your game</em>: you can make an English game with the Hebrew interface, and the other way round.</p>
+<p>The button at the bottom of the window toggles between <strong>English</strong> and <strong>עברית</strong> (it is also in <strong>Game settings…</strong>). The whole interface switches immediately, and in Hebrew the layout runs right-to-left. The language of the <em>interface</em> has nothing to do with the language of <em>your game</em>: you can make an English game with the Hebrew interface, and the other way round.</p>
 <h2 id="running-from-the-source-code">Running from the source code</h2>
 <p>If you are a developer, or you don't want to run an unsigned EXE:</p>
 <p><code>python editor/ember/server.py      # opens the editor in your browser at http://localhost:8765
@@ -233,7 +245,7 @@ python editor/ember/app.py         # the same window as the EXE (pip install pyw
 <h1 id="your-first-game-the-wizard">Your first game: the wizard</h1>
 <p>The quickest way to start is the <strong>New game</strong> wizard. It asks a few questions and then creates a complete, playable project.</p>
 <figure><img src="img/en/home.png" alt="The home screen"><figcaption>The home screen</figcaption></figure>
-<p>On the home screen you have four choices:</p>
+<p>On the start screen you have five choices:</p>
 <table>
 <thead>
 <tr>
@@ -243,20 +255,24 @@ python editor/ember/app.py         # the same window as the EXE (pip install pyw
 </thead>
 <tbody>
 <tr>
-<td><strong>✨ New game</strong></td>
+<td><strong>New game</strong></td>
 <td>Asks a few questions and creates a project. Start here.</td>
 </tr>
 <tr>
-<td><strong>📂 Open project</strong></td>
+<td><strong>Open project</strong></td>
 <td>Opens a project folder you made before.</td>
 </tr>
 <tr>
-<td><strong>📥 Turn a ROM into a project</strong></td>
+<td><strong>Turn a ROM into a project</strong></td>
 <td>Takes an existing hack or translation (a <code>.gba</code> file) and turns it into a project, so you can keep working on it.</td>
 </tr>
 <tr>
-<td><strong>🎮 Open a ROM file</strong></td>
-<td>Quick editing of a <code>.gba</code> file directly, with no project and no building. Good for small fixes.</td>
+<td><strong>Open a ROM file</strong></td>
+<td>Edits a <code>.gba</code> file with no project and no building. The file itself is never changed: your changes are kept beside it, and <strong>Download as .gba</strong> makes a new file when you want one. Good for small fixes.</td>
+</tr>
+<tr>
+<td><strong>Open a hack from a patch</strong></td>
+<td>An IPS, UPS, BPS or xdelta patch and your own clean ROM: see what kind of hack it is and what it changed.</td>
 </tr>
 </tbody>
 </table>
@@ -288,99 +304,195 @@ python editor/ember/app.py         # the same window as the EXE (pip install pyw
 <h2 id="step-5-gym-leaders-story">Step 5: Gym leaders &amp; story</h2>
 <figure><img src="img/en/wizard-gyms.png" alt="Gym leaders"><figcaption>Gym leaders</figcaption></figure>
 <p>For each of the eight gyms, choose the leader's name and the type of their Pokémon. The leader's whole team changes to Pokémon of that type, at the right levels.</p>
-<p>The wizard also starts your <strong>story</strong>: one chapter for each badge, each with a step "Beat the gym leader". You fill in the rest later in the <em>Story</em> tab.</p>
+<p>The wizard also starts your <strong>story</strong>: one chapter for each badge, each with a step "Beat the gym leader". You fill in the rest later in <strong>Story</strong>.</p>
 <h2 id="step-6-create">Step 6: Create</h2>
-<p>Ember Studio creates the project folder and builds the game. You land in the editor with your game open. Press <strong>▶ Play</strong> (or <strong>Build &amp; play</strong>) to try it straight away.</p>
+<p>Ember Studio creates the project folder and builds the game. You land on the game board with your game open. Press <strong>▶ Build &amp; play</strong> to try it straight away.</p>
 <blockquote>
 <p><strong>Tip:</strong> Every answer in the wizard can be changed later in the editor, so don't worry about getting everything right the first time.</p>
 </blockquote>
-<h1 id="a-tour-of-the-window">A tour of the window</h1>
-<figure><img src="img/en/header.png" alt="The top of the window"><figcaption>The top of the window</figcaption></figure>
-<p>At the top of the window:</p>
-<ul>
-<li><strong>☰</strong> shows or hides the side bar.</li>
-<li><strong>The title</strong>: Ember Studio and the name of the open project.</li>
-<li><strong>🔍 Search… (Ctrl+K)</strong> finds anything in the game: a map, a Pokémon, a legendary, a trainer, an item, a move or a screen of the editor. Type a few letters, move with the arrows and press Enter to go there. <em>Search "…" in the game's text</em> finds a line of dialogue.</li>
-</ul>
-<p>On the side, <strong>the side bar</strong> holds the tabs in groups (World, Story &amp; text, Characters, Things, Look &amp; sound, Check). It folds to icons only, and remembers how you left it.</p>
-<p>The tabs, one for each part of the game:</p>
+<h1 id="the-game-board">The game board</h1>
+<p>When a game is open, Ember Studio shows the <strong>game board</strong>: the whole game on one page, in five areas.</p>
+<figure><img src="img/en/game-board.png" alt="The game board"><figcaption>The game board</figcaption></figure>
 <table>
 <thead>
 <tr>
-<th>Tab</th>
-<th>What you edit there</th>
+<th>Area</th>
+<th>Its places</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><strong>Home</strong></td>
-<td>Open, create or import a project.</td>
+<td><strong>World</strong></td>
+<td><strong>Maps &amp; Wild</strong>: every map, the people and doors on it, and the wild Pokémon.</td>
 </tr>
 <tr>
-<td><strong>Text / Translation</strong></td>
-<td>All the text in the game.</td>
+<td><strong>Story</strong></td>
+<td><strong>Story</strong>: what happens, in order. <strong>Text / Translation</strong>: every line the game says.</td>
 </tr>
 <tr>
-<td><strong>Hebrew &amp; Fonts</strong></td>
-<td>Hebrew letters, the font and right-to-left settings.</td>
+<td><strong>Cast</strong></td>
+<td><strong>Pokémon</strong> and <strong>Trainers</strong>.</td>
 </tr>
 <tr>
-<td><strong>Pokémon</strong></td>
-<td>Stats, types, moves, evolutions, starters and gift Pokémon.</td>
+<td><strong>Things</strong></td>
+<td><strong>Items &amp; shops</strong> and <strong>Moves</strong>.</td>
 </tr>
 <tr>
-<td><strong>Trainers</strong></td>
-<td>Every trainer and gym leader and their teams.</td>
-</tr>
-<tr>
-<td><strong>Items &amp; shops</strong></td>
-<td>Items, prices, descriptions and what every shop sells.</td>
-</tr>
-<tr>
-<td><strong>Moves</strong></td>
-<td>Moves, TMs and HMs, and move tutors.</td>
-</tr>
-<tr>
-<td><strong>Maps &amp; Wild</strong></td>
-<td>The world of your game: maps, wild Pokémon, and blocks &amp; tiles.</td>
-</tr>
-<tr>
-<td><strong>📖 Story</strong></td>
-<td>The storyline, step by step.</td>
-</tr>
-<tr>
-<td><strong>Graphics</strong></td>
-<td>Pokémon pictures, characters from a picture, and the title screen.</td>
-</tr>
-<tr>
-<td><strong>Music</strong></td>
-<td>Which song plays where, and importing music.</td>
-</tr>
-<tr>
-<td><strong>🩺 Game check</strong></td>
-<td>Looks for problems in the whole game.</td>
+<td><strong>Look &amp; Sound</strong></td>
+<td><strong>Graphics</strong> and <strong>Music</strong>.</td>
 </tr>
 </tbody>
 </table>
+<p>Click a place to open it. The labels on the lines between the areas show how they meet: trainers stand on maps, shops sell items, songs play on maps. <strong>Where did the screens go?</strong> at the bottom says where each screen of older versions is now.</p>
+<h2 id="the-pills-at-the-top">The pills at the top</h2>
+<p>Two floating bars, the <strong>pills</strong>, are always at the top of the window.</p>
+<p><strong>The areas pill</strong> (at the start):</p>
 <ul>
-<li><strong>The project buttons</strong>:<ul>
-<li><strong>💾 Save</strong> writes your changes to the project folder. Ember Studio also autosaves while you work, so you won't lose much if something goes wrong.</li>
-<li><strong>🔨 Build</strong> makes the final game file, <code>out/game.gba</code>.</li>
-<li><strong>▶ Build &amp; play</strong> builds, then opens the game in the emulator.</li>
-<li><strong>🎮 Play</strong> plays the game as it is right now, without building.</li>
-<li><strong>English / עברית</strong> switches the interface language.</li>
+<li><strong>The Ember gem</strong> goes back to the game board.</li>
+<li><strong>The five areas.</strong> The area you are in opens up and shows its places.</li>
+<li><strong>🔍 Search</strong> (<kbd>Ctrl</kbd>+<kbd>K</kbd>). See <em>Search</em> below.</li>
+</ul>
+<p><strong>The game pill</strong> (at the end):</p>
+<ul>
+<li><strong>↶ Undo</strong> takes back the last change (<kbd>Ctrl</kbd>+<kbd>Z</kbd>). Hold the mouse over it to see what it will undo.</li>
+<li><strong>History</strong> lists every change in a side panel. See the <em>History</em> chapter.</li>
+<li><strong>Check</strong> looks for problems. A badge on it counts the things worth a look. See the <em>Check</em> chapter.</li>
+<li><strong>The game's name</strong> opens the <strong>Game menu</strong>.</li>
+<li><strong>▶ Play</strong> plays the game as it is now. In a project, the button is <strong>▶ Build &amp; play</strong>.</li>
+</ul>
+<p><strong>The place's pill.</strong> A second, thinner pill under the first two belongs to the place you are in. It holds:</p>
+<ul>
+<li>how to view the place (<strong>Board</strong> or <strong>Table</strong>);</li>
+<li>filters and a search box;</li>
+<li>the place's other pages, for example <strong>Starters &amp; gift Pokémon</strong> in Pokémon.</li>
+</ul>
+<p>At the bottom of the window, <strong>Guide</strong> opens this guide, and <strong>עברית / English</strong> switches the language of the editor.</p>
+<h2 id="boards-tables-and-the-editor">Boards, tables and the editor</h2>
+<p>Most places open as a <strong>board</strong>: the thing you chose in the middle, with cards around it.</p>
+<ul>
+<li><strong>Change things on the cards.</strong> Click a number and type, or pick a name from a menu. Lines join each card to what it belongs to.</li>
+<li><strong>Move around.</strong> Drag the empty board to move it, and use the mouse wheel to zoom.</li>
+<li><strong>The ladder</strong> at the bottom moves in and out, for example <em>Game · All Pokémon · Family · Editor</em>. You can go from the whole game, to all things of one kind, to one of them, and then to its <strong>Editor</strong>: the full form with every detail, as in older versions.</li>
+<li><strong>Table</strong>, in the place's pill, shows every thing in the place as a row (Pokémon, moves, items). See <em>Tables</em> below.</li>
+</ul>
+<p>Some work needs the whole window: painting a map, drawing a picture, editing text or music. These open on a <strong>workbench</strong>. It is a large sheet with its tools on a tray at the top, the work in the middle, and cards on the side. The button at the top of the sheet, with the name of the place you came from, or <kbd>Esc</kbd>, takes you back.</p>
+<h2 id="tables">Tables</h2>
+<figure><img src="img/en/mon-table.png" alt="The table of Pokémon, three of them ticked"><figcaption>The table of Pokémon, three of them ticked</figcaption></figure>
+<ul>
+<li><strong>Sort</strong> by clicking a column's title. Click it again to reverse the order.</li>
+<li><strong>Change a number</strong> by clicking it and typing:<ul>
+<li><kbd>Enter</kbd> keeps the new number;</li>
+<li><kbd>Tab</kbd> and the arrow keys move to the next cell;</li>
+<li><kbd>Esc</kbd> cancels.</li>
+</ul>
+</li>
+<li><strong>An orange dot</strong> marks a value that is different from the original game. Hold the mouse over it to see what it was.</li>
+<li><strong>Change many rows at once.</strong> Tick rows in the first column (<kbd>Shift</kbd>+click ticks a run of rows). A bar appears at the bottom.<ul>
+<li>Its <strong>Change…</strong> button adds to a column, takes away from it, multiplies it or sets it, with a preview first.</li>
+<li>The whole change is <strong>one step</strong> in History, so one Undo takes it all back.</li>
 </ul>
 </li>
 </ul>
+<h2 id="search">Search</h2>
+<p><strong>🔍 Search</strong> (<kbd>Ctrl</kbd>+<kbd>K</kbd>) finds anything in the game: a map, a Pokémon, a legendary, a trainer, an item, a move or a place in the editor.</p>
+<ul>
+<li>Type a few letters, move with the arrows and press <kbd>Enter</kbd> to go there.</li>
+<li>Things of the place you are in come first.</li>
+<li><em>Search "…" in the game's text</em> finds a line of dialogue.</li>
+</ul>
+<p>On the board of all Pokémon, the search opens as a small box under its button. As you move through the list, the board flies to each Pokémon.</p>
+<figure><img src="img/en/search.png" alt="Search over the board of all Pokémon"><figcaption>Search over the board of all Pokémon</figcaption></figure>
+<h2 id="the-game-menu">The Game menu</h2>
+<figure><img src="img/en/game-menu.png" alt="The Game menu"><figcaption>The Game menu</figcaption></figure>
+<p>Click the game's name in the game pill. The menu shows the game's name, where your changes are kept, and these commands:</p>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>History</strong></td>
+<td>Opens the History panel. It shows how many steps and snapshots there are.</td>
+</tr>
+<tr>
+<td><strong>Download as .gba</strong></td>
+<td>Makes a new game file with all your changes. The ROM you opened is never changed.</td>
+</tr>
+<tr>
+<td><strong>Download as IPS</strong></td>
+<td>Makes a small patch file. Share this instead of the ROM.</td>
+</tr>
+<tr>
+<td><strong>Save project</strong> (<kbd>Ctrl</kbd>+<kbd>S</kbd>), <strong>Build</strong></td>
+<td>Only in a project. <strong>Build</strong> makes <code>out/game.gba</code> in the project folder.</td>
+</tr>
+<tr>
+<td><strong>Game settings…</strong></td>
+<td>The game's language and fonts, and the editor's language.</td>
+</tr>
+<tr>
+<td><strong>About this game</strong></td>
+<td>What kind of ROM it is, its tables, and what changed.</td>
+</tr>
+<tr>
+<td><strong>Open another game…</strong></td>
+<td>Goes back to the start screen.</td>
+</tr>
+</tbody>
+</table>
 <h2 id="saving-and-building-in-short">Saving and building, in short</h2>
 <ul>
-<li><strong>Saving</strong> stores <em>your changes</em>: a small patch file and a few readable JSON files.</li>
-<li><strong>Building</strong> applies those changes to your original ROM and writes a complete game to <code>out/game.gba</code>.</li>
-<li>You can save as often as you like. You only need to build when you want the final file: to share it, or to play it in another emulator.</li>
+<li><strong>Every change is in the game at once.</strong> No screen has a "write" or "save" button, and every change becomes a step in History.</li>
+<li><strong>A ROM file stays as it was.</strong> Your changes are kept next to it, in a file with the same name ending in <code>.history</code>. When you want the game, <strong>Download as .gba</strong> makes a new file.</li>
+<li><strong>A project</strong> keeps its changes in the project folder:<ul>
+<li><strong>Save project</strong> (<kbd>Ctrl</kbd>+<kbd>S</kbd>) writes them. A dot on the game's name means there are changes that are not saved yet.</li>
+<li><strong>Build</strong> applies them to your original ROM and writes a complete game to <code>out/game.gba</code>.</li>
+<li><strong>▶ Build &amp; play</strong> builds the game and plays it.</li>
 </ul>
+</li>
+<li><strong>Opening the same game again brings its History back.</strong></li>
+</ul>
+<h1 id="history">History</h1>
+<p>Every change you make is a <strong>step</strong> in History, like the History panel of a photo editor. You can go back to any step, and keep named <strong>snapshots</strong> of moments you like.</p>
+<figure><img src="img/en/history.png" alt="The History panel, one step back"><figcaption>The History panel, one step back</figcaption></figure>
+<ul>
+<li><strong>Undo / redo:</strong> <strong>↶</strong> in the game pill or <kbd>Ctrl</kbd>+<kbd>Z</kbd> takes back the last step. <kbd>Ctrl</kbd>+<kbd>Y</kbd> brings it back. Inside a text field, these keys undo your typing instead.</li>
+<li><strong>The panel:</strong> <strong>History</strong> in the game pill opens the list of steps by day, newest at the bottom. Each step says what changed, for example <em>Pokémon · CHIKORITA: HP 45 → 55</em>.</li>
+<li><strong>Going back:</strong> click any step, and the game is exactly as it was right after it.<ul>
+<li>The later steps turn grey, and a bar at the top says which moment you are looking at.</li>
+<li><strong>Back to now</strong> returns to the newest step.</li>
+<li>Play and the downloads use the game as you see it.</li>
+</ul>
+</li>
+<li><strong>A new edit after going back deletes the grey steps</strong>, as in a photo editor. The panel warns you first. To keep them, go back to now and make a snapshot.</li>
+<li><strong>Snapshots:</strong> <strong>New snapshot</strong> gives the current moment a name, for example <em>Before the gyms</em>. Click a snapshot to go back to it. <strong>The game as you opened it</strong> is always at the top.</li>
+<li><strong>Only here:</strong> the buttons at the top of the panel show the steps of every place, or <strong>only</strong> the place you are in. On a Pokémon or trainer board, <strong>History of this Pokémon</strong> (or of this trainer) shows only its own steps.</li>
+<li><strong>Where History is kept:</strong><ul>
+<li>next to the ROM (<code>&lt;name&gt;.gba.history</code>);</li>
+<li>in a project (<code>history.json</code>);</li>
+<li>in the browser, in the online version.</li>
+</ul>
+</li>
+</ul>
+<p>The bottom of the panel says where, and how much room it takes.</p>
 <h1 id="maps">Maps</h1>
-<p>The <strong>Maps &amp; Wild</strong> tab opens on the <strong>🌍 World view</strong>: all the maps that connect to each other, laid out the way they are in the game. On the left is the list of every map, and on the side a panel with the selected map. The second tab at the top, <strong>🧱 Blocks &amp; tiles</strong>, is for the blocks the maps are made of.</p>
-<figure><img src="img/en/map-editor.png" alt="The maps screen"><figcaption>The maps screen</figcaption></figure>
+<p><strong>World › Maps &amp; Wild</strong> opens on the region: the <strong>🌍 World view</strong>, with all the maps that connect to each other laid out the way they are in the game.</p>
+<ul>
+<li><strong>The list</strong> on the left has every map in the game.</li>
+<li><strong>The side panel</strong> shows the selected map.</li>
+<li><strong>🧱 Blocks &amp; tiles</strong>, the second tab at the top, is for the blocks the maps are made of.</li>
+</ul>
+<p>The ladder at the bottom has four steps:</p>
+<ol>
+<li><strong>Game</strong>: the game board.</li>
+<li><strong>Region</strong>: the world view.</li>
+<li><strong>Map</strong>: the board of one map.</li>
+<li><strong>Editor</strong>: the map workbench.</li>
+</ol>
+<figure><img src="img/en/world.png" alt="The world view"><figcaption>The world view</figcaption></figure>
 <h2 id="finding-a-map">Finding a map</h2>
 <p>The list on the left shows every map in the game, by number and name, for example <em>3.0 Pallet Town</em>. Type in the box above the list to filter it. The numbers are <em>group.map</em>: group 3 is the outdoor towns and routes, and the other groups are mostly buildings and caves.</p>
 <ul>
@@ -389,40 +501,70 @@ python editor/ember/app.py         # the same window as the EXE (pip install pyw
 <li><strong>◀</strong> folds the list away to give the map more room, and <strong>☰</strong> brings it back.</li>
 </ul>
 <p>Every tool works the same way whichever map you pick: painting, collision, objects, the header, wild Pokémon and ▶ Play from here.</p>
-<h2 id="the-tool-windows">The tool windows</h2>
-<p>The buttons in the side panel (<strong>🖌 Blocks</strong>, <strong>🏠 Stamps</strong>, <strong>⛔ Collision</strong>, <strong>👤 Objects</strong>, <strong>⚙ Header</strong>, <strong>🌿 Wild</strong>) open small windows that float over the map, like windows in Windows:</p>
+<h2 id="the-map-board">The map board</h2>
+<p><strong>Open the map</strong> (in the side panel, or in the right-click menu of a map) shows the map as a board.</p>
+<figure><img src="img/en/map-board.png" alt="The board of a map"><figcaption>The board of a map</figcaption></figure>
+<p><strong>In the middle</strong> is the map itself, with its people drawn on it.</p>
 <ul>
-<li><strong>Move</strong> a window by dragging its title bar, and <strong>resize</strong> it from its bottom corner. Ember Studio remembers where you put each window.</li>
-<li><strong>🖌 Blocks</strong>, <strong>🏠 Stamps</strong>, <strong>⛔ Collision</strong> and <strong>👤 Objects</strong> are tools: one of them is open at a time, and while it is open the map is in that mode (painting, collision or objects). The modes in the toolbar above the map (<strong>🖌 Paint</strong>, <strong>⛔ Collision</strong>, <strong>👤 People &amp; doors</strong>) open the same windows.</li>
-<li><strong>⚙ Header</strong> and <strong>🌿 Wild</strong> show information about the map, and can stay open next to a tool window.</li>
-<li><strong>✕</strong> closes a window. Closing a tool window takes you back to <strong>🧭 General map management</strong>.</li>
-<li>The title bar shows which map the window belongs to.</li>
+<li><strong>Click a person, a sign or a door</strong> to open it on the workbench, ready to change.</li>
+<li><strong>Paint and build</strong> opens the workbench.</li>
+<li><strong>▶ Play from here</strong> waits for you to click a spot on the map, and the game starts there.</li>
 </ul>
+<p><strong>On the cards beside the map:</strong></p>
+<ul>
+<li><strong>The map:</strong><ul>
+<li>its name as the game shows it;</li>
+<li>the maps it joins (click one to go to its board);</li>
+<li>its <strong>song</strong> (with <strong>Listen</strong>);</li>
+<li>its <strong>weather</strong>;</li>
+<li><strong>📖 Story here</strong>.</li>
+</ul>
+</li>
+<li><strong>People &amp; doors:</strong> everything on the map, filtered by kind. Click a row to open it on the workbench.</li>
+<li><strong>Wild:</strong> the wild Pokémon of the grass and the water, with their chance in percent and their levels. Change them right there, and add or remove Pokémon.</li>
+</ul>
+<p><strong>Under the map</strong> are the rooms its doors lead to, in the order of the doors. A line joins each door to its room. Click a room to go to its board.</p>
+<h2 id="the-map-workbench">The map workbench</h2>
+<p>The tools for changing a map open on the <strong>workbench</strong>, a large sheet over the window. You can reach it in several ways:</p>
+<ul>
+<li><strong>Paint and build</strong> on the map board;</li>
+<li>the buttons <strong>🖌 Blocks</strong>, <strong>🏠 Stamps</strong>, <strong>⛔ Collision</strong> and <strong>👤 Objects</strong> in the side panel of the world view;</li>
+<li>the modes in the toolbar above the world (<strong>🖌 Paint</strong>, <strong>⛔ Collision</strong>, <strong>👤 People &amp; doors</strong>).</li>
+</ul>
+<figure><img src="img/en/map-bench.png" alt="The map workbench: painting with blocks"><figcaption>The map workbench: painting with blocks</figcaption></figure>
+<ul>
+<li><strong>The tray</strong> on the side chooses the tool: <strong>Paint blocks</strong>, <strong>Stamps</strong>, <strong>Collision</strong>, <strong>People &amp; doors</strong> and <strong>Resize map</strong>.</li>
+<li><strong>The map</strong> is in the middle. The neighbouring maps around it can be painted too.</li>
+<li><strong>The cards</strong> on the side hold the tool (the blocks, the collision brushes, the list of objects), plus <strong>This map</strong> and <strong>View</strong>.</li>
+<li><strong>Every stroke is one step</strong> in History, so Undo takes back one stroke at a time.</li>
+<li>The button at the top of the sheet, or <kbd>Esc</kbd>, returns to where you came from (the world view or the map board), with the same view.</li>
+</ul>
+<p><strong>⚙ Header</strong> and <strong>🌿 Wild</strong> are small windows that float over the world view. Drag a window by its title bar, and close it with <strong>✕</strong>.</p>
 <h2 id="painting">Painting</h2>
 <ol>
-<li>Select a map, and open <strong>🖌 Blocks</strong> (or choose <strong>🖌 Paint</strong> in the toolbar).</li>
-<li>Click a block in the window.</li>
+<li>Open the map workbench: <strong>Paint and build</strong> on the map board, or <strong>🖌 Blocks</strong> in the side panel of the world view. It opens on <strong>Paint blocks</strong>.</li>
+<li>Click a block on the card.</li>
 <li>Click or drag on the map to paint with it.</li>
 </ol>
 <p>Some useful shortcuts:</p>
 <ul>
 <li><strong>Right-click</strong> the map and choose to pick the block under the mouse, to use it as your brush. Dragging with the right button copies a whole area.</li>
-<li><strong>Zoom</strong> with the mouse wheel, or with the <strong>Zoom</strong> menu in the toolbar (25% to 300%). <strong>Fit all</strong> shows the whole world.</li>
-<li><strong>Undo</strong> with <kbd>Ctrl</kbd>+<kbd>Z</kbd>.</li>
-<li><strong>🏠 Stamps</strong> paints a whole piece of a map at once, such as a house with its door or a Pokémon Center.</li>
+<li><strong>Zoom</strong> with the mouse wheel, or on the <strong>View</strong> card. <strong>Fit the map</strong> shows the whole map.</li>
+<li><strong>Undo</strong> with <kbd>Ctrl</kbd>+<kbd>Z</kbd>, one stroke at a time.</li>
+<li><strong>Stamps</strong> paints a whole piece of a map at once, such as a house with its door or a Pokémon Center.</li>
 </ul>
 <h2 id="collision-where-the-player-can-walk">Collision: where the player can walk</h2>
 <figure><img src="img/en/map-collision.png" alt="Collision mode"><figcaption>Collision mode</figcaption></figure>
-<p>Open <strong>⛔ Collision</strong> and every square shows whether the player can walk on it:</p>
+<p>Choose <strong>Collision</strong> on the tray, and every square shows whether the player can walk on it:</p>
 <ul>
 <li><strong>Free</strong>: the player can walk here.</li>
 <li><strong>Blocked</strong>: walls, trees and the edges of buildings.</li>
 <li><strong>Elevation</strong>: for bridges and ledges.</li>
 </ul>
-<p>Choose a brush in the window and paint over the map. If the player walks through walls or gets stuck on an empty floor, the collision is wrong. Fix it here.</p>
+<p>Choose a brush on the card and paint over the map. If the player walks through walls or gets stuck on an empty floor, the collision is wrong. Fix it here.</p>
 <h2 id="objects">Objects</h2>
-<figure><img src="img/en/map-objects.png" alt="The Objects window"><figcaption>The Objects window</figcaption></figure>
-<p>Open <strong>👤 Objects</strong> to see everything that <em>does</em> something on the map. The window has a tab for each kind, with how many there are on the map:</p>
+<figure><img src="img/en/map-objects.png" alt="People &amp; doors on the workbench"><figcaption>People &amp; doors on the workbench</figcaption></figure>
+<p>Choose <strong>People &amp; doors</strong> on the tray to see everything that <em>does</em> something on the map. (A click on someone on the map board lands here with them chosen.) The card has a button for each kind, with how many there are on the map:</p>
 <ul>
 <li><strong>People</strong>: anyone the player can talk to. They can stand still, look around or walk in an area.</li>
 <li><strong>Trainers</strong>: people who battle the player when they see them.</li>
@@ -434,34 +576,33 @@ python editor/ember/app.py         # the same window as the EXE (pip install pyw
 </ul>
 <p>Some useful actions:</p>
 <ul>
-<li><strong>Add an object</strong> with the <strong>+</strong> buttons in the window (each tab shows the button for its kind). Then click on the map to place it.</li>
+<li><strong>Add an object</strong> with the <strong>+</strong> buttons on the card. Then click on the map to place it.</li>
 <li><strong>🗑 Delete selected</strong> removes the selected object.</li>
 <li><strong>Move an object</strong> by dragging it on the map.</li>
-<li><strong>Select an object</strong> by clicking it on the map, or in the window's list (the view moves to it). Its settings open in the same window.</li>
+<li><strong>Select an object</strong> by clicking it on the map, or in the card's list (the view moves to it). Its settings open on the same card.</li>
 <li>Hover over an object to see who it is and what it says.</li>
 </ul>
 <p>The next chapter goes into objects in detail.</p>
 <h2 id="map-settings">Map settings</h2>
-<p>The <strong>⚙ Header</strong> window changes the map's name (as shown in the game), its music, its <strong>weather</strong> and its <strong>map type</strong> (town, route, indoors, cave…).</p>
+<p>The <strong>Map</strong> card of the map board changes the map's name (as shown in the game), its song and its weather. The <strong>⚙ Header</strong> window of the world view has all the settings, including the <strong>map type</strong> (town, route, indoors, cave…).</p>
 <h2 id="play-from-here">▶ Play from here</h2>
 <p><strong>▶ Play from here</strong> lets you test any spot in the game:</p>
 <ol>
-<li>Select a map. The <strong>▶ Play from here</strong> button in the toolbar changes from grey to active.</li>
-<li>Press the button, and click any square on the map (or right-click a square and choose <strong>▶ Play from here</strong>).</li>
+<li>Press <strong>▶ Play from here</strong>: on the map board, at the top of the workbench, or in the toolbar of the world view (there, select a map first).</li>
+<li>Click any square on the map (or right-click a square and choose <strong>▶ Play from here</strong>).</li>
 <li>The game starts <em>right there</em>, with a test team, so you can walk around and talk to people at once.</li>
 </ol>
 <p>This is the fastest way to check a change. The test team can be changed with the 🎒 button.</p>
 <h1 id="the-world-view">The world view</h1>
-<p>The world view is the heart of the Maps screen. Here you can see the shape of your region, move maps relative to each other, and paint across map edges.</p>
-<figure><img src="img/en/world.png" alt="The world view"><figcaption>The world view</figcaption></figure>
+<p>The world view is the region step of <strong>Maps &amp; Wild</strong>. Here you can see the shape of your region, move maps relative to each other, and paint across map edges.</p>
 <h2 id="what-you-can-do-here">What you can do here</h2>
 <ul>
 <li><strong>Navigate</strong>: drag with the mouse to move around, and use the mouse wheel to zoom. The mini-map in the corner shows where you are.</li>
 <li><strong>🧭 General map management</strong> (the first mode, and a button at the top of the side panel): click a map to select it, and drag it to move it anywhere. Connections to maps it moves away from are removed, and maps it touches after the move are connected. Ctrl+Z undoes it. A map that ends up connected to nothing stays where you put it, marked <em>not connected</em>.</li>
 <li><strong>The name tag</strong> in the corner of every map moves the map when you drag it, in every mode, even while painting.</li>
 <li><strong>Deselect</strong> with Esc, a click on the empty area (in management mode), or <em>Deselect</em> in the right-click menu.</li>
-<li><strong>Right click on a map</strong> opens a menu with everything you can do with it: select or deselect, paint, collision, people &amp; doors, resize, connections, pick the block under the mouse, play from here, 📖 Story here, build the world from this map, and delete the map. Dragging with the right button still copies blocks.</li>
-<li><strong>Select a map</strong> by clicking it. The side panel shows its name, size and connections, plus <strong>📖 Story here</strong> and the buttons of the tool windows.</li>
+<li><strong>Right click on a map</strong> opens a menu with everything you can do with it: open the map (its board), select or deselect, paint, collision, people &amp; doors, resize, connections, pick the block under the mouse, play from here, 📖 Story here, build the world from this map, and delete the map. Dragging with the right button still copies blocks.</li>
+<li><strong>Select a map</strong> by clicking it. The side panel shows its name, size and connections, plus <strong>Open the map</strong>, <strong>📖 Story here</strong> and the buttons of the tools.</li>
 <li><strong>🖌 Paint</strong> on any map. Painting works across the edges between maps.</li>
 <li><strong>↔ Resize: drag an edge</strong>: a thick yellow frame appears around the map. Drag an edge or a corner to make the map bigger or smaller, like a window.</li>
 <li><strong>🗑 Delete map</strong> (right-click menu) removes all the map's connections, and the map leaves the world. It also leaves the game's map list only when it is the last map of its group and no door leads to it (for example a map you just made). Otherwise it stays in the list, because removing it from the middle would renumber the maps after it and break their doors. The question before deleting says which maps have doors to it.</li>
@@ -486,7 +627,7 @@ python editor/ember/app.py         # the same window as the EXE (pip install pyw
 <ul>
 <li><strong>Right click on a door</strong> and choose <em>🚪 Go through the door to …</em>, or <strong>double-click the door</strong>.</li>
 <li>If the map behind the door is already in the world (for example a cave that comes out on another route), the view jumps to it. Otherwise the view shows that map on its own (for example the inside of a house).</li>
-<li>The door you arrive at is selected and centred, with its settings in the <strong>👤 Objects</strong> window.</li>
+<li>The door you arrive at is selected and centred, with its settings on the <strong>People &amp; doors</strong> card.</li>
 <li><strong>↩ Back to …</strong> (in the right-click menu and as a button in the toolbar) goes back one step, to the map you came from, with the door you left by selected.</li>
 <li>After going several steps in (town → house → upstairs), <strong>🌍 Back to the world map</strong> goes all the way back.</li>
 <li>Some doors send the player back to wherever they came from (the game decides). They lead to no fixed map, so they cannot be followed.</li>
@@ -502,7 +643,7 @@ python editor/ember/app.py         # the same window as the EXE (pip install pyw
 <p>Only places you changed are marked: the game's own dead ends stay unmarked.</p>
 <h2 id="wild-pokémon">Wild Pokémon</h2>
 <figure><img src="img/en/world-wild.png" alt="Painting wild Pokémon"><figcaption>Painting wild Pokémon</figcaption></figure>
-<p>Choose a map and open the <strong>🌿 Wild</strong> window (a button in the side panel). For each kind of encounter (<em>grass / cave</em>, <em>surfing</em>, <em>fishing</em>, <em>rock smash</em>) you can:</p>
+<p>Choose a map and open the <strong>🌿 Wild</strong> window (a button in the side panel), or use the <strong>Wild</strong> card of the map board. For each kind of encounter (<em>grass / cave</em>, <em>surfing</em>, <em>fishing</em>, <em>rock smash</em>) you can:</p>
 <ul>
 <li>choose <strong>how often</strong> encounters happen (rare, normal, often…);</li>
 <li>add Pokémon with <strong>+ add a Pokémon…</strong>;</li>
@@ -531,7 +672,7 @@ python editor/ember/app.py         # the same window as the EXE (pip install pyw
 <p><strong>Tip:</strong> Pictures with few colours and clear outlines look best. Every tileset has a limited number of colours, and Ember Studio chooses the closest ones it has.</p>
 </blockquote>
 <h1 id="objects-in-depth">Objects in depth</h1>
-<p>Click an object on the map, or in the list of the <strong>👤 Objects</strong> window, to open its settings.</p>
+<p>Click an object on the map board, or on the map or in the list of the <strong>People &amp; doors</strong> card on the workbench, to open its settings.</p>
 <h2 id="people">People</h2>
 <ul>
 <li><strong>Looks like</strong>: the sprite. Click <strong>🖼 Change sprite…</strong> to choose from all the characters in the game.</li>
@@ -545,10 +686,10 @@ python editor/ember/app.py         # the same window as the EXE (pip install pyw
 <figure><img src="img/en/object-trainer.png" alt="A trainer"><figcaption>A trainer</figcaption></figure>
 <p>A trainer is a person who battles the player when they meet:</p>
 <ul>
-<li><strong>Trainer</strong>: which trainer from the <em>Trainers</em> tab. That decides the team, the class and the picture.</li>
+<li><strong>Trainer</strong>: which trainer from <strong>Trainers</strong>. That decides the team, the class and the picture. The class, the name and the team can be changed right on the card.</li>
 <li><strong>Sight range</strong>: how many squares away they notice the player.</li>
 <li><strong>Intro text and defeat text</strong>: what they say before and after the battle.</li>
-<li><strong>Open in the Trainers tab</strong>: jumps to their team.</li>
+<li>The trainer's own board (in <strong>Cast › Trainers</strong>) has everything else.</li>
 </ul>
 <h2 id="item-balls">Item balls</h2>
 <figure><img src="img/en/object-item.png" alt="An item ball"><figcaption>An item ball</figcaption></figure>
@@ -559,7 +700,7 @@ python editor/ember/app.py         # the same window as the EXE (pip install pyw
 <h2 id="signs-and-triggers">Signs and triggers</h2>
 <ul>
 <li><strong>Signs</strong> show text when the player faces them and presses A.</li>
-<li><strong>Triggers</strong> are invisible squares that start a script when the player steps on them. They are used for scenes like "the professor stops you at the edge of town". Most of the time you will make triggers through the <em>Story</em> tab, which does it for you.</li>
+<li><strong>Triggers</strong> are invisible squares that start a script when the player steps on them. They are used for scenes like "the professor stops you at the edge of town". Most of the time you will make triggers through <strong>Story</strong>, which does it for you.</li>
 </ul>
 <h1 id="blocks">Blocks</h1>
 <p>A <strong>script</strong> is what happens when the player talks to someone, reads a sign or steps on a trigger. In Ember Studio you write scripts with <strong>blocks</strong>. You stack them from top to bottom, and the game runs them in that order.</p>
@@ -696,15 +837,37 @@ python editor/ember/app.py         # the same window as the EXE (pip install pyw
 </tbody>
 </table>
 <blockquote>
-<p><strong>What is a flag?</strong> A flag is an on/off switch that the game remembers in the save file. For example "the player already got the Potion from Mom". With flags, people say something new the second time you talk to them, and items don't come back. The <em>Story</em> tab takes care of most flags for you.</p>
+<p><strong>What is a flag?</strong> A flag is an on/off switch that the game remembers in the save file. For example "the player already got the Potion from Mom". With flags, people say something new the second time you talk to them, and items don't come back. <strong>Story</strong> takes care of most flags for you.</p>
 </blockquote>
 <h2 id="picking-places-and-people">Picking places and people</h2>
 <p>Fields like <em>who walks</em>, <em>who</em> or <em>where</em> have a <strong>👆 Pick on the map</strong> button (<em>Pick the person on the map</em>, <em>Pick the spot on the map</em>). Click it, then click on the map. You never need to type coordinates.</p>
 <h2 id="preview">Preview</h2>
-<p>In the <em>Story</em> tab, <strong>▶ Play the preview</strong> shows a quick animation of the walking and messages in a scene, right in the editor. It's a sketch: the real result is in the game. Use <strong>▶ Play from here</strong> or <strong>Test from this step</strong> to see that.</p>
+<p>In the story editor, <strong>▶ Play the preview</strong> shows a quick animation of the walking and messages in a scene, right in the editor. It's a sketch: the real result is in the game. Use <strong>▶ Play from here</strong> or <strong>Test from this step</strong> to see that.</p>
 <h1 id="the-story">The story</h1>
-<p>The <strong>📖 Story</strong> tab is where you write the plot of your game: what the player must do, in what order, and what people say along the way. You don't write scripts and flags by hand. You make a list of <strong>steps</strong>, and Ember Studio builds everything else.</p>
-<figure><img src="img/en/story.png" alt="The Story tab"><figcaption>The Story tab</figcaption></figure>
+<p><strong>Story › Story</strong> is where you write the plot of your game: what the player must do, in what order, and what people say along the way. You don't write scripts and flags by hand. You make a list of <strong>steps</strong>, and Ember Studio builds everything else.</p>
+<p>It opens on the <strong>story board</strong>. The ladder's <strong>Editor</strong> step opens the full <strong>story editor</strong>, described in the rest of this chapter.</p>
+<figure><img src="img/en/story-board.png" alt="The story board"><figcaption>The story board</figcaption></figure>
+<h2 id="the-story-board">The story board</h2>
+<p><strong>The chapters</strong> of the game's story run along the top, from the first town on. <strong>Your story</strong>, at the end, holds the chapters you wrote. Click a chapter to go to it.</p>
+<p><strong>The line</strong> under the chapters shows the moments of a chapter in order. The moment you chose is big, with the ones before and after it beside it. Click a moment to choose it.</p>
+<p><strong>The cards</strong> under the chosen moment:</p>
+<ul>
+<li><strong>Where it happens:</strong> the map, and what has to happen first. <em>How the game decides</em> (its flags and variables) is folded away.</li>
+<li><strong>What happens:</strong><ul>
+<li>the Pokémon or item it gives (change the Pokémon, its level or how many right there);</li>
+<li>the battle;</li>
+<li><strong>Skip this beat:</strong> the moment does not play, but what it changes still happens, so the story goes on. A few moments that the rest of the game needs cannot be skipped.</li>
+</ul>
+</li>
+<li><strong>What is said:</strong> every line, in a box you can type in. A bar under each box shows how much of the game's message box the line fills. Click outside the box (or press <kbd>Ctrl</kbd>+<kbd>Enter</kbd>) to keep the change. <kbd>Esc</kbd> cancels it.</li>
+</ul>
+<p>More on the board:</p>
+<ul>
+<li><strong>+</strong> after a moment (or <strong>Add your own step after it</strong>) adds a step of your own right after it. The step opens in the editor.</li>
+<li><strong>▶ Test from here</strong> plays the game right before the moment.</li>
+<li><strong>Show</strong>, in the place's pill, switches between <strong>The main story</strong> and <strong>Everything that happens</strong>.</li>
+</ul>
+<figure><img src="img/en/story.png" alt="The story editor"><figcaption>The story editor</figcaption></figure>
 <h2 id="the-journey">🧭 The journey</h2>
 <p><strong>🧭 The journey</strong> (the first button above the story) shows the whole game on one line, from the first town to the league. Every stop shows:</p>
 <ul>
@@ -718,7 +881,7 @@ python editor/ember/app.py         # the same window as the EXE (pip install pyw
 <ul>
 <li>The story is a list of <strong>chapters</strong> (on the side). Each chapter is a list of <strong>steps</strong>.</li>
 <li>Steps happen <strong>in order</strong>. Each step opens the next one.</li>
-<li>The game remembers how far the player got in one number, the <strong>story stage</strong>. You don't need to manage it, but you can see which variable it uses at the top of the tab.</li>
+<li>The game remembers how far the player got in one number, the <strong>story stage</strong>. You don't need to manage it, but you can see which variable it uses at the top of the editor.</li>
 </ul>
 <p>Click a step to edit it. Its settings open on the right.</p>
 <h2 id="kinds-of-steps">Kinds of steps</h2>
@@ -787,7 +950,7 @@ python editor/ember/app.py         # the same window as the EXE (pip install pyw
 <p><strong>Tip:</strong> Work in small pieces. Write one or two steps, apply, and try them with <strong>Test from this step</strong>.</p>
 </blockquote>
 <h2 id="the-games-own-story">The game's own story</h2>
-<p>The Story tab also shows the story that is <strong>already in the game</strong>: Oak stopping you at the tall grass, choosing your first Pokémon, the rival battle, the parcel, every gym leader, Team Rocket, the Elite Four… Ember Studio finds it by following every script in the game, so it works for FireRed and for hacks built on it. FireRed's own moments have proper names. In a hack, whatever still matches keeps its name, and anything new is named after what it does.</p>
+<p>The story editor also shows the story that is <strong>already in the game</strong>: Oak stopping you at the tall grass, choosing your first Pokémon, the rival battle, the parcel, every gym leader, Team Rocket, the Elite Four… Ember Studio finds it by following every script in the game, so it works for FireRed and for hacks built on it. FireRed's own moments have proper names. In a hack, whatever still matches keeps its name, and anything new is named after what it does.</p>
 <figure><img src="img/en/story-original.png" alt="The game's own story, with a moment open"><figcaption>The game's own story, with a moment open</figcaption></figure>
 <p>The moments of the game are the grey cards under <strong>The story of the game</strong>, in chapters by place: Pallet Town, Viridian City, Pewter City and so on. Your own steps are in colour.</p>
 <h3 id="three-ways-to-look-at-it">Three ways to look at it</h3>
@@ -804,7 +967,7 @@ python editor/ember/app.py         # the same window as the EXE (pip install pyw
 <p>Click a moment to open it on the right:</p>
 <ul>
 <li><strong>Happens after</strong>: the moments that have to come first. Click one to jump to it.</li>
-<li><strong>What happens</strong>: the Pokémon or item it gives, and the battle. You can change the Pokémon, its level, the item and how many. <strong>Edit the team</strong> opens the trainer in the Trainers tab. When a moment has alternatives, each one is listed: one per starter, or a different rival team for each starter.</li>
+<li><strong>What happens</strong>: the Pokémon or item it gives, and the battle. You can change the Pokémon, its level, the item and how many. <strong>Edit the team</strong> opens the trainer's board. When a moment has alternatives, each one is listed: one per starter, or a different rival team for each starter.</li>
 <li><strong>What they say</strong>: every line of the moment. Click a line to edit it; the preview shows the message box.</li>
 <li><strong>▶ Test from here</strong>: starts the game on a spot you choose, with the flags and variables set as they are right before this moment.</li>
 <li><strong>How the game decides</strong> (closed by default): the flags and variables behind it, for those who want to know.</li>
@@ -899,20 +1062,47 @@ python editor/ember/app.py         # the same window as the EXE (pip install pyw
 <p><strong>🎮 Play in the game</strong> (in the editor and in the step) puts the story into the game and starts it right before the scene. Text the editor writes for you, such as a template's lines, is in Hebrew only when your game shows Hebrew.</p>
 <p>Scenes work in FireRed and in Emerald.</p>
 <h1 id="pokémon">Pokémon</h1>
-<figure><img src="img/en/pokemon.png" alt="The Pokémon tab"><figcaption>The Pokémon tab</figcaption></figure>
-<p>Choose a Pokémon from the list (you can search by name or number). You can change:</p>
+<p><strong>Cast › Pokémon</strong> opens on the <strong>board</strong> of one Pokémon.</p>
+<figure><img src="img/en/pokemon.png" alt="The board of a Pokémon"><figcaption>The board of a Pokémon</figcaption></figure>
+<p><strong>In the middle</strong> are its picture, name, number and types:</p>
 <ul>
-<li><strong>Base stats</strong>: HP, Attack, Defense, Speed, Sp. Atk and Sp. Def. The total is shown.</li>
-<li><strong>Types and abilities.</strong></li>
-<li><strong>Catch rate, experience, gender ratio</strong> and egg groups.</li>
-<li><strong>Evolutions</strong>: at what level, with which stone, or by trade.</li>
-<li><strong>Learnset</strong>: which moves it learns at each level.</li>
-<li><strong>TM/HM compatibility</strong>: which TMs it can learn.</li>
-<li><strong>The Pokédex entry.</strong></li>
+<li>click the name to rename it;</li>
+<li>click a type to change it;</li>
+<li><strong>‹ ›</strong> go to the Pokémon before or after it.</li>
+</ul>
+<p>Its evolution line runs under it. Click a level there to change when it evolves.</p>
+<p><strong>The cards</strong> around it can all be changed in place:</p>
+<ul>
+<li><strong>Basics:</strong><ul>
+<li>the base stats (drag a bar, or click a number), and their total;</li>
+<li>abilities and catch rate;</li>
+<li><strong>More</strong> holds growth, eggs, gender, experience and held items.</li>
+</ul>
+</li>
+<li><strong>Moves:</strong> what it learns at each level. Change a level or a move, or <strong>Add a move</strong>. The line at the bottom opens the TMs and HMs it can learn.</li>
+<li><strong>Appears in:</strong> the wild areas and the trainers that have it.</li>
+<li><strong>Pokédex:</strong> category, height, weight and the entry text.</li>
+<li><strong>Pictures:</strong> front, back, the shiny ones and the menu icon. Click one to draw on it on the pixel workbench (see <em>Graphics</em>).</li>
+</ul>
+<p>Under the name, <strong>▶ Test in battle</strong> starts a battle with this Pokémon. <strong>History of this Pokémon</strong> shows only its own steps in History.</p>
+<p><strong>Warnings next to their cause.</strong> A change of yours can cause a problem, for example a Pokémon that learns five moves at level 1. Then a warning appears on the card where the problem is, and <strong>Check</strong> lists it too. Odd things that the original game already had are only notes: <em>the game came like this</em>.</p>
+<h2 id="all-pokémon">All Pokémon</h2>
+<p>The ladder's <strong>All Pokémon</strong> step shows every Pokémon on one board, in families, by region (Kanto, Johto, Hoenn).</p>
+<figure><img src="img/en/mon-all.png" alt="The board of all Pokémon"><figcaption>The board of all Pokémon</figcaption></figure>
+<ul>
+<li><strong>Hold the mouse over a family</strong> to see its evolution tree with pictures. Click a Pokémon to open its board.</li>
+<li><strong>The type dots and Find</strong>, in the place's pill, dim the Pokémon that don't match.</li>
+<li><strong>Highlight</strong> marks the gift Pokémon or the legendaries.</li>
+<li><strong>🔍 Search</strong> (<kbd>Ctrl</kbd>+<kbd>K</kbd>) flies the board to a Pokémon (see <em>Search</em>).</li>
+</ul>
+<h2 id="the-table-and-the-editor">The table and the editor</h2>
+<ul>
+<li><strong>Table</strong>, in the place's pill, lists every Pokémon with its types, stats, total, catch rate and abilities. You can sort it, change numbers in place, and change many Pokémon at once (see <em>Tables</em>).</li>
+<li><strong>Editor</strong>, the ladder's last step, is the full form of a Pokémon. It has every field, including evolutions, egg groups, TM/HM compatibility and, in Emerald, the animation.</li>
 </ul>
 <h2 id="starters-gift-pokémon-and-fixed-battles">Starters, gift Pokémon and fixed battles</h2>
 <figure><img src="img/en/gifts.png" alt="Gift Pokémon"><figcaption>Gift Pokémon</figcaption></figure>
-<p><strong>🎁 Starters &amp; gift Pokémon</strong> lists every place in the game where the player gets a Pokémon or meets a fixed one:</p>
+<p><strong>🎁 Starters &amp; gift Pokémon</strong> (in the place's pill) lists every place in the game where the player gets a Pokémon or meets a fixed one:</p>
 <ul>
 <li>the starters;</li>
 <li>gifts, like the Lapras in Silph Co.;</li>
@@ -920,7 +1110,8 @@ python editor/ember/app.py         # the same window as the EXE (pip install pyw
 </ul>
 <p>Change the Pokémon or the level, and Ember Studio changes the script and the picture shown with it.</p>
 <h2 id="legendaries-in-the-world">Legendaries in the world</h2>
-<p><strong>🐉 Legendaries in the world</strong> lists every Pokémon that stands on a map and is battled once: Mewtwo, the legendary birds, Lugia, Ho-Oh, Deoxys, Snorlax, the Electrode in the Power Plant, and the ones you added. Choose one to see its card:</p>
+<p><strong>🐉 Legendaries in the world</strong> (in the place's pill) lists every Pokémon that stands on a map and is battled once: Mewtwo, the legendary birds, Lugia, Ho-Oh, Deoxys, Snorlax, the Electrode in the Power Plant, and the ones you added. Choose one to see its card:</p>
+<figure><img src="img/en/legends.png" alt="Legendaries in the world"><figcaption>Legendaries in the world</figcaption></figure>
 <ul>
 <li><strong>Which Pokémon</strong>, its <strong>level</strong> and what it <strong>holds</strong> (the player gets the item when catching it).</li>
 <li><strong>👁 How it looks on the map:</strong> the sprite standing in the world. <strong>🖼 Choose a sprite…</strong> picks another one from the gallery. <strong>✨ Make it from the Pokémon's picture</strong> shrinks its battle picture to a 32×32 sprite, in the game palette that fits it best, and opens it in the pixel editor so you can touch it up before saving. When you change a legendary to a Pokémon that has no sprite of its own (for example Moltres to Kyogre), the card suggests making one.</li>
@@ -929,7 +1120,7 @@ python editor/ember/app.py         # the same window as the EXE (pip install pyw
 <p><strong>➕ New legendary</strong> puts a new one on any map: choose the Pokémon, the level, the map and the spot. The player talks to it, hears its cry and battles it; afterwards it is gone, caught or not. If the Pokémon has no sprite of its own, one is made from its picture.</p>
 <p><strong>💾 Export Pokémon changes</strong> saves your Pokémon edits as a file you can share or import into another project.</p>
 <h2 id="animation-emerald">Animation (Emerald)</h2>
-<p>In Emerald, every Pokémon moves when it appears in battle. The <strong>Animation</strong> tab of a Pokémon edits it:</p>
+<p>In Emerald, every Pokémon moves when it appears in battle. The <strong>Animation</strong> tab of the Pokémon editor changes it:</p>
 <ul>
 <li><strong>The frames</strong>: the front picture has two (up to four in the game). A slider moves between them in the same pixel editor, so you can touch up one frame against the other. <em>Show the other frame faintly</em> draws it under the one you edit. You can import a picture into a frame, copy the other frame, swap them, and save both at once.</li>
 <li><strong>The sequence</strong>: which frame shows, and for how long.</li>
@@ -937,15 +1128,40 @@ python editor/ember/app.py         # the same window as the EXE (pip install pyw
 </ul>
 <p>The preview plays it beside the editor, and <strong>Test in battle</strong> shows it in the game.</p>
 <h1 id="trainers_1">Trainers</h1>
-<figure><img src="img/en/trainers.png" alt="The Trainers tab"><figcaption>The Trainers tab</figcaption></figure>
-<p>On the left is the list of all trainers. You can filter it to show only <strong>gym leaders and rivals</strong>, by <strong>map</strong>, or by <strong>class</strong>. For each trainer you can change:</p>
+<p><strong>Cast › Trainers</strong> opens on the <strong>board</strong> of one trainer.</p>
+<figure><img src="img/en/trainers.png" alt="The board of a trainer"><figcaption>The board of a trainer</figcaption></figure>
+<p><strong>In the middle</strong> are the trainer's battle picture, name and class. Click the name to rename the trainer, and the class to change it (Youngster, Lass, Leader…). <strong>‹ ›</strong> go to the trainer before or after, among the ones the place's pill shows.</p>
+<p><strong>The place's pill</strong> filters the trainers:</p>
 <ul>
-<li><strong>Name</strong> and <strong>class</strong> (Youngster, Lass, Leader…), plus the <strong>music</strong> played when they spot you.</li>
-<li><strong>Picture</strong>: the trainer's battle picture.</li>
-<li><strong>Double battle</strong>: battle with two Pokémon at once.</li>
-<li><strong>Team</strong>: up to six Pokémon, each with a level, and, if you want, its own moves and held item.</li>
-<li><strong>Items</strong> the trainer uses in battle (up to four), and <strong>how smart</strong> they are.</li>
+<li><strong>On the maps</strong>;</li>
+<li><strong>Leaders &amp; Elite Four</strong>;</li>
+<li><strong>Rival</strong>;</li>
+<li><strong>All</strong>;</li>
+<li><strong>Free slots</strong>.</li>
 </ul>
+<p>It also has a search box, and <strong>Difficulty along the story</strong> (see below).</p>
+<p><strong>The cards:</strong></p>
+<ul>
+<li><strong>In battle:</strong><ul>
+<li>the <strong>items</strong> the trainer uses (up to four);</li>
+<li><strong>how smart</strong> they are;</li>
+<li>the <strong>music</strong> when they spot you;</li>
+<li><strong>Double battle</strong> (two Pokémon at once);</li>
+<li><strong>Female trainer</strong> (a pink name in battle).</li>
+</ul>
+</li>
+<li><strong>Where they battle:</strong> the maps they stand on (click to go there) and their battle picture. <strong>More</strong> holds what they say and how far they see.</li>
+<li><strong>The team</strong>, up to six Pokémon. Each card has:<ul>
+<li>the Pokémon (click its picture to open its board);</li>
+<li>its level and strength;</li>
+<li><strong>↑ ↓</strong> to change the order, and <strong>✕</strong> to remove it.</li>
+</ul>
+</li>
+</ul>
+<p><strong>Add a Pokémon</strong> adds one more.
+    - <strong>Moves chosen here</strong> lets you pick four moves for each Pokémon. When it is off, they use the moves they know at their level (shown in grey).
+    - <strong>Held items</strong> gives each Pokémon an item to hold.</p>
+<p><strong>History of this trainer</strong> shows only this trainer's steps. The ladder's <strong>Editor</strong> step is the full form of before.</p>
 <h2 id="difficulty-along-the-story">Difficulty along the story</h2>
 <p>The <strong>📈 Difficulty along the story</strong> chart shows every trainer as a point: how strong their strongest Pokémon is, from the start of the game to the end. Gym leaders are gold, rivals are blue, and trainers who are much stronger or weaker than the trainers around them are red.</p>
 <ul>
@@ -954,6 +1170,12 @@ python editor/ember/app.py         # the same window as the EXE (pip install pyw
 <li><strong>All trainers on the map… %</strong> makes all the trainers of a map stronger or weaker by a percentage.</li>
 </ul>
 <h1 id="items-and-shops">Items and shops</h1>
+<p><strong>Things › Items &amp; shops</strong> opens on the items: the list on the side and the card of the chosen item. The place's pill has three things:</p>
+<ul>
+<li><strong>Card</strong> or <strong>Table</strong> (see <em>Tables</em>);</li>
+<li><strong>Items</strong>, <strong>Shops</strong> and <strong>Gym badges</strong>;</li>
+<li>a search box.</li>
+</ul>
 <figure><img src="img/en/items.png" alt="Items"><figcaption>Items</figcaption></figure>
 <p>For each item:</p>
 <ul>
@@ -973,6 +1195,7 @@ python editor/ember/app.py         # the same window as the EXE (pip install pyw
 <p>The raw numbers are still under <strong>Advanced</strong>.</p>
 <h2 id="how-it-looks">🎨 How it looks</h2>
 <p>Open <strong>How it looks (icon)</strong> to draw the 24×24 icon:</p>
+<figure><img src="img/en/item-icon.png" alt="Drawing an item's icon"><figcaption>Drawing an item's icon</figcaption></figure>
 <ul>
 <li>a pixel editor with a pen, fill, colour picker and undo;</li>
 <li>double-click a colour to change it, and the whole icon changes with it (colour 0 is transparent);</li>
@@ -984,13 +1207,25 @@ python editor/ember/app.py         # the same window as the EXE (pip install pyw
 <p><strong>➕ New item…</strong> at the top of the list makes a new item in one of the game's unused slots (named <em>????????</em>). Choose what it is like: heals HP (like Potion), cures status, revives, restores PP, raises a stat for good, raises a stat in battle, an evolution stone, a held item, a repel, or something to sell. The new item copies that item's behaviour, effect and icon. Then give it a name, an icon and a description, and put it in a shop or on a map.</p>
 <p>New Poké Balls and new berries are not possible: the game recognises them by their number.</p>
 <h2 id="gym-badges">🏅 Gym badges</h2>
-<p>The <strong>Gym badges</strong> tab holds the pictures of the eight badges on the trainer card, 16×16 each (FireRed). Draw on them or import a picture. The badges share one palette of 16 colours and use only five of them, so there is room for colour: an imported picture takes colours no other badge uses, and the others stay as they are.</p>
+<p><strong>Gym badges</strong> (in the place's pill) holds the pictures of the eight badges on the trainer card, 16×16 each (FireRed). Draw on them or import a picture. The badges share one palette of 16 colours and use only five of them, so there is room for colour: an imported picture takes colours no other badge uses, and the others stay as they are.</p>
 <h2 id="shops">Shops</h2>
 <figure><img src="img/en/shops.png" alt="Shops"><figcaption>Shops</figcaption></figure>
-<p>The <strong>Shops</strong> view lists every shop in the game: each Poké Mart counter and each special shop. Choose one to change what it sells, add or remove items, and change the order.</p>
+<p><strong>Shops</strong> shows every shop in the game, each Poké Mart counter and each special shop, as a board.</p>
+<p><strong>In the middle</strong> is the shop's clerk, named after the town.</p>
+<p><strong>On the shelf</strong> is what it sells, in the order the shop shows it:</p>
+<ul>
+<li><strong>the item</strong>: click its icon to open the item, or its name to swap it for another item;</li>
+<li><strong>in how many shops it is sold</strong>;</li>
+<li><strong>its price</strong>. A price belongs to the item, so changing it here changes it in every shop that sells it.</li>
+</ul>
+<p><strong>Add an item</strong> puts one more on the shelf.</p>
+<p><strong>Where it stands</strong> and <strong>The other shops</strong> are on the other side. Click a shop to go to its board.</p>
 <p>You can also create a new shop anywhere with the <strong>🛒 Open a shop</strong> block.</p>
 <h1 id="moves">Moves</h1>
-<figure><img src="img/en/moves.png" alt="Moves"><figcaption>Moves</figcaption></figure>
+<p><strong>Things › Moves</strong> opens on the <strong>table</strong> of all 354 moves: type, category, power, accuracy, PP, the chance of the extra effect, priority, what it does and who teaches it. Sort it, change numbers in place and change many moves at once (see <em>Tables</em>).</p>
+<figure><img src="img/en/moves.png" alt="The table of moves"><figcaption>The table of moves</figcaption></figure>
+<p><strong>Card</strong>, in the place's pill, shows one move at a time with all its settings, and <strong>TMs, HMs &amp; tutors</strong> is there too.</p>
+<figure><img src="img/en/move-card.png" alt="The card of a move"><figcaption>The card of a move</figcaption></figure>
 <p>For each move:</p>
 <ul>
 <li><strong>Name</strong> and <strong>description</strong>.</li>
@@ -1021,37 +1256,77 @@ python editor/ember/app.py         # the same window as the EXE (pip install pyw
 <li><strong>TMs and HMs</strong>: which move each TM teaches. The TM's name and description follow the move.</li>
 <li><strong>Move tutors</strong>: which move each tutor in the game teaches.</li>
 </ul>
-<p>Which Pokémon can learn each TM is set in the <em>Pokémon</em> tab.</p>
+<p>Which Pokémon can learn each TM is set on each Pokémon's board (the TMs and HMs line under its moves), or in the Pokémon editor.</p>
 <h1 id="text-and-translation">Text and translation</h1>
+<p><strong>Story › Text / Translation</strong> shows every piece of text in the game on a workbench: dialogue, signs, menus and names. That is more than 9,000 strings.</p>
 <figure><img src="img/en/text.png" alt="Text and translation"><figcaption>Text and translation</figcaption></figure>
-<p>The <strong>Text / Translation</strong> tab shows every piece of text in the game: dialogue, signs, menus and names. More than 9,000 strings.</p>
 <ul>
-<li><strong>Search</strong> in English (the original) or in your translation.</li>
-<li><strong>Filter</strong> to show only untranslated, translated or changed lines.</li>
-<li><strong>Type the new text</strong> in the box. The preview on the left shows exactly how it will look in the game's message box, line by line.</li>
-<li><strong>Save</strong> each line, or <strong>Save all changes</strong> at once.</li>
-<li><strong>Export translations</strong> and <strong>Import translations</strong> move all the text to and from a file, so you can translate in another program or with friends.</li>
+<li><strong>The lists</strong> on the side:<ul>
+<li>all the text;</li>
+<li>what is said in the message box;</li>
+<li>what is still in English;</li>
+<li>what has Hebrew;</li>
+<li>what you changed;</li>
+<li>what is too wide for the box.</li>
 </ul>
+</li>
+</ul>
+<p>Names of Pokémon, moves and items have a list of their own.
+- <strong>Each line</strong> shows the text as the game came, and the text in the game now. Type the new text in the box. Every line you change is one step in History, so there is nothing to save.
+- <strong>A bar under each line</strong> shows how much of the message box it fills.
+- <strong>The tray</strong> has <strong>Edit lines</strong>, <strong>Find</strong>, and <strong>Find and replace</strong>. A whole replace is one step in History.
+- <strong>The cards</strong> on the side:
+    - a preview of the line in the game's message box;
+    - where the line lives in the ROM;
+    - how text is written (its direction, right-aligning, and the width of the message box);
+    - the translation file. <strong>Export translations</strong> and <strong>Import translations…</strong> move all the text to and from a file, so you can translate in another program or with friends.</p>
 <h2 id="the-built-in-hebrew-translation">The built-in Hebrew translation</h2>
-<p>Ember Studio comes with a full Hebrew translation of FireRed (more than 7,000 lines). It does not contain the original English text, which belongs to Nintendo: each line carries only a short fingerprint (a hash) of the English line, and Ember Studio compares it with the text in your own ROM. A line that does not match your ROM is skipped.</p>
+<p>Ember Studio comes with a full Hebrew translation of FireRed (more than 7,000 lines). It does not contain the original English text, which belongs to Nintendo. Instead, each line carries only a short fingerprint (a hash) of the English line, and Ember Studio compares it with the text in your own ROM. A line that does not match your ROM is skipped.</p>
 <h2 id="line-width">Line width</h2>
-<p>A line that is too wide for the message box is shown in red. Break it with a new line, or make it shorter. The <em>Game check</em> also finds these lines.</p>
+<p>A line that is too wide for the message box is marked, and listed under <strong>Too wide for the box</strong>. Break it with a new line, or make it shorter. <strong>Check</strong> also finds these lines.</p>
 <h1 id="hebrew-and-fonts">Hebrew and fonts</h1>
-<figure><img src="img/en/hebrew.png" alt="Hebrew &amp; Fonts"><figcaption>Hebrew &amp; Fonts</figcaption></figure>
-<p>When the game language is Hebrew, Ember Studio:</p>
+<p>Open <strong>Game settings…</strong> from the Game menu (click the game's name in the game pill).</p>
+<figure><img src="img/en/settings.png" alt="Game settings"><figcaption>Game settings</figcaption></figure>
+<p><strong>Game language</strong> shows whether Hebrew is in the game. <strong>Turn on Hebrew</strong> does it all as one step in History, so one Undo takes it back. It:</p>
 <ul>
-<li>adds <strong>Hebrew letters</strong> to the game's font;</li>
+<li>adds <strong>Hebrew letters</strong> to the game's fonts (the English letters stay);</li>
 <li>patches the game to write <strong>right-to-left</strong>, including mixed lines with numbers and English names;</li>
-<li>can apply a <strong>complete Hebrew translation</strong> of the original game, which you can then change.</li>
+<li>gives the naming screen a <strong>Hebrew keyboard</strong>.</li>
 </ul>
-<p>The <strong>font sheet</strong> shows all the letters. You can redraw any letter pixel by pixel, for example to make the Hebrew letters match your style.</p>
-<h1 id="graphics">Graphics</h1>
-<figure><img src="img/en/graphics.png" alt="Graphics"><figcaption>Graphics</figcaption></figure>
-<p>The <strong>Graphics</strong> tab has three parts:</p>
+<p><strong>Show the steps</strong> does the same work one step at a time.</p>
+<p>A Hebrew game made with the wizard also gets the complete Hebrew translation of the original game (see <em>Text and translation</em>), which you can then change.</p>
+<p><strong>Game fonts</strong> opens the fonts of the game:</p>
 <ul>
-<li><strong>Pokémon pictures</strong>: front and back pictures, colours and icons of every Pokémon.</li>
-<li><strong>All graphics</strong>: title, intro, sprites and more, everything compressed in the ROM.</li>
+<li><strong>The font sheet</strong> shows all the letters. You can redraw any letter pixel by pixel, for example to make the Hebrew letters match your style.</li>
+<li><strong>The naming-screen keyboard</strong> is there too.</li>
+</ul>
+<figure><img src="img/en/hebrew.png" alt="The fonts and the Hebrew steps"><figcaption>The fonts and the Hebrew steps</figcaption></figure>
+<p><strong>Editor language</strong>, at the bottom of Game settings, switches the editor between English and עברית.</p>
+<h1 id="graphics">Graphics</h1>
+<p><strong>Look &amp; Sound › Graphics</strong> has three parts:</p>
+<ul>
+<li><strong>Pokémon sprites</strong>: the pictures of every Pokémon. Click one to draw on it.</li>
+<li><strong>All compressed graphics</strong>: the title, the intro, menus and more.</li>
 <li><strong>🧍 Characters &amp; title screen</strong>: described below.</li>
+</ul>
+<figure><img src="img/en/graphics.png" alt="Graphics"><figcaption>Graphics</figcaption></figure>
+<h2 id="the-pixel-workbench">The pixel workbench</h2>
+<p>Every picture you draw on, from Graphics or from a Pokémon's <strong>Pictures</strong> card, opens on the <strong>pixel workbench</strong>.</p>
+<figure><img src="img/en/pixel-bench.png" alt="The pixel workbench"><figcaption>The pixel workbench</figcaption></figure>
+<ul>
+<li><strong>The tools</strong> are on the tray:<ul>
+<li>pen, eraser and fill;</li>
+<li>pick a colour;</li>
+<li>line, rectangle, ellipse and select;</li>
+<li>replace a colour everywhere;</li>
+<li>flip and turn;</li>
+<li>undo and redo.</li>
+</ul>
+</li>
+<li><strong>The other pictures</strong> of the same Pokémon (front, back, shiny front, shiny back) are along the bottom. Click one to switch to it.</li>
+<li><strong>The colours</strong> card, with <strong>Normal</strong> or <strong>Shiny</strong>: click a colour to draw with it, and double-click it to change it. The first colour is see-through in the game.</li>
+<li><strong>Import PNG…</strong> brings a picture in, <strong>Export PNG</strong> takes it out, and <strong>See it in a battle</strong> shows it in the game.</li>
+<li><strong>Every stroke is already in the game</strong>, one step in History.</li>
 </ul>
 <h2 id="a-character-from-a-picture">A character from a picture</h2>
 <figure><img src="img/en/character.png" alt="A character from a picture"><figcaption>A character from a picture</figcaption></figure>
@@ -1059,7 +1334,7 @@ python editor/ember/app.py         # the same window as the EXE (pip install pyw
 <ol>
 <li>Click <strong>Choose a picture…</strong> and pick any image with a transparent background (PNG or WebP).</li>
 <li>Ember Studio makes the <strong>battle picture</strong> (64×64, up to 15 colours plus transparency) and the <strong>map sprite</strong> (16×32), in the colours of the character it replaces.</li>
-<li>Choose which character to replace, and fix single pixels if you want: the editor has a pen, fill, a colour picker (Pick) and undo.</li>
+<li>Choose which character to replace, and fix single pixels if you want. The editor has a pen, fill, a colour picker (Pick) and undo.</li>
 <li>Write it to the game.</li>
 </ol>
 <h2 id="the-title-screen">The title screen</h2>
@@ -1072,15 +1347,35 @@ python editor/ember/app.py         # the same window as the EXE (pip install pyw
 </ul>
 <p>Press <strong>✨ Write the title screen</strong>. <strong>👁 Show the title screen</strong> runs the game in the background and shows you the result.</p>
 <h1 id="music">Music</h1>
+<p><strong>Look &amp; Sound › Music</strong> opens the songs of the game on a workbench.</p>
 <figure><img src="img/en/music.png" alt="Music"><figcaption>Music</figcaption></figure>
 <ul>
-<li><strong>Which song plays where</strong>: for each map, battle type and event.</li>
-<li><strong>Listen</strong> to every song in the game, inside the editor.</li>
-<li><strong>Import music</strong>: <strong>🎹 Import MIDI…</strong> or <strong>🎵 Import WAV/MP3 as song…</strong>. The song is written into free space in the game, and you choose where it plays.</li>
+<li><strong>The layers</strong> are at the top: every part of the song (an instrument), with its bars. Click a layer to work on it. <strong>M</strong> mutes a layer, and <strong>S</strong> plays it alone.</li>
+<li><strong>Under the layers</strong> are three views of the chosen layer:<ul>
+<li>the <strong>piano roll</strong>: click an empty place to add a note, drag a note to move it, and right-click a note to remove it;</li>
+<li>its <strong>events</strong>;</li>
+<li>the <strong>instruments</strong>.</li>
 </ul>
-<h1 id="game-check">Game check</h1>
-<figure><img src="img/en/doctor.png" alt="Game check"><figcaption>Game check</figcaption></figure>
-<p>Before sharing your game, open <strong>🩺 Game check</strong>. It goes through the whole game and lists problems by category:</p>
+</li>
+<li><strong>The song</strong> card:<ul>
+<li>choose a song, or find one by the name of a map;</li>
+<li>its speed, length, loop and echo;</li>
+<li>the maps it plays on.</li>
+</ul>
+</li>
+<li><strong>▶ Play</strong> listens to the song inside the editor.</li>
+<li><strong>Every finished edit is in the game at once</strong>, as one step in History.</li>
+<li><strong>Import MIDI…</strong> or <strong>Import WAV or MP3…</strong> puts a new song in the place of the one that is open, as one step in History.</li>
+</ul>
+<p><strong>Which song plays where</strong> is chosen on each map: the <strong>Map</strong> card of the map board, or the <strong>⚙ Header</strong> window.</p>
+<h1 id="check">Check</h1>
+<p><strong>Check</strong>, in the game pill, looks for problems in the whole game.</p>
+<ul>
+<li>The badge on it counts the things worth a look.</li>
+<li>After you change something, the badge dims. When you stop for a few seconds, the check runs again by itself (it takes a fraction of a second).</li>
+<li>Click <strong>Check</strong> to open the list in a side panel, by category.</li>
+</ul>
+<figure><img src="img/en/check.png" alt="Check, over the board of a Pokémon"><figcaption>Check, over the board of a Pokémon</figcaption></figure>
 <table>
 <thead>
 <tr>
@@ -1096,10 +1391,6 @@ python editor/ember/app.py         # the same window as the EXE (pip install pyw
 <tr>
 <td>A door that leads to a map that doesn't exist, or to a door number the map doesn't have</td>
 <td>The player gets stuck or the game crashes.</td>
-</tr>
-<tr>
-<td>An object outside the map</td>
-<td>Often intended (someone who walks in during a scene), so this is only a note.</td>
 </tr>
 <tr>
 <td>An item ball with no flag, or two balls sharing a flag</td>
@@ -1118,6 +1409,10 @@ python editor/ember/app.py         # the same window as the EXE (pip install pyw
 <td>Something was left untranslated.</td>
 </tr>
 <tr>
+<td>A Pokémon you changed in a way the game can't use (too many moves at one level, an evolution that can't happen…)</td>
+<td>The game behaves oddly, or the evolution never comes.</td>
+</tr>
+<tr>
 <td>A gym leader weaker than the one before</td>
 <td>The difficulty goes backwards.</td>
 </tr>
@@ -1127,15 +1422,34 @@ python editor/ember/app.py         # the same window as the EXE (pip install pyw
 </tr>
 </tbody>
 </table>
-<p>Each problem has a <strong>Show</strong> button that takes you to the right place. Press <strong>Check again</strong> after fixing things.</p>
-<h2 id="can-the-game-be-finished">🧭 Can the game be finished?</h2>
-<p>Below the list, <strong>Check the path</strong> walks the whole world from the player's room, the way a player can, and tells you whether the league can be reached:</p>
 <ul>
-<li>It follows walls, ledges, one-way tiles, heights, doors, map edges, water, waterfalls, Cut trees, Rock Smash rocks and Strength boulders, doors and gates that the map's own scripts open, and ferries and teleports done by scripts.</li>
-<li>Each HM opens up once the place that gives it is reached <strong>and</strong> the badge that allows it is won.</li>
-<li>The result lists, in order, every badge and HM the player gets and where, then the badges and HMs that can never be got, and the places of the main story that can't be reached, each with a <strong>Show</strong> button.</li>
-<li>People standing in the way and story roadblocks (guards, a sleeping Snorlax…) are not checked: test those in the game.</li>
+<li><strong>Show</strong> takes you to the right place.</li>
+<li><strong>Check again</strong> runs it now.</li>
+<li><strong>Also noted</strong> folds away things that are usually fine, for example someone standing outside the map who walks in during a scene, or odd things the original game already had.</li>
+<li><strong>Open the full check</strong> shows the whole list on a page of its own.</li>
 </ul>
+<figure><img src="img/en/doctor.png" alt="The full check"><figcaption>The full check</figcaption></figure>
+<h2 id="can-the-game-be-finished">🧭 Can the game be finished?</h2>
+<p><strong>Check the path</strong>, at the bottom of the panel, walks the whole world from the player's room, the way a player can, and tells you whether the league can be reached.</p>
+<ul>
+<li><strong>What it follows:</strong><ul>
+<li>walls, ledges, one-way tiles and heights;</li>
+<li>doors, map edges, water and waterfalls;</li>
+<li>Cut trees, Rock Smash rocks and Strength boulders;</li>
+<li>doors and gates that the map's own scripts open;</li>
+<li>ferries and teleports done by scripts.</li>
+</ul>
+</li>
+<li><strong>HMs:</strong> each HM opens up once the place that gives it is reached <strong>and</strong> the badge that allows it is won.</li>
+<li><strong>The result</strong> lists:<ul>
+<li>in order, every badge and HM the player gets, and where;</li>
+<li>the badges and HMs that can never be got;</li>
+<li>the places of the main story that can't be reached.</li>
+</ul>
+</li>
+</ul>
+<p>Each comes with a <strong>Show</strong> button.
+- <strong>Not checked:</strong> people standing in the way and story roadblocks (guards, a sleeping Snorlax…). Test those in the game.</p>
 <h1 id="playing-and-testing">Playing and testing</h1>
 <figure><img src="img/en/emulator.png" alt="The built-in emulator"><figcaption>The built-in emulator</figcaption></figure>
 <p>Ember Studio has the <strong>mGBA</strong> emulator built in. It opens in a window inside the editor.</p>
@@ -1149,20 +1463,24 @@ python editor/ember/app.py         # the same window as the EXE (pip install pyw
 </thead>
 <tbody>
 <tr>
-<td><strong>🎮 Play</strong></td>
+<td><strong>▶ Play</strong> (game pill, a ROM file)</td>
 <td>From the beginning, as the game is right now.</td>
 </tr>
 <tr>
-<td><strong>▶ Build &amp; play</strong></td>
+<td><strong>▶ Build &amp; play</strong> (game pill, a project)</td>
 <td>Builds <code>out/game.gba</code>, then plays it from the beginning.</td>
 </tr>
 <tr>
-<td><strong>▶ Play from here</strong> (Maps screen)</td>
+<td><strong>▶ Play from here</strong> (map board, map workbench, world view)</td>
 <td>On the spot you click, with a test team.</td>
 </tr>
 <tr>
-<td><strong>▶ Test from this step</strong> (story)</td>
-<td>Right before that step of the story, with the story stage set.</td>
+<td><strong>▶ Test from here</strong> (story board), <strong>▶ Test from this step</strong> (story editor)</td>
+<td>Right before that moment of the story, with the story stage set.</td>
+</tr>
+<tr>
+<td><strong>▶ Test in battle</strong> (the board of a Pokémon)</td>
+<td>In a battle with that Pokémon.</td>
 </tr>
 <tr>
 <td><strong>🎮 Play in the game</strong> (an animated scene)</td>
@@ -1227,6 +1545,7 @@ python editor/ember/app.py         # the same window as the EXE (pip install pyw
   project.json        name, language, base ROM, build steps
   rom/patch.bin       your changes to the ROM (small)
   data/*.json         the story, scripts, test team, Pokémon edits, map moves (readable)
+  history.json        History: every step and snapshot
   out/game.gba        the built game (not saved in Git)
   README.md, .gitignore</code></p>
 <ul>
@@ -1243,7 +1562,7 @@ git commit -m "First version"</code></p>
 <p>You must not share the ROM itself (<code>out/game.gba</code>), because it contains Nintendo's game. Share one of these instead:</p>
 <ul>
 <li><strong>The project folder</strong> (or its Git repository). Others open it in Ember Studio with their own ROM.</li>
-<li><strong>A patch</strong> that turns the original FireRed into your game. Make one from the original ROM and <code>out/game.gba</code> with a free tool such as <em>Floating IPS (Flips)</em>. Players apply it to their own ROM with the same tool. (When you edit a ROM file directly, without a project, the <strong>IPS file</strong> button in the top bar makes the patch for you.)</li>
+<li><strong>A patch</strong> that turns the original FireRed into your game. <strong>Download as IPS</strong> in the Game menu makes one for you. Players apply it to their own ROM with a free tool such as <em>Floating IPS (Flips)</em>.</li>
 </ul>
 <h2 id="turning-an-existing-rom-into-a-project">Turning an existing ROM into a project</h2>
 <p><strong>📥 Turn a ROM into a project</strong> takes a finished hack or translation and makes a project from it:</p>
@@ -1267,11 +1586,11 @@ In the world view, first click a map to select it. The button is grey until a ma
 <p><strong>I changed the story, but nothing changed in the game.</strong>
 Press <strong>✨ Apply the story to the game</strong> after changing steps, then test again.</p>
 <p><strong>The game crashes when entering a door.</strong>
-Run the <strong>🩺 Game check</strong>. It finds doors that lead nowhere.</p>
+Open <strong>Check</strong> in the game pill. It finds doors that lead nowhere.</p>
 <p><strong>The text is cut off.</strong>
-The line is too wide. Break it into two lines. The Text tab shows too-wide lines in red.</p>
+The line is too wide. Break it into two lines. <strong>Text / Translation</strong> lists these lines under <strong>Too wide for the box</strong>.</p>
 <p><strong>I want to undo everything.</strong>
-If you use Git, go back to an older commit. If not, the project's <code>rom/patch.bin</code> is your work: keep copies of the folder from time to time.</p>
+Open <strong>History</strong> and click <strong>The game as you opened it</strong> at the top, or one of your snapshots. If you use Git, you can also go back to an older commit.</p>
 <p><strong>Where are my settings?</strong>
 In <code>%LOCALAPPDATA%\EmberStudio</code>. Delete that folder to reset Ember Studio. Your projects are not there, so they are safe.</p>
 <h1 id="licences-and-thanks">Licences and thanks</h1>

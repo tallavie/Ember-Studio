@@ -11,7 +11,7 @@ sys.path.insert(0, HERE)
 import project as P                                          # noqa: E402
 import tools as T                                            # noqa: E402
 
-VERSION = '0.6.1-beta'
+VERSION = '0.7.0-beta'
 TEST_DIR = os.path.join(os.path.dirname(APP), 'tools', 'test')
 MGBA_DIRS = [os.path.join(os.environ.get('LOCALAPPDATA', ''), 'EmberStudio', 'mgba'), os.path.join(APP, 'mgba'), os.path.join(os.path.dirname(APP), 'tools', 'mgba_nightly')]
 
@@ -65,7 +65,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def log_message(self, fmt, *args):
         if os.environ.get('EMBER_LOG'): super().log_message(fmt, *args)
 
-    extensions_map = dict(http.server.SimpleHTTPRequestHandler.extensions_map, **{'.wasm': 'application/wasm', '.js': 'text/javascript', '.mjs': 'text/javascript'})
+    extensions_map = dict(http.server.SimpleHTTPRequestHandler.extensions_map, **{'.wasm': 'application/wasm', '.js': 'text/javascript', '.mjs': 'text/javascript', '.woff2': 'font/woff2'})
 
     def end_headers(self):
         self.send_header('Cache-Control', 'no-store')

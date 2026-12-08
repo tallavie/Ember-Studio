@@ -13,9 +13,11 @@ APP = os.path.dirname(os.path.dirname(HERE))
 ROOT = os.path.dirname(APP)
 PORT, CDP_PORT = 8792, 9333
 PROJECTS = {'he': os.path.join(ROOT, 'projects', 'docs_he'), 'en': os.path.join(ROOT, 'projects', 'docs_en')}
-SHOTS = ['home', 'header', 'wizard-basics', 'wizard-starters', 'wizard-gyms', 'map-editor', 'map-collision', 'map-objects', 'object-trainer',
-         'object-item', 'object-blocks', 'sprite-gallery', 'world', 'world-wild', 'tiles', 'story', 'story-choice', 'story-add', 'block-palette', 'story-original', 'story-flow', 'story-place', 'scene',
-         'pokemon', 'gifts', 'legends', 'trainers', 'items', 'item-icon', 'shops', 'moves', 'tms', 'text', 'hebrew', 'graphics', 'character', 'music', 'doctor', 'emulator']
+SHOTS = ['home', 'wizard-basics', 'wizard-starters', 'wizard-gyms', 'game-board', 'game-menu', 'settings', 'history', 'check', 'search', 'mon-table',
+         'world', 'map-board', 'map-bench', 'map-collision', 'map-objects', 'object-trainer', 'object-item', 'object-blocks', 'sprite-gallery', 'world-wild', 'tiles',
+         'story-board', 'story', 'story-choice', 'story-add', 'block-palette', 'story-original', 'story-flow', 'story-place', 'scene',
+         'pokemon', 'mon-all', 'gifts', 'legends', 'trainers', 'items', 'item-icon', 'shops', 'moves', 'move-card', 'tms', 'text', 'hebrew', 'graphics', 'pixel-bench',
+         'character', 'music', 'doctor', 'emulator']
 TITLES = {'he': 'Ember Studio – מדריך למשתמש', 'en': 'Ember Studio – User Guide'}
 OUT = {'he': os.path.join(APP, 'docs', 'Ember-Studio-Guide-he.pdf'), 'en': os.path.join(APP, 'docs', 'Ember-Studio-Guide-en.pdf')}
 
@@ -24,6 +26,8 @@ def shots(langs, names):
     srv = subprocess.Popen([sys.executable, '-X', 'utf8', os.path.join(APP, 'ember', 'server.py'), str(PORT)])
     time.sleep(2)
     edge = Edge()
+    # the author's own game data (data/kachol_lavan, kept out of the repository) names some sprites; the pictures show plain FireRed
+    edge.cmd('Network.enable'); edge.cmd('Network.setBlockedURLs', urls=['*/data/kachol_lavan/*'])
     try:
         for lang in langs:
             d = os.path.join(HERE, 'img', lang); os.makedirs(d, exist_ok=True); missing = set()

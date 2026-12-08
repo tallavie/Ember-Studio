@@ -270,6 +270,10 @@ const DB = {
 };
 
 window.addEventListener('DOMContentLoaded', async () => {
+  // the bundled fonts (css/fonts) before anything is shown: the boards place their cards by measured size, and a font that
+  // arrives later would move the text under them. Local files, so this is quick; never more than a second.
+  const fontsIn = Promise.race([Promise.all([document.fonts.load('600 14px "Instrument Sans"'), document.fonts.load('600 14px Heebo', 'אב')]).catch(() => {}),
+    new Promise(r => setTimeout(r, 1000))]);
   { const ql = new URLSearchParams(location.search).get('lang'); if (ql) I18N.lang = ql; }   // screenshots for the guide: language without saving it
   I18N.apply();
   Frame.init();
@@ -293,6 +297,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   window.addEventListener('beforeunload', e => { if (App.unsaved()) { History.save(); e.preventDefault(); e.returnValue = ''; } });
   document.addEventListener('dragover', e => e.preventDefault());
   document.addEventListener('drop', e => { e.preventDefault(); App.dropFile(e); });
+  await fontsIn;
   App.projectUI();
   App.show('home');
   const q = new URLSearchParams(location.search);

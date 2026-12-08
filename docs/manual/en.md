@@ -13,15 +13,16 @@ You don't need to know programming, hex editing or assembly. Everything is done 
 - **Translate** all the text, with full right-to-left Hebrew support.
 - **Replace graphics**: a new hero or character from a picture, your own title screen, and new map blocks.
 - **Play instantly** in the built-in emulator. Start from the beginning, or from any spot on any map with **▶ Play from here**.
+- **Go back to any change** with **History**: every change is a step, and you can keep snapshots of moments you like.
 - **Check the game** for common mistakes before you share it.
 
 ## How this guide is organised
 
 1. **Installing** Ember Studio and starting it.
 2. **Your first game** with the wizard.
-3. A **tour of the window**.
+3. **The game board**: the five areas, the pills at the top, boards and tables, search and the Game menu. Then **History**.
 4. One chapter for each part of the game: maps and the world, objects and blocks, the story, Pokémon, trainers, items, moves, text, graphics and music.
-5. **Testing and playing**, the **game check**, and **projects and sharing**.
+5. **Check**, **testing and playing**, and **projects and sharing**.
 6. **Troubleshooting**, and the licences.
 
 > **Tip:** The pictures in this guide come from the example game *Ember Quest*, made with the wizard. Your screens will look the same, with your own names and Pokémon.
@@ -41,7 +42,7 @@ Ember Studio does **not** include any Nintendo game. You need your own copy of *
 
 ## Installing
 
-Ember Studio is a single file, for example **`EmberStudio-0.5.0.exe`** (the version is in the name), so there is nothing to install. Download it from the project's *Releases* page on GitHub and put it in any folder, for example `Documents\Ember Studio`. Then double-click it.
+Ember Studio is a single file, for example **`EmberStudio-0.7.0-beta.exe`** (the version is in the name), so there is nothing to install. Download it from the project's *Releases* page on GitHub and put it in any folder, for example `Documents\Ember Studio`. Then double-click it.
 
 ### The "Windows protected your PC" message
 
@@ -60,7 +61,7 @@ The EXE is signed, and you can see the certificate in *Properties → Digital Si
 
 ## Choosing the language
 
-The button at the top right toggles between **English** and **עברית**. The whole interface switches immediately, and in Hebrew the layout runs right-to-left. The language of the *interface* has nothing to do with the language of *your game*: you can make an English game with the Hebrew interface, and the other way round.
+The button at the bottom of the window toggles between **English** and **עברית** (it is also in **Game settings…**). The whole interface switches immediately, and in Hebrew the layout runs right-to-left. The language of the *interface* has nothing to do with the language of *your game*: you can make an English game with the Hebrew interface, and the other way round.
 
 ## Running from the source code
 
@@ -77,14 +78,15 @@ The quickest way to start is the **New game** wizard. It asks a few questions an
 
 ![The home screen](img/en/home.png)
 
-On the home screen you have four choices:
+On the start screen you have five choices:
 
 | Button | What it does |
 |---|---|
-| **✨ New game** | Asks a few questions and creates a project. Start here. |
-| **📂 Open project** | Opens a project folder you made before. |
-| **📥 Turn a ROM into a project** | Takes an existing hack or translation (a `.gba` file) and turns it into a project, so you can keep working on it. |
-| **🎮 Open a ROM file** | Quick editing of a `.gba` file directly, with no project and no building. Good for small fixes. |
+| **New game** | Asks a few questions and creates a project. Start here. |
+| **Open project** | Opens a project folder you made before. |
+| **Turn a ROM into a project** | Takes an existing hack or translation (a `.gba` file) and turns it into a project, so you can keep working on it. |
+| **Open a ROM file** | Edits a `.gba` file with no project and no building. The file itself is never changed: your changes are kept beside it, and **Download as .gba** makes a new file when you want one. Good for small fixes. |
+| **Open a hack from a patch** | An IPS, UPS, BPS or xdelta patch and your own clean ROM: see what kind of hack it is and what it changed. |
 
 Your recent projects are listed below the buttons. Click one to open it.
 
@@ -123,61 +125,157 @@ Rename the towns and cities. The new names appear on signs, on the town map, in 
 
 For each of the eight gyms, choose the leader's name and the type of their Pokémon. The leader's whole team changes to Pokémon of that type, at the right levels.
 
-The wizard also starts your **story**: one chapter for each badge, each with a step "Beat the gym leader". You fill in the rest later in the *Story* tab.
+The wizard also starts your **story**: one chapter for each badge, each with a step "Beat the gym leader". You fill in the rest later in **Story**.
 
 ## Step 6: Create
 
-Ember Studio creates the project folder and builds the game. You land in the editor with your game open. Press **▶ Play** (or **Build & play**) to try it straight away.
+Ember Studio creates the project folder and builds the game. You land on the game board with your game open. Press **▶ Build & play** to try it straight away.
 
 > **Tip:** Every answer in the wizard can be changed later in the editor, so don't worry about getting everything right the first time.
 
-# A tour of the window
+# The game board
 
-![The top of the window](img/en/header.png)
+When a game is open, Ember Studio shows the **game board**: the whole game on one page, in five areas.
 
-At the top of the window:
+![The game board](img/en/game-board.png)
 
-- **☰** shows or hides the side bar.
-- **The title**: Ember Studio and the name of the open project.
-- **🔍 Search… (Ctrl+K)** finds anything in the game: a map, a Pokémon, a legendary, a trainer, an item, a move or a screen of the editor. Type a few letters, move with the arrows and press Enter to go there. *Search "…" in the game's text* finds a line of dialogue.
-
-On the side, **the side bar** holds the tabs in groups (World, Story & text, Characters, Things, Look & sound, Check). It folds to icons only, and remembers how you left it.
-
-The tabs, one for each part of the game:
-
-| Tab | What you edit there |
+| Area | Its places |
 |---|---|
-| **Home** | Open, create or import a project. |
-| **Text / Translation** | All the text in the game. |
-| **Hebrew & Fonts** | Hebrew letters, the font and right-to-left settings. |
-| **Pokémon** | Stats, types, moves, evolutions, starters and gift Pokémon. |
-| **Trainers** | Every trainer and gym leader and their teams. |
-| **Items & shops** | Items, prices, descriptions and what every shop sells. |
-| **Moves** | Moves, TMs and HMs, and move tutors. |
-| **Maps & Wild** | The world of your game: maps, wild Pokémon, and blocks & tiles. |
-| **📖 Story** | The storyline, step by step. |
-| **Graphics** | Pokémon pictures, characters from a picture, and the title screen. |
-| **Music** | Which song plays where, and importing music. |
-| **🩺 Game check** | Looks for problems in the whole game. |
+| **World** | **Maps & Wild**: every map, the people and doors on it, and the wild Pokémon. |
+| **Story** | **Story**: what happens, in order. **Text / Translation**: every line the game says. |
+| **Cast** | **Pokémon** and **Trainers**. |
+| **Things** | **Items & shops** and **Moves**. |
+| **Look & Sound** | **Graphics** and **Music**. |
 
-- **The project buttons**:
-  - **💾 Save** writes your changes to the project folder. Ember Studio also autosaves while you work, so you won't lose much if something goes wrong.
-  - **🔨 Build** makes the final game file, `out/game.gba`.
-  - **▶ Build & play** builds, then opens the game in the emulator.
-  - **🎮 Play** plays the game as it is right now, without building.
-  - **English / עברית** switches the interface language.
+Click a place to open it. The labels on the lines between the areas show how they meet: trainers stand on maps, shops sell items, songs play on maps. **Where did the screens go?** at the bottom says where each screen of older versions is now.
+
+## The pills at the top
+
+Two floating bars, the **pills**, are always at the top of the window.
+
+**The areas pill** (at the start):
+
+- **The Ember gem** goes back to the game board.
+- **The five areas.** The area you are in opens up and shows its places.
+- **🔍 Search** (<kbd>Ctrl</kbd>+<kbd>K</kbd>). See *Search* below.
+
+**The game pill** (at the end):
+
+- **↶ Undo** takes back the last change (<kbd>Ctrl</kbd>+<kbd>Z</kbd>). Hold the mouse over it to see what it will undo.
+- **History** lists every change in a side panel. See the *History* chapter.
+- **Check** looks for problems. A badge on it counts the things worth a look. See the *Check* chapter.
+- **The game's name** opens the **Game menu**.
+- **▶ Play** plays the game as it is now. In a project, the button is **▶ Build & play**.
+
+**The place's pill.** A second, thinner pill under the first two belongs to the place you are in. It holds:
+
+- how to view the place (**Board** or **Table**);
+- filters and a search box;
+- the place's other pages, for example **Starters & gift Pokémon** in Pokémon.
+
+At the bottom of the window, **Guide** opens this guide, and **עברית / English** switches the language of the editor.
+
+## Boards, tables and the editor
+
+Most places open as a **board**: the thing you chose in the middle, with cards around it.
+
+- **Change things on the cards.** Click a number and type, or pick a name from a menu. Lines join each card to what it belongs to.
+- **Move around.** Drag the empty board to move it, and use the mouse wheel to zoom.
+- **The ladder** at the bottom moves in and out, for example *Game · All Pokémon · Family · Editor*. You can go from the whole game, to all things of one kind, to one of them, and then to its **Editor**: the full form with every detail, as in older versions.
+- **Table**, in the place's pill, shows every thing in the place as a row (Pokémon, moves, items). See *Tables* below.
+
+Some work needs the whole window: painting a map, drawing a picture, editing text or music. These open on a **workbench**. It is a large sheet with its tools on a tray at the top, the work in the middle, and cards on the side. The button at the top of the sheet, with the name of the place you came from, or <kbd>Esc</kbd>, takes you back.
+
+## Tables
+
+![The table of Pokémon, three of them ticked](img/en/mon-table.png)
+
+- **Sort** by clicking a column's title. Click it again to reverse the order.
+- **Change a number** by clicking it and typing:
+  - <kbd>Enter</kbd> keeps the new number;
+  - <kbd>Tab</kbd> and the arrow keys move to the next cell;
+  - <kbd>Esc</kbd> cancels.
+- **An orange dot** marks a value that is different from the original game. Hold the mouse over it to see what it was.
+- **Change many rows at once.** Tick rows in the first column (<kbd>Shift</kbd>+click ticks a run of rows). A bar appears at the bottom.
+  - Its **Change…** button adds to a column, takes away from it, multiplies it or sets it, with a preview first.
+  - The whole change is **one step** in History, so one Undo takes it all back.
+
+## Search
+
+**🔍 Search** (<kbd>Ctrl</kbd>+<kbd>K</kbd>) finds anything in the game: a map, a Pokémon, a legendary, a trainer, an item, a move or a place in the editor.
+
+- Type a few letters, move with the arrows and press <kbd>Enter</kbd> to go there.
+- Things of the place you are in come first.
+- *Search "…" in the game's text* finds a line of dialogue.
+
+On the board of all Pokémon, the search opens as a small box under its button. As you move through the list, the board flies to each Pokémon.
+
+![Search over the board of all Pokémon](img/en/search.png)
+
+## The Game menu
+
+![The Game menu](img/en/game-menu.png)
+
+Click the game's name in the game pill. The menu shows the game's name, where your changes are kept, and these commands:
+
+| Command | What it does |
+|---|---|
+| **History** | Opens the History panel. It shows how many steps and snapshots there are. |
+| **Download as .gba** | Makes a new game file with all your changes. The ROM you opened is never changed. |
+| **Download as IPS** | Makes a small patch file. Share this instead of the ROM. |
+| **Save project** (<kbd>Ctrl</kbd>+<kbd>S</kbd>), **Build** | Only in a project. **Build** makes `out/game.gba` in the project folder. |
+| **Game settings…** | The game's language and fonts, and the editor's language. |
+| **About this game** | What kind of ROM it is, its tables, and what changed. |
+| **Open another game…** | Goes back to the start screen. |
 
 ## Saving and building, in short
 
-- **Saving** stores *your changes*: a small patch file and a few readable JSON files.
-- **Building** applies those changes to your original ROM and writes a complete game to `out/game.gba`.
-- You can save as often as you like. You only need to build when you want the final file: to share it, or to play it in another emulator.
+- **Every change is in the game at once.** No screen has a "write" or "save" button, and every change becomes a step in History.
+- **A ROM file stays as it was.** Your changes are kept next to it, in a file with the same name ending in `.history`. When you want the game, **Download as .gba** makes a new file.
+- **A project** keeps its changes in the project folder:
+  - **Save project** (<kbd>Ctrl</kbd>+<kbd>S</kbd>) writes them. A dot on the game's name means there are changes that are not saved yet.
+  - **Build** applies them to your original ROM and writes a complete game to `out/game.gba`.
+  - **▶ Build & play** builds the game and plays it.
+- **Opening the same game again brings its History back.**
+
+# History
+
+Every change you make is a **step** in History, like the History panel of a photo editor. You can go back to any step, and keep named **snapshots** of moments you like.
+
+![The History panel, one step back](img/en/history.png)
+
+- **Undo / redo:** **↶** in the game pill or <kbd>Ctrl</kbd>+<kbd>Z</kbd> takes back the last step. <kbd>Ctrl</kbd>+<kbd>Y</kbd> brings it back. Inside a text field, these keys undo your typing instead.
+- **The panel:** **History** in the game pill opens the list of steps by day, newest at the bottom. Each step says what changed, for example *Pokémon · CHIKORITA: HP 45 → 55*.
+- **Going back:** click any step, and the game is exactly as it was right after it.
+  - The later steps turn grey, and a bar at the top says which moment you are looking at.
+  - **Back to now** returns to the newest step.
+  - Play and the downloads use the game as you see it.
+- **A new edit after going back deletes the grey steps**, as in a photo editor. The panel warns you first. To keep them, go back to now and make a snapshot.
+- **Snapshots:** **New snapshot** gives the current moment a name, for example *Before the gyms*. Click a snapshot to go back to it. **The game as you opened it** is always at the top.
+- **Only here:** the buttons at the top of the panel show the steps of every place, or **only** the place you are in. On a Pokémon or trainer board, **History of this Pokémon** (or of this trainer) shows only its own steps.
+- **Where History is kept:**
+  - next to the ROM (`<name>.gba.history`);
+  - in a project (`history.json`);
+  - in the browser, in the online version.
+
+  The bottom of the panel says where, and how much room it takes.
 
 # Maps
 
-The **Maps & Wild** tab opens on the **🌍 World view**: all the maps that connect to each other, laid out the way they are in the game. On the left is the list of every map, and on the side a panel with the selected map. The second tab at the top, **🧱 Blocks & tiles**, is for the blocks the maps are made of.
+**World › Maps & Wild** opens on the region: the **🌍 World view**, with all the maps that connect to each other laid out the way they are in the game.
 
-![The maps screen](img/en/map-editor.png)
+- **The list** on the left has every map in the game.
+- **The side panel** shows the selected map.
+- **🧱 Blocks & tiles**, the second tab at the top, is for the blocks the maps are made of.
+
+The ladder at the bottom has four steps:
+
+1. **Game**: the game board.
+2. **Region**: the world view.
+3. **Map**: the board of one map.
+4. **Editor**: the map workbench.
+
+![The world view](img/en/world.png)
 
 ## Finding a map
 
@@ -189,46 +287,79 @@ The list on the left shows every map in the game, by number and name, for exampl
 
 Every tool works the same way whichever map you pick: painting, collision, objects, the header, wild Pokémon and ▶ Play from here.
 
-## The tool windows
+## The map board
 
-The buttons in the side panel (**🖌 Blocks**, **🏠 Stamps**, **⛔ Collision**, **👤 Objects**, **⚙ Header**, **🌿 Wild**) open small windows that float over the map, like windows in Windows:
+**Open the map** (in the side panel, or in the right-click menu of a map) shows the map as a board.
 
-- **Move** a window by dragging its title bar, and **resize** it from its bottom corner. Ember Studio remembers where you put each window.
-- **🖌 Blocks**, **🏠 Stamps**, **⛔ Collision** and **👤 Objects** are tools: one of them is open at a time, and while it is open the map is in that mode (painting, collision or objects). The modes in the toolbar above the map (**🖌 Paint**, **⛔ Collision**, **👤 People & doors**) open the same windows.
-- **⚙ Header** and **🌿 Wild** show information about the map, and can stay open next to a tool window.
-- **✕** closes a window. Closing a tool window takes you back to **🧭 General map management**.
-- The title bar shows which map the window belongs to.
+![The board of a map](img/en/map-board.png)
+
+**In the middle** is the map itself, with its people drawn on it.
+
+- **Click a person, a sign or a door** to open it on the workbench, ready to change.
+- **Paint and build** opens the workbench.
+- **▶ Play from here** waits for you to click a spot on the map, and the game starts there.
+
+**On the cards beside the map:**
+
+- **The map:**
+  - its name as the game shows it;
+  - the maps it joins (click one to go to its board);
+  - its **song** (with **Listen**);
+  - its **weather**;
+  - **📖 Story here**.
+- **People & doors:** everything on the map, filtered by kind. Click a row to open it on the workbench.
+- **Wild:** the wild Pokémon of the grass and the water, with their chance in percent and their levels. Change them right there, and add or remove Pokémon.
+
+**Under the map** are the rooms its doors lead to, in the order of the doors. A line joins each door to its room. Click a room to go to its board.
+
+## The map workbench
+
+The tools for changing a map open on the **workbench**, a large sheet over the window. You can reach it in several ways:
+
+- **Paint and build** on the map board;
+- the buttons **🖌 Blocks**, **🏠 Stamps**, **⛔ Collision** and **👤 Objects** in the side panel of the world view;
+- the modes in the toolbar above the world (**🖌 Paint**, **⛔ Collision**, **👤 People & doors**).
+
+![The map workbench: painting with blocks](img/en/map-bench.png)
+
+- **The tray** on the side chooses the tool: **Paint blocks**, **Stamps**, **Collision**, **People & doors** and **Resize map**.
+- **The map** is in the middle. The neighbouring maps around it can be painted too.
+- **The cards** on the side hold the tool (the blocks, the collision brushes, the list of objects), plus **This map** and **View**.
+- **Every stroke is one step** in History, so Undo takes back one stroke at a time.
+- The button at the top of the sheet, or <kbd>Esc</kbd>, returns to where you came from (the world view or the map board), with the same view.
+
+**⚙ Header** and **🌿 Wild** are small windows that float over the world view. Drag a window by its title bar, and close it with **✕**.
 
 ## Painting
 
-1. Select a map, and open **🖌 Blocks** (or choose **🖌 Paint** in the toolbar).
-2. Click a block in the window.
+1. Open the map workbench: **Paint and build** on the map board, or **🖌 Blocks** in the side panel of the world view. It opens on **Paint blocks**.
+2. Click a block on the card.
 3. Click or drag on the map to paint with it.
 
 Some useful shortcuts:
 
 - **Right-click** the map and choose to pick the block under the mouse, to use it as your brush. Dragging with the right button copies a whole area.
-- **Zoom** with the mouse wheel, or with the **Zoom** menu in the toolbar (25% to 300%). **Fit all** shows the whole world.
-- **Undo** with <kbd>Ctrl</kbd>+<kbd>Z</kbd>.
-- **🏠 Stamps** paints a whole piece of a map at once, such as a house with its door or a Pokémon Center.
+- **Zoom** with the mouse wheel, or on the **View** card. **Fit the map** shows the whole map.
+- **Undo** with <kbd>Ctrl</kbd>+<kbd>Z</kbd>, one stroke at a time.
+- **Stamps** paints a whole piece of a map at once, such as a house with its door or a Pokémon Center.
 
 ## Collision: where the player can walk
 
 ![Collision mode](img/en/map-collision.png)
 
-Open **⛔ Collision** and every square shows whether the player can walk on it:
+Choose **Collision** on the tray, and every square shows whether the player can walk on it:
 
 - **Free**: the player can walk here.
 - **Blocked**: walls, trees and the edges of buildings.
 - **Elevation**: for bridges and ledges.
 
-Choose a brush in the window and paint over the map. If the player walks through walls or gets stuck on an empty floor, the collision is wrong. Fix it here.
+Choose a brush on the card and paint over the map. If the player walks through walls or gets stuck on an empty floor, the collision is wrong. Fix it here.
 
 ## Objects
 
-![The Objects window](img/en/map-objects.png)
+![People & doors on the workbench](img/en/map-objects.png)
 
-Open **👤 Objects** to see everything that *does* something on the map. The window has a tab for each kind, with how many there are on the map:
+Choose **People & doors** on the tray to see everything that *does* something on the map. (A click on someone on the map board lands here with them chosen.) The card has a button for each kind, with how many there are on the map:
 
 - **People**: anyone the player can talk to. They can stand still, look around or walk in an area.
 - **Trainers**: people who battle the player when they see them.
@@ -240,33 +371,31 @@ Open **👤 Objects** to see everything that *does* something on the map. The wi
 
 Some useful actions:
 
-- **Add an object** with the **+** buttons in the window (each tab shows the button for its kind). Then click on the map to place it.
+- **Add an object** with the **+** buttons on the card. Then click on the map to place it.
 - **🗑 Delete selected** removes the selected object.
 - **Move an object** by dragging it on the map.
-- **Select an object** by clicking it on the map, or in the window's list (the view moves to it). Its settings open in the same window.
+- **Select an object** by clicking it on the map, or in the card's list (the view moves to it). Its settings open on the same card.
 - Hover over an object to see who it is and what it says.
 
 The next chapter goes into objects in detail.
 
 ## Map settings
 
-The **⚙ Header** window changes the map's name (as shown in the game), its music, its **weather** and its **map type** (town, route, indoors, cave…).
+The **Map** card of the map board changes the map's name (as shown in the game), its song and its weather. The **⚙ Header** window of the world view has all the settings, including the **map type** (town, route, indoors, cave…).
 
 ## ▶ Play from here
 
 **▶ Play from here** lets you test any spot in the game:
 
-1. Select a map. The **▶ Play from here** button in the toolbar changes from grey to active.
-2. Press the button, and click any square on the map (or right-click a square and choose **▶ Play from here**).
+1. Press **▶ Play from here**: on the map board, at the top of the workbench, or in the toolbar of the world view (there, select a map first).
+2. Click any square on the map (or right-click a square and choose **▶ Play from here**).
 3. The game starts *right there*, with a test team, so you can walk around and talk to people at once.
 
 This is the fastest way to check a change. The test team can be changed with the 🎒 button.
 
 # The world view
 
-The world view is the heart of the Maps screen. Here you can see the shape of your region, move maps relative to each other, and paint across map edges.
-
-![The world view](img/en/world.png)
+The world view is the region step of **Maps & Wild**. Here you can see the shape of your region, move maps relative to each other, and paint across map edges.
 
 ## What you can do here
 
@@ -274,8 +403,8 @@ The world view is the heart of the Maps screen. Here you can see the shape of yo
 - **🧭 General map management** (the first mode, and a button at the top of the side panel): click a map to select it, and drag it to move it anywhere. Connections to maps it moves away from are removed, and maps it touches after the move are connected. Ctrl+Z undoes it. A map that ends up connected to nothing stays where you put it, marked *not connected*.
 - **The name tag** in the corner of every map moves the map when you drag it, in every mode, even while painting.
 - **Deselect** with Esc, a click on the empty area (in management mode), or *Deselect* in the right-click menu.
-- **Right click on a map** opens a menu with everything you can do with it: select or deselect, paint, collision, people & doors, resize, connections, pick the block under the mouse, play from here, 📖 Story here, build the world from this map, and delete the map. Dragging with the right button still copies blocks.
-- **Select a map** by clicking it. The side panel shows its name, size and connections, plus **📖 Story here** and the buttons of the tool windows.
+- **Right click on a map** opens a menu with everything you can do with it: open the map (its board), select or deselect, paint, collision, people & doors, resize, connections, pick the block under the mouse, play from here, 📖 Story here, build the world from this map, and delete the map. Dragging with the right button still copies blocks.
+- **Select a map** by clicking it. The side panel shows its name, size and connections, plus **Open the map**, **📖 Story here** and the buttons of the tools.
 - **🖌 Paint** on any map. Painting works across the edges between maps.
 - **↔ Resize: drag an edge**: a thick yellow frame appears around the map. Drag an edge or a corner to make the map bigger or smaller, like a window.
 - **🗑 Delete map** (right-click menu) removes all the map's connections, and the map leaves the world. It also leaves the game's map list only when it is the last map of its group and no door leads to it (for example a map you just made). Otherwise it stays in the list, because removing it from the middle would renumber the maps after it and break their doors. The question before deleting says which maps have doors to it.
@@ -307,7 +436,7 @@ In **👤 People & doors** you can follow a door to the map it leads to, and com
 
 - **Right click on a door** and choose *🚪 Go through the door to …*, or **double-click the door**.
 - If the map behind the door is already in the world (for example a cave that comes out on another route), the view jumps to it. Otherwise the view shows that map on its own (for example the inside of a house).
-- The door you arrive at is selected and centred, with its settings in the **👤 Objects** window.
+- The door you arrive at is selected and centred, with its settings on the **People & doors** card.
 - **↩ Back to …** (in the right-click menu and as a button in the toolbar) goes back one step, to the map you came from, with the door you left by selected.
 - After going several steps in (town → house → upstairs), **🌍 Back to the world map** goes all the way back.
 - Some doors send the player back to wherever they came from (the game decides). They lead to no fixed map, so they cannot be followed.
@@ -328,7 +457,7 @@ Only places you changed are marked: the game's own dead ends stay unmarked.
 
 ![Painting wild Pokémon](img/en/world-wild.png)
 
-Choose a map and open the **🌿 Wild** window (a button in the side panel). For each kind of encounter (*grass / cave*, *surfing*, *fishing*, *rock smash*) you can:
+Choose a map and open the **🌿 Wild** window (a button in the side panel), or use the **Wild** card of the map board. For each kind of encounter (*grass / cave*, *surfing*, *fishing*, *rock smash*) you can:
 
 - choose **how often** encounters happen (rare, normal, often…);
 - add Pokémon with **+ add a Pokémon…**;
@@ -362,7 +491,7 @@ This is the easy way to add something new to your maps, such as a statue, a flag
 
 # Objects in depth
 
-Click an object on the map, or in the list of the **👤 Objects** window, to open its settings.
+Click an object on the map board, or on the map or in the list of the **People & doors** card on the workbench, to open its settings.
 
 ## People
 
@@ -380,10 +509,10 @@ Click an object on the map, or in the list of the **👤 Objects** window, to op
 
 A trainer is a person who battles the player when they meet:
 
-- **Trainer**: which trainer from the *Trainers* tab. That decides the team, the class and the picture.
+- **Trainer**: which trainer from **Trainers**. That decides the team, the class and the picture. The class, the name and the team can be changed right on the card.
 - **Sight range**: how many squares away they notice the player.
 - **Intro text and defeat text**: what they say before and after the battle.
-- **Open in the Trainers tab**: jumps to their team.
+- The trainer's own board (in **Cast › Trainers**) has everything else.
 
 ## Item balls
 
@@ -395,7 +524,7 @@ A trainer is a person who battles the player when they meet:
 ## Signs and triggers
 
 - **Signs** show text when the player faces them and presses A.
-- **Triggers** are invisible squares that start a script when the player steps on them. They are used for scenes like "the professor stops you at the edge of town". Most of the time you will make triggers through the *Story* tab, which does it for you.
+- **Triggers** are invisible squares that start a script when the player steps on them. They are used for scenes like "the professor stops you at the edge of town". Most of the time you will make triggers through **Story**, which does it for you.
 
 # Blocks
 
@@ -440,7 +569,7 @@ To edit a script:
 | | 🌑 Fade the screen | Fades to black, or back in. |
 | | 🚪 Warp to a map | Sends the player to another map. |
 
-> **What is a flag?** A flag is an on/off switch that the game remembers in the save file. For example "the player already got the Potion from Mom". With flags, people say something new the second time you talk to them, and items don't come back. The *Story* tab takes care of most flags for you.
+> **What is a flag?** A flag is an on/off switch that the game remembers in the save file. For example "the player already got the Potion from Mom". With flags, people say something new the second time you talk to them, and items don't come back. **Story** takes care of most flags for you.
 
 ## Picking places and people
 
@@ -448,13 +577,38 @@ Fields like *who walks*, *who* or *where* have a **👆 Pick on the map** button
 
 ## Preview
 
-In the *Story* tab, **▶ Play the preview** shows a quick animation of the walking and messages in a scene, right in the editor. It's a sketch: the real result is in the game. Use **▶ Play from here** or **Test from this step** to see that.
+In the story editor, **▶ Play the preview** shows a quick animation of the walking and messages in a scene, right in the editor. It's a sketch: the real result is in the game. Use **▶ Play from here** or **Test from this step** to see that.
 
 # The story
 
-The **📖 Story** tab is where you write the plot of your game: what the player must do, in what order, and what people say along the way. You don't write scripts and flags by hand. You make a list of **steps**, and Ember Studio builds everything else.
+**Story › Story** is where you write the plot of your game: what the player must do, in what order, and what people say along the way. You don't write scripts and flags by hand. You make a list of **steps**, and Ember Studio builds everything else.
 
-![The Story tab](img/en/story.png)
+It opens on the **story board**. The ladder's **Editor** step opens the full **story editor**, described in the rest of this chapter.
+
+![The story board](img/en/story-board.png)
+
+## The story board
+
+**The chapters** of the game's story run along the top, from the first town on. **Your story**, at the end, holds the chapters you wrote. Click a chapter to go to it.
+
+**The line** under the chapters shows the moments of a chapter in order. The moment you chose is big, with the ones before and after it beside it. Click a moment to choose it.
+
+**The cards** under the chosen moment:
+
+- **Where it happens:** the map, and what has to happen first. *How the game decides* (its flags and variables) is folded away.
+- **What happens:**
+  - the Pokémon or item it gives (change the Pokémon, its level or how many right there);
+  - the battle;
+  - **Skip this beat:** the moment does not play, but what it changes still happens, so the story goes on. A few moments that the rest of the game needs cannot be skipped.
+- **What is said:** every line, in a box you can type in. A bar under each box shows how much of the game's message box the line fills. Click outside the box (or press <kbd>Ctrl</kbd>+<kbd>Enter</kbd>) to keep the change. <kbd>Esc</kbd> cancels it.
+
+More on the board:
+
+- **+** after a moment (or **Add your own step after it**) adds a step of your own right after it. The step opens in the editor.
+- **▶ Test from here** plays the game right before the moment.
+- **Show**, in the place's pill, switches between **The main story** and **Everything that happens**.
+
+![The story editor](img/en/story.png)
 
 ## 🧭 The journey
 
@@ -471,7 +625,7 @@ At the top, a small curve shows the leaders' levels in order. A red dot is a lea
 
 - The story is a list of **chapters** (on the side). Each chapter is a list of **steps**.
 - Steps happen **in order**. Each step opens the next one.
-- The game remembers how far the player got in one number, the **story stage**. You don't need to manage it, but you can see which variable it uses at the top of the tab.
+- The game remembers how far the player got in one number, the **story stage**. You don't need to manage it, but you can see which variable it uses at the top of the editor.
 
 Click a step to edit it. Its settings open on the right.
 
@@ -526,7 +680,7 @@ Press **✨ Apply the story to the game**. Ember Studio writes all the scripts, 
 
 ## The game's own story
 
-The Story tab also shows the story that is **already in the game**: Oak stopping you at the tall grass, choosing your first Pokémon, the rival battle, the parcel, every gym leader, Team Rocket, the Elite Four… Ember Studio finds it by following every script in the game, so it works for FireRed and for hacks built on it. FireRed's own moments have proper names. In a hack, whatever still matches keeps its name, and anything new is named after what it does.
+The story editor also shows the story that is **already in the game**: Oak stopping you at the tall grass, choosing your first Pokémon, the rival battle, the parcel, every gym leader, Team Rocket, the Elite Four… Ember Studio finds it by following every script in the game, so it works for FireRed and for hacks built on it. FireRed's own moments have proper names. In a hack, whatever still matches keeps its name, and anything new is named after what it does.
 
 ![The game's own story, with a moment open](img/en/story-original.png)
 
@@ -551,7 +705,7 @@ The menu next to them switches between **The main story** and **Everything that 
 Click a moment to open it on the right:
 
 - **Happens after**: the moments that have to come first. Click one to jump to it.
-- **What happens**: the Pokémon or item it gives, and the battle. You can change the Pokémon, its level, the item and how many. **Edit the team** opens the trainer in the Trainers tab. When a moment has alternatives, each one is listed: one per starter, or a different rival team for each starter.
+- **What happens**: the Pokémon or item it gives, and the battle. You can change the Pokémon, its level, the item and how many. **Edit the team** opens the trainer's board. When a moment has alternatives, each one is listed: one per starter, or a different rival team for each starter.
 - **What they say**: every line of the moment. Click a line to edit it; the preview shows the message box.
 - **▶ Test from here**: starts the game on a spot you choose, with the flags and variables set as they are right before this moment.
 - **How the game decides** (closed by default): the flags and variables behind it, for those who want to know.
@@ -636,23 +790,54 @@ Scenes work in FireRed and in Emerald.
 
 # Pokémon
 
-![The Pokémon tab](img/en/pokemon.png)
+**Cast › Pokémon** opens on the **board** of one Pokémon.
 
-Choose a Pokémon from the list (you can search by name or number). You can change:
+![The board of a Pokémon](img/en/pokemon.png)
 
-- **Base stats**: HP, Attack, Defense, Speed, Sp. Atk and Sp. Def. The total is shown.
-- **Types and abilities.**
-- **Catch rate, experience, gender ratio** and egg groups.
-- **Evolutions**: at what level, with which stone, or by trade.
-- **Learnset**: which moves it learns at each level.
-- **TM/HM compatibility**: which TMs it can learn.
-- **The Pokédex entry.**
+**In the middle** are its picture, name, number and types:
+
+- click the name to rename it;
+- click a type to change it;
+- **‹ ›** go to the Pokémon before or after it.
+
+Its evolution line runs under it. Click a level there to change when it evolves.
+
+**The cards** around it can all be changed in place:
+
+- **Basics:**
+  - the base stats (drag a bar, or click a number), and their total;
+  - abilities and catch rate;
+  - **More** holds growth, eggs, gender, experience and held items.
+- **Moves:** what it learns at each level. Change a level or a move, or **Add a move**. The line at the bottom opens the TMs and HMs it can learn.
+- **Appears in:** the wild areas and the trainers that have it.
+- **Pokédex:** category, height, weight and the entry text.
+- **Pictures:** front, back, the shiny ones and the menu icon. Click one to draw on it on the pixel workbench (see *Graphics*).
+
+Under the name, **▶ Test in battle** starts a battle with this Pokémon. **History of this Pokémon** shows only its own steps in History.
+
+**Warnings next to their cause.** A change of yours can cause a problem, for example a Pokémon that learns five moves at level 1. Then a warning appears on the card where the problem is, and **Check** lists it too. Odd things that the original game already had are only notes: *the game came like this*.
+
+## All Pokémon
+
+The ladder's **All Pokémon** step shows every Pokémon on one board, in families, by region (Kanto, Johto, Hoenn).
+
+![The board of all Pokémon](img/en/mon-all.png)
+
+- **Hold the mouse over a family** to see its evolution tree with pictures. Click a Pokémon to open its board.
+- **The type dots and Find**, in the place's pill, dim the Pokémon that don't match.
+- **Highlight** marks the gift Pokémon or the legendaries.
+- **🔍 Search** (<kbd>Ctrl</kbd>+<kbd>K</kbd>) flies the board to a Pokémon (see *Search*).
+
+## The table and the editor
+
+- **Table**, in the place's pill, lists every Pokémon with its types, stats, total, catch rate and abilities. You can sort it, change numbers in place, and change many Pokémon at once (see *Tables*).
+- **Editor**, the ladder's last step, is the full form of a Pokémon. It has every field, including evolutions, egg groups, TM/HM compatibility and, in Emerald, the animation.
 
 ## Starters, gift Pokémon and fixed battles
 
 ![Gift Pokémon](img/en/gifts.png)
 
-**🎁 Starters & gift Pokémon** lists every place in the game where the player gets a Pokémon or meets a fixed one:
+**🎁 Starters & gift Pokémon** (in the place's pill) lists every place in the game where the player gets a Pokémon or meets a fixed one:
 
 - the starters;
 - gifts, like the Lapras in Silph Co.;
@@ -662,7 +847,9 @@ Change the Pokémon or the level, and Ember Studio changes the script and the pi
 
 ## Legendaries in the world
 
-**🐉 Legendaries in the world** lists every Pokémon that stands on a map and is battled once: Mewtwo, the legendary birds, Lugia, Ho-Oh, Deoxys, Snorlax, the Electrode in the Power Plant, and the ones you added. Choose one to see its card:
+**🐉 Legendaries in the world** (in the place's pill) lists every Pokémon that stands on a map and is battled once: Mewtwo, the legendary birds, Lugia, Ho-Oh, Deoxys, Snorlax, the Electrode in the Power Plant, and the ones you added. Choose one to see its card:
+
+![Legendaries in the world](img/en/legends.png)
 
 - **Which Pokémon**, its **level** and what it **holds** (the player gets the item when catching it).
 - **👁 How it looks on the map:** the sprite standing in the world. **🖼 Choose a sprite…** picks another one from the gallery. **✨ Make it from the Pokémon's picture** shrinks its battle picture to a 32×32 sprite, in the game palette that fits it best, and opens it in the pixel editor so you can touch it up before saving. When you change a legendary to a Pokémon that has no sprite of its own (for example Moltres to Kyogre), the card suggests making one.
@@ -674,7 +861,7 @@ Change the Pokémon or the level, and Ember Studio changes the script and the pi
 
 ## Animation (Emerald)
 
-In Emerald, every Pokémon moves when it appears in battle. The **Animation** tab of a Pokémon edits it:
+In Emerald, every Pokémon moves when it appears in battle. The **Animation** tab of the Pokémon editor changes it:
 
 - **The frames**: the front picture has two (up to four in the game). A slider moves between them in the same pixel editor, so you can touch up one frame against the other. *Show the other frame faintly* draws it under the one you edit. You can import a picture into a frame, copy the other frame, swap them, and save both at once.
 - **The sequence**: which frame shows, and for how long.
@@ -684,15 +871,41 @@ The preview plays it beside the editor, and **Test in battle** shows it in the g
 
 # Trainers
 
-![The Trainers tab](img/en/trainers.png)
+**Cast › Trainers** opens on the **board** of one trainer.
 
-On the left is the list of all trainers. You can filter it to show only **gym leaders and rivals**, by **map**, or by **class**. For each trainer you can change:
+![The board of a trainer](img/en/trainers.png)
 
-- **Name** and **class** (Youngster, Lass, Leader…), plus the **music** played when they spot you.
-- **Picture**: the trainer's battle picture.
-- **Double battle**: battle with two Pokémon at once.
-- **Team**: up to six Pokémon, each with a level, and, if you want, its own moves and held item.
-- **Items** the trainer uses in battle (up to four), and **how smart** they are.
+**In the middle** are the trainer's battle picture, name and class. Click the name to rename the trainer, and the class to change it (Youngster, Lass, Leader…). **‹ ›** go to the trainer before or after, among the ones the place's pill shows.
+
+**The place's pill** filters the trainers:
+
+- **On the maps**;
+- **Leaders & Elite Four**;
+- **Rival**;
+- **All**;
+- **Free slots**.
+
+It also has a search box, and **Difficulty along the story** (see below).
+
+**The cards:**
+
+- **In battle:**
+  - the **items** the trainer uses (up to four);
+  - **how smart** they are;
+  - the **music** when they spot you;
+  - **Double battle** (two Pokémon at once);
+  - **Female trainer** (a pink name in battle).
+- **Where they battle:** the maps they stand on (click to go there) and their battle picture. **More** holds what they say and how far they see.
+- **The team**, up to six Pokémon. Each card has:
+  - the Pokémon (click its picture to open its board);
+  - its level and strength;
+  - **↑ ↓** to change the order, and **✕** to remove it.
+
+  **Add a Pokémon** adds one more.
+  - **Moves chosen here** lets you pick four moves for each Pokémon. When it is off, they use the moves they know at their level (shown in grey).
+  - **Held items** gives each Pokémon an item to hold.
+
+**History of this trainer** shows only this trainer's steps. The ladder's **Editor** step is the full form of before.
 
 ## Difficulty along the story
 
@@ -703,6 +916,12 @@ The **📈 Difficulty along the story** chart shows every trainer as a point: ho
 - **All trainers on the map… %** makes all the trainers of a map stronger or weaker by a percentage.
 
 # Items and shops
+
+**Things › Items & shops** opens on the items: the list on the side and the card of the chosen item. The place's pill has three things:
+
+- **Card** or **Table** (see *Tables*);
+- **Items**, **Shops** and **Gym badges**;
+- a search box.
 
 ![Items](img/en/items.png)
 
@@ -728,6 +947,8 @@ The raw numbers are still under **Advanced**.
 
 Open **How it looks (icon)** to draw the 24×24 icon:
 
+![Drawing an item's icon](img/en/item-icon.png)
+
 - a pixel editor with a pen, fill, colour picker and undo;
 - double-click a colour to change it, and the whole icon changes with it (colour 0 is transparent);
 - **🖼 Import a picture…** fits a picture into 24×24 with 15 colours of its own;
@@ -742,19 +963,37 @@ New Poké Balls and new berries are not possible: the game recognises them by th
 
 ## 🏅 Gym badges
 
-The **Gym badges** tab holds the pictures of the eight badges on the trainer card, 16×16 each (FireRed). Draw on them or import a picture. The badges share one palette of 16 colours and use only five of them, so there is room for colour: an imported picture takes colours no other badge uses, and the others stay as they are.
+**Gym badges** (in the place's pill) holds the pictures of the eight badges on the trainer card, 16×16 each (FireRed). Draw on them or import a picture. The badges share one palette of 16 colours and use only five of them, so there is room for colour: an imported picture takes colours no other badge uses, and the others stay as they are.
 
 ## Shops
 
 ![Shops](img/en/shops.png)
 
-The **Shops** view lists every shop in the game: each Poké Mart counter and each special shop. Choose one to change what it sells, add or remove items, and change the order.
+**Shops** shows every shop in the game, each Poké Mart counter and each special shop, as a board.
+
+**In the middle** is the shop's clerk, named after the town.
+
+**On the shelf** is what it sells, in the order the shop shows it:
+
+- **the item**: click its icon to open the item, or its name to swap it for another item;
+- **in how many shops it is sold**;
+- **its price**. A price belongs to the item, so changing it here changes it in every shop that sells it.
+
+**Add an item** puts one more on the shelf.
+
+**Where it stands** and **The other shops** are on the other side. Click a shop to go to its board.
 
 You can also create a new shop anywhere with the **🛒 Open a shop** block.
 
 # Moves
 
-![Moves](img/en/moves.png)
+**Things › Moves** opens on the **table** of all 354 moves: type, category, power, accuracy, PP, the chance of the extra effect, priority, what it does and who teaches it. Sort it, change numbers in place and change many moves at once (see *Tables*).
+
+![The table of moves](img/en/moves.png)
+
+**Card**, in the place's pill, shows one move at a time with all its settings, and **TMs, HMs & tutors** is there too.
+
+![The card of a move](img/en/move-card.png)
 
 For each move:
 
@@ -787,49 +1026,92 @@ Good to know: a GIF has one palette of 15 colours for all its frames, up to 60 f
 - **TMs and HMs**: which move each TM teaches. The TM's name and description follow the move.
 - **Move tutors**: which move each tutor in the game teaches.
 
-Which Pokémon can learn each TM is set in the *Pokémon* tab.
+Which Pokémon can learn each TM is set on each Pokémon's board (the TMs and HMs line under its moves), or in the Pokémon editor.
 
 # Text and translation
 
+**Story › Text / Translation** shows every piece of text in the game on a workbench: dialogue, signs, menus and names. That is more than 9,000 strings.
+
 ![Text and translation](img/en/text.png)
 
-The **Text / Translation** tab shows every piece of text in the game: dialogue, signs, menus and names. More than 9,000 strings.
+- **The lists** on the side:
+  - all the text;
+  - what is said in the message box;
+  - what is still in English;
+  - what has Hebrew;
+  - what you changed;
+  - what is too wide for the box.
 
-- **Search** in English (the original) or in your translation.
-- **Filter** to show only untranslated, translated or changed lines.
-- **Type the new text** in the box. The preview on the left shows exactly how it will look in the game's message box, line by line.
-- **Save** each line, or **Save all changes** at once.
-- **Export translations** and **Import translations** move all the text to and from a file, so you can translate in another program or with friends.
+  Names of Pokémon, moves and items have a list of their own.
+- **Each line** shows the text as the game came, and the text in the game now. Type the new text in the box. Every line you change is one step in History, so there is nothing to save.
+- **A bar under each line** shows how much of the message box it fills.
+- **The tray** has **Edit lines**, **Find**, and **Find and replace**. A whole replace is one step in History.
+- **The cards** on the side:
+  - a preview of the line in the game's message box;
+  - where the line lives in the ROM;
+  - how text is written (its direction, right-aligning, and the width of the message box);
+  - the translation file. **Export translations** and **Import translations…** move all the text to and from a file, so you can translate in another program or with friends.
 
 ## The built-in Hebrew translation
 
-Ember Studio comes with a full Hebrew translation of FireRed (more than 7,000 lines). It does not contain the original English text, which belongs to Nintendo: each line carries only a short fingerprint (a hash) of the English line, and Ember Studio compares it with the text in your own ROM. A line that does not match your ROM is skipped.
+Ember Studio comes with a full Hebrew translation of FireRed (more than 7,000 lines). It does not contain the original English text, which belongs to Nintendo. Instead, each line carries only a short fingerprint (a hash) of the English line, and Ember Studio compares it with the text in your own ROM. A line that does not match your ROM is skipped.
 
 ## Line width
 
-A line that is too wide for the message box is shown in red. Break it with a new line, or make it shorter. The *Game check* also finds these lines.
+A line that is too wide for the message box is marked, and listed under **Too wide for the box**. Break it with a new line, or make it shorter. **Check** also finds these lines.
 
 # Hebrew and fonts
 
-![Hebrew & Fonts](img/en/hebrew.png)
+Open **Game settings…** from the Game menu (click the game's name in the game pill).
 
-When the game language is Hebrew, Ember Studio:
+![Game settings](img/en/settings.png)
 
-- adds **Hebrew letters** to the game's font;
+**Game language** shows whether Hebrew is in the game. **Turn on Hebrew** does it all as one step in History, so one Undo takes it back. It:
+
+- adds **Hebrew letters** to the game's fonts (the English letters stay);
 - patches the game to write **right-to-left**, including mixed lines with numbers and English names;
-- can apply a **complete Hebrew translation** of the original game, which you can then change.
+- gives the naming screen a **Hebrew keyboard**.
 
-The **font sheet** shows all the letters. You can redraw any letter pixel by pixel, for example to make the Hebrew letters match your style.
+**Show the steps** does the same work one step at a time.
+
+A Hebrew game made with the wizard also gets the complete Hebrew translation of the original game (see *Text and translation*), which you can then change.
+
+**Game fonts** opens the fonts of the game:
+
+- **The font sheet** shows all the letters. You can redraw any letter pixel by pixel, for example to make the Hebrew letters match your style.
+- **The naming-screen keyboard** is there too.
+
+![The fonts and the Hebrew steps](img/en/hebrew.png)
+
+**Editor language**, at the bottom of Game settings, switches the editor between English and עברית.
 
 # Graphics
 
+**Look & Sound › Graphics** has three parts:
+
+- **Pokémon sprites**: the pictures of every Pokémon. Click one to draw on it.
+- **All compressed graphics**: the title, the intro, menus and more.
+- **🧍 Characters & title screen**: described below.
+
 ![Graphics](img/en/graphics.png)
 
-The **Graphics** tab has three parts:
+## The pixel workbench
 
-- **Pokémon pictures**: front and back pictures, colours and icons of every Pokémon.
-- **All graphics**: title, intro, sprites and more, everything compressed in the ROM.
-- **🧍 Characters & title screen**: described below.
+Every picture you draw on, from Graphics or from a Pokémon's **Pictures** card, opens on the **pixel workbench**.
+
+![The pixel workbench](img/en/pixel-bench.png)
+
+- **The tools** are on the tray:
+  - pen, eraser and fill;
+  - pick a colour;
+  - line, rectangle, ellipse and select;
+  - replace a colour everywhere;
+  - flip and turn;
+  - undo and redo.
+- **The other pictures** of the same Pokémon (front, back, shiny front, shiny back) are along the bottom. Click one to switch to it.
+- **The colours** card, with **Normal** or **Shiny**: click a colour to draw with it, and double-click it to change it. The first colour is see-through in the game.
+- **Import PNG…** brings a picture in, **Export PNG** takes it out, and **See it in a battle** shows it in the game.
+- **Every stroke is already in the game**, one step in History.
 
 ## A character from a picture
 
@@ -839,7 +1121,7 @@ Make a new character, for example a new hero, from one picture:
 
 1. Click **Choose a picture…** and pick any image with a transparent background (PNG or WebP).
 2. Ember Studio makes the **battle picture** (64×64, up to 15 colours plus transparency) and the **map sprite** (16×32), in the colours of the character it replaces.
-3. Choose which character to replace, and fix single pixels if you want: the editor has a pen, fill, a colour picker (Pick) and undo.
+3. Choose which character to replace, and fix single pixels if you want. The editor has a pen, fill, a colour picker (Pick) and undo.
 4. Write it to the game.
 
 ## The title screen
@@ -855,40 +1137,72 @@ Press **✨ Write the title screen**. **👁 Show the title screen** runs the ga
 
 # Music
 
+**Look & Sound › Music** opens the songs of the game on a workbench.
+
 ![Music](img/en/music.png)
 
-- **Which song plays where**: for each map, battle type and event.
-- **Listen** to every song in the game, inside the editor.
-- **Import music**: **🎹 Import MIDI…** or **🎵 Import WAV/MP3 as song…**. The song is written into free space in the game, and you choose where it plays.
+- **The layers** are at the top: every part of the song (an instrument), with its bars. Click a layer to work on it. **M** mutes a layer, and **S** plays it alone.
+- **Under the layers** are three views of the chosen layer:
+  - the **piano roll**: click an empty place to add a note, drag a note to move it, and right-click a note to remove it;
+  - its **events**;
+  - the **instruments**.
+- **The song** card:
+  - choose a song, or find one by the name of a map;
+  - its speed, length, loop and echo;
+  - the maps it plays on.
+- **▶ Play** listens to the song inside the editor.
+- **Every finished edit is in the game at once**, as one step in History.
+- **Import MIDI…** or **Import WAV or MP3…** puts a new song in the place of the one that is open, as one step in History.
 
-# Game check
+**Which song plays where** is chosen on each map: the **Map** card of the map board, or the **⚙ Header** window.
 
-![Game check](img/en/doctor.png)
+# Check
 
-Before sharing your game, open **🩺 Game check**. It goes through the whole game and lists problems by category:
+**Check**, in the game pill, looks for problems in the whole game.
+
+- The badge on it counts the things worth a look.
+- After you change something, the badge dims. When you stop for a few seconds, the check runs again by itself (it takes a fraction of a second).
+- Click **Check** to open the list in a side panel, by category.
+
+![Check, over the board of a Pokémon](img/en/check.png)
 
 | Problem | Why it matters |
 |---|---|
 | A map that can't be loaded | The game would crash there. |
 | A door that leads to a map that doesn't exist, or to a door number the map doesn't have | The player gets stuck or the game crashes. |
-| An object outside the map | Often intended (someone who walks in during a scene), so this is only a note. |
 | An item ball with no flag, or two balls sharing a flag | The item comes back every time, or picking one hides the other. |
 | The same trainer used twice | Beating one counts for both. |
 | A line too wide for the message box | The text gets cut off. |
 | A line still in English (in a Hebrew game) | Something was left untranslated. |
+| A Pokémon you changed in a way the game can't use (too many moves at one level, an evolution that can't happen…) | The game behaves oddly, or the evolution never comes. |
 | A gym leader weaker than the one before | The difficulty goes backwards. |
 | Almost no free space left in the ROM | New scripts and pictures may not fit. |
 
-Each problem has a **Show** button that takes you to the right place. Press **Check again** after fixing things.
+- **Show** takes you to the right place.
+- **Check again** runs it now.
+- **Also noted** folds away things that are usually fine, for example someone standing outside the map who walks in during a scene, or odd things the original game already had.
+- **Open the full check** shows the whole list on a page of its own.
+
+![The full check](img/en/doctor.png)
 
 ## 🧭 Can the game be finished?
 
-Below the list, **Check the path** walks the whole world from the player's room, the way a player can, and tells you whether the league can be reached:
+**Check the path**, at the bottom of the panel, walks the whole world from the player's room, the way a player can, and tells you whether the league can be reached.
 
-- It follows walls, ledges, one-way tiles, heights, doors, map edges, water, waterfalls, Cut trees, Rock Smash rocks and Strength boulders, doors and gates that the map's own scripts open, and ferries and teleports done by scripts.
-- Each HM opens up once the place that gives it is reached **and** the badge that allows it is won.
-- The result lists, in order, every badge and HM the player gets and where, then the badges and HMs that can never be got, and the places of the main story that can't be reached, each with a **Show** button.
-- People standing in the way and story roadblocks (guards, a sleeping Snorlax…) are not checked: test those in the game.
+- **What it follows:**
+  - walls, ledges, one-way tiles and heights;
+  - doors, map edges, water and waterfalls;
+  - Cut trees, Rock Smash rocks and Strength boulders;
+  - doors and gates that the map's own scripts open;
+  - ferries and teleports done by scripts.
+- **HMs:** each HM opens up once the place that gives it is reached **and** the badge that allows it is won.
+- **The result** lists:
+  - in order, every badge and HM the player gets, and where;
+  - the badges and HMs that can never be got;
+  - the places of the main story that can't be reached.
+
+  Each comes with a **Show** button.
+- **Not checked:** people standing in the way and story roadblocks (guards, a sleeping Snorlax…). Test those in the game.
 
 # Playing and testing
 
@@ -900,10 +1214,11 @@ Ember Studio has the **mGBA** emulator built in. It opens in a window inside the
 
 | Button | Where the game starts |
 |---|---|
-| **🎮 Play** | From the beginning, as the game is right now. |
-| **▶ Build & play** | Builds `out/game.gba`, then plays it from the beginning. |
-| **▶ Play from here** (Maps screen) | On the spot you click, with a test team. |
-| **▶ Test from this step** (story) | Right before that step of the story, with the story stage set. |
+| **▶ Play** (game pill, a ROM file) | From the beginning, as the game is right now. |
+| **▶ Build & play** (game pill, a project) | Builds `out/game.gba`, then plays it from the beginning. |
+| **▶ Play from here** (map board, map workbench, world view) | On the spot you click, with a test team. |
+| **▶ Test from here** (story board), **▶ Test from this step** (story editor) | Right before that moment of the story, with the story stage set. |
+| **▶ Test in battle** (the board of a Pokémon) | In a battle with that Pokémon. |
 | **🎮 Play in the game** (an animated scene) | Right before the scene. |
 
 A test starts right on the spot: the intro and choosing a name run quickly in the background first. In a test the player is called **TEST**.
@@ -945,6 +1260,7 @@ My Game/
   project.json        name, language, base ROM, build steps
   rom/patch.bin       your changes to the ROM (small)
   data/*.json         the story, scripts, test team, Pokémon edits, map moves (readable)
+  history.json        History: every step and snapshot
   out/game.gba        the built game (not saved in Git)
   README.md, .gitignore
 ```
@@ -968,7 +1284,7 @@ The `.gitignore` that Ember Studio creates already leaves out `out/` and save fi
 You must not share the ROM itself (`out/game.gba`), because it contains Nintendo's game. Share one of these instead:
 
 - **The project folder** (or its Git repository). Others open it in Ember Studio with their own ROM.
-- **A patch** that turns the original FireRed into your game. Make one from the original ROM and `out/game.gba` with a free tool such as *Floating IPS (Flips)*. Players apply it to their own ROM with the same tool. (When you edit a ROM file directly, without a project, the **IPS file** button in the top bar makes the patch for you.)
+- **A patch** that turns the original FireRed into your game. **Download as IPS** in the Game menu makes one for you. Players apply it to their own ROM with a free tool such as *Floating IPS (Flips)*.
 
 ## Turning an existing ROM into a project
 
@@ -1002,13 +1318,13 @@ In the world view, first click a map to select it. The button is grey until a ma
 Press **✨ Apply the story to the game** after changing steps, then test again.
 
 **The game crashes when entering a door.**
-Run the **🩺 Game check**. It finds doors that lead nowhere.
+Open **Check** in the game pill. It finds doors that lead nowhere.
 
 **The text is cut off.**
-The line is too wide. Break it into two lines. The Text tab shows too-wide lines in red.
+The line is too wide. Break it into two lines. **Text / Translation** lists these lines under **Too wide for the box**.
 
 **I want to undo everything.**
-If you use Git, go back to an older commit. If not, the project's `rom/patch.bin` is your work: keep copies of the folder from time to time.
+Open **History** and click **The game as you opened it** at the top, or one of your snapshots. If you use Git, you can also go back to an older commit.
 
 **Where are my settings?**
 In `%LOCALAPPDATA%\EmberStudio`. Delete that folder to reset Ember Studio. Your projects are not there, so they are safe.

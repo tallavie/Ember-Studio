@@ -27,4 +27,7 @@ Object.assign(I18N.dicts.he, {
   'Hebrew glyphs in font: {f}': 'אותיות עבריות בגופן: {f}', 'Hebrew glyphs written to {f}': 'האותיות העבריות נכתבו לגופן {f}',
   'glyphs at {at}': 'אותיות ב־{at}', 'Normal copy': 'רגיל (עותק)', 'Naming-screen keyboard': 'המקלדת של מסך מתן השם', 'badge {n}': 'תג {n}', 'Block': 'בלוק',
   'Layout shared with {n} other map(s): resizing gives this map its own copy': 'הפריסה משותפת עם עוד {n} מפות: שינוי גודל ייתן למפה הזו עותק משלה',
+  // the guide's History picture: the name of its snapshot
+  'Before the gyms': 'לפני המכונים',
+  'runs when var {v} = {n}': 'רץ כשהמשתנה {v} = {n}', 'World view (all connected maps)': 'תצוגת עולם (כל המפות המחוברות)',
 });

@@ -25,5 +25,6 @@ Object.assign(I18N.dicts.he, {
   'Every Pokémon of the game, in families': 'כל הפוקימונים של המשחק, במשפחות', 'Every field of the Pokémon you opened last': 'כל השדות של הפוקימון שפתחת אחרון',
   // found by the Hebrew pass: words that were put together before they were looked up
   'Hebrew glyphs in font: {f}': 'אותיות עבריות בגופן: {f}', 'Hebrew glyphs written to {f}': 'האותיות העבריות נכתבו לגופן {f}',
-  'glyphs at {at}': 'אותיות ב־{at}', 'Normal copy': 'רגיל (עותק)', 'Naming-screen keyboard': 'המקלדת של מסך מתן השם', 'badge {n}': 'תג {n}',
+  'glyphs at {at}': 'אותיות ב־{at}', 'Normal copy': 'רגיל (עותק)', 'Naming-screen keyboard': 'המקלדת של מסך מתן השם', 'badge {n}': 'תג {n}', 'Block': 'בלוק',
+  'Layout shared with {n} other map(s): resizing gives this map its own copy': 'הפריסה משותפת עם עוד {n} מפות: שינוי גודל ייתן למפה הזו עותק משלה',
 });

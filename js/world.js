@@ -1565,7 +1565,7 @@ const WorldTab = (() => {
     const sharers = allMaps().filter(k2 => k2 !== k && r.r16(hdrOf(k2) + 18) === r.r16(h0 + 18)).length;
     el.append(h('h3', {}, nameOf(k) + ' ' + k),
       h('div', { class: 'muted' }, d.w + '×' + d.h + ' ' + T('blocks · game buffer') + ' ' + used + ' / ' + LIMIT + (used > LIMIT * 0.9 ? ' ' + T('(near the limit)') : '')),
-      sharers ? h('div', { class: 'warn' }, 'Layout shared with ' + sharers + ' other map(s): resizing gives this map its own copy') : '',
+      sharers ? h('div', { class: 'warn' }, Tf('Layout shared with {n} other map(s): resizing gives this map its own copy', { n: sharers })) : '',
       h('div', { class: 'row wrap', style: { margin: '6px 0' } },
         h('button', { class: 'sel', 'data-act': 'open-map', title: T('This map with everything on it: its people, its doors, its wild Pokémon'), onclick: () => { const [g, n] = parse(k); MapsTab.api.board(g, n); } }, '🗺 ' + T('Open the map')),
         h('button', { title: T('What happens on this map in the story of the game, in order'), onclick: () => { StoryTab.place(k); App.show('story'); } }, '📖 ' + T('Story here')),
@@ -1722,7 +1722,7 @@ const WorldTab = (() => {
     if (S.brush) wrap.append(brushBox(k));
     else {
       const big = h('canvas', { class: 'pixel', width: 16, height: 16, style: { width: '32px' } }); big.getContext('2d').drawImage(MapsTab.api.metatileCanvas(m, S.selBlock), 0, 0);
-      wrap.append(h('div', { class: 'row', style: { marginTop: '8px' } }, h('b', {}, 'Block ' + hex(S.selBlock, 3)), big));
+      wrap.append(h('div', { class: 'row', style: { marginTop: '8px' } }, h('b', {}, T('Block') + ' ' + hex(S.selBlock, 3)), big));
     }
     wrap.append(h('p', { class: 'muted' }, 'Left drag paints on the selected map. Palette: click = one block, drag = several. On the world: right-drag over any map (a neighbour too) copies that area with its collision; right click picks one block. Space + drag or the middle button pans.'),
       h('div', { class: 'palscroll' }, cv));

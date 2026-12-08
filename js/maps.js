@@ -277,7 +277,7 @@ const MapsTab = (() => {
         drawPalette(pcv, () => renderSide());
         const big = h('canvas', { class: 'pixel', width: 16, height: 16, style: { width: '32px' } });
         big.getContext('2d').drawImage(metatileCanvas(cur, selBlock), 0, 0);
-        side.append(h('div', { class: 'row' }, h('b', {}, 'Block ' + hex(selBlock, 3)), big),
+        side.append(h('div', { class: 'row' }, h('b', {}, T('Block') + ' ' + hex(selBlock, 3)), big),
           h('p', { class: 'muted' }, 'Left click paints · right click picks'), h('div', { class: 'palscroll' }, pcv));
       } else if (mode === 'coll') {
         side.append(h('h3', {}, 'Collision brush'),

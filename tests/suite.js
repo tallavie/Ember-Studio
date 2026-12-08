@@ -816,6 +816,22 @@ const TestSuite = (() => {
       assert(document.scrollingElement.scrollTop === 0 && $('#main').scrollTop === 0, 'the page is not scrolled down');
       App.show(was || 'home'); return 'MEW opened by mouse';
     });
+    await test('a trainer met again: the rival has 9 battles in 3 versions with their maps; another battle keeps the starter; a rematch trainer has one battle per rematch', async () => {
+      const A = TrainersTab._api, m = A.meetings(432);
+      assert(m && m.m.enc.length === 9 && m.m.enc.every(e => e.slots.length === 3) && m.i === 5, 'TERRY: ' + (m && m.m.enc.map(e => e.slots.length).join()));
+      assert(A.battleMaps(326).length && A.battleMaps(438).length, 'the lab and the league are known');
+      try {
+        TrainersTab.select(432); App.show('trainers'); await wait(400);
+        assert($$('.bd-meet .bd-ch').length === 9 && $('.bd-meet .bd-ch.on').dataset.meet === '5' && $$('.bd-ver').length === 3, 'the strip and the versions');
+        assert(!$$('.bd-card').some(c => /free slot/.test(c.textContent)), 'not called a free slot');
+        $$('.bd-ver')[1].click(); await wait(300);
+        assert(TrainersTab.sel === 433, 'the second version: ' + TrainersTab.sel);
+        $('.bd-meet .bd-ch[data-meet="0"]').click(); await wait(300);
+        assert(TrainersTab.sel === 327, 'the first battle, the same starter: ' + TrainersTab.sel);
+        const b = A.meetings(89); assert(b && b.m.enc.length === 4 && !b.m.versions, 'BEN: ' + (b && b.m.enc.length));
+      } finally { App.show('home'); }
+      return '9 x 3, BEN 4';
+    });
     await test('search over the board of all Pokémon: it opens under its button, Pokémon come first with their icons, the board flies to the one chosen and Enter opens its board', async () => {
       const was = App.tab, W = ms => new Promise(r => setTimeout(r, ms));
       PokemonTab.select(6); App.show('pokemon'); await W(200);

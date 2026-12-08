@@ -154,15 +154,19 @@ const Objects = (() => {
   // flags and trainers used anywhere on the maps
   function usage() {
     fresh(); if (scanCache) return scanCache;
-    const r = R(), flags = new Map(), hidden = new Map(), trainers = new Set(), trainerAt = new Map(), seen = new Set();
+    const r = R(), flags = new Map(), hidden = new Map(), trainers = new Set(), trainerAt = new Map(), trainerMap = new Map(), seen = new Set();
     let here = null;                                            // the object whose script is being walked
+    let map = null;                                             // the map whose scripts are being walked (objects, triggers, signs, map scripts)
     const addFlag = (f, what) => { if (!flags.has(f)) flags.set(f, []); flags.get(f).push(what); };
     const visit = (op, p) => {
       if (op === 0x29 || op === 0x2A || op === 0x2B) addFlag(r.r16(p + 1), 'script');
-      else if (op === 0x5C) { const id = r.r16(p + 2); trainers.add(id); if (here) { if (!trainerAt.has(id)) trainerAt.set(id, []); if (!trainerAt.get(id).some(x => x.g === here.g && x.n === here.n && x.i === here.i)) trainerAt.get(id).push(here); } }
+      else if (op === 0x5C) { const id = r.r16(p + 2); trainers.add(id);
+        if (map) { if (!trainerMap.has(id)) trainerMap.set(id, []); if (!trainerMap.get(id).some(x => x.g === map.g && x.n === map.n)) trainerMap.get(id).push(map); }
+        if (here) { if (!trainerAt.has(id)) trainerAt.set(id, []); if (!trainerAt.get(id).some(x => x.g === here.g && x.n === here.n && x.i === here.i)) trainerAt.get(id).push(here); } }
       else if (op >= 0x60 && op <= 0x62) trainers.add(r.r16(p + 1));
     };
     G().mapGroups.forEach((maps, g) => maps.forEach((hp, n) => {
+      map = { g, n };
       const ev = r.ptr(hp + 4);
       if (ev >= 0) {
         const po = r.ptr(ev + 4), pc = r.ptr(ev + 12), pb = r.ptr(ev + 16);
@@ -180,7 +184,8 @@ const Objects = (() => {
         else for (let q = p, k = 0; q >= 0 && r.r16(q) && k < 20; q += 8, k++) forEach(r.ptr(q + 4), visit, seen);
       }
     }));
-    return scanCache = { flags, hidden, trainers, trainerAt };
+    map = null;
+    return scanCache = { flags, hidden, trainers, trainerAt, trainerMap };   // trainerMap: every map a battle with them starts on
   }
   const reserved = { flags: new Set(), trainers: new Set() };          // handed out in this session, maybe not written yet
   // a flag no script uses: FireRed 0x371-0x3E7; Emerald's unused flags 0x020-0x04F (FLAG_UNUSED_0x020…)

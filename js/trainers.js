@@ -123,6 +123,46 @@ const TrainersTab = (() => {
     return out;
   }
 
+  // ---------- every time you meet them (the owner's request, 2026-12-08) ----------
+  // One person: the same name in the same class; the rival and the champion count as one class (FireRed's TERRY is
+  // RIVAL early, RIVAL later and CHAMPION). Their slots, by level, make the battles. When their first battle comes in
+  // versions (the rival at the professor's lab: one per starter, told apart by the family of the last Pokémon), each
+  // later battle groups the slots of those same families, the same team size and about the same level. A name with one
+  // battle, or with more than 12 (a class of many people, like the grunts), is not a person met again.
+  let meetCache = null;
+  function meetings(id) {
+    if (!meetCache || meetCache.ver !== App.romVersion || meetCache.rom !== R()) {
+      const PA = PokemonTab._api, byKey = new Map();
+      const root = sp => { let s = sp; for (let k = 0; k < 8; k++) { const p = PA.preEvo(s); if (!p || p === s) break; s = p; } return s; };
+      for (let k = 1; k < App.game.trainerCount; k++) {
+        const t = info(k); if (!t.name.trim() || !t.team.length) continue;
+        const gk = group(t), key = (gk === 'rival' || gk === 'elite' ? 'R' : t.cls) + ':' + t.name.trim();
+        if (!byKey.has(key)) byKey.set(key, []);
+        byKey.get(key).push({ id: k, lvl: Math.max(...t.team.map(m => m.lvl)), n: t.team.length, v: root(t.team[t.team.length - 1].sp) });
+      }
+      const of = new Map();
+      for (const slots of byKey.values()) {
+        if (slots.length < 2) continue;
+        slots.sort((a, b) => a.lvl - b.lvl || a.id - b.id);
+        const first = slots.filter(s => s.lvl === slots[0].lvl && s.n === slots[0].n), fv = first.map(s => s.v);
+        const trio = new Set(first.length > 1 && new Set(fv).size === fv.length ? fv : []);
+        const enc = [];
+        for (const s of slots) {
+          const c = enc[enc.length - 1];
+          if (c && trio.has(s.v) && Math.abs(c.lvl - s.lvl) <= 3 && c.slots.every(x => trio.has(x.v) && x.v !== s.v && x.n === s.n)) { c.slots.push(s); c.lvl = Math.max(c.lvl, s.lvl); }
+          else enc.push({ lvl: s.lvl, slots: [s] });
+        }
+        if (enc.length < 2 || enc.length > 12) continue;
+        const m = { enc, versions: trio.size > 1 };
+        enc.forEach((e, i) => e.slots.forEach(s => of.set(s.id, { m, i, v: s.v })));
+      }
+      meetCache = { ver: App.romVersion, rom: R(), of };
+    }
+    return meetCache.of.get(id) || null;
+  }
+  // the maps a battle with them starts on: from an object on the map, a trigger, a sign or the map's own scripts
+  const battleMaps = id => (Objects.usage().trainerMap || new Map()).get(id) || [];
+
   // ---------- difficulty curve ----------
   function curve() {
     const r = R(), pts = [], leaders = [];
@@ -329,6 +369,6 @@ const TrainersTab = (() => {
   return { render, info, curve, movesAt, writeTeam, picCanvas, label, plain, get sel() { return sel || null; }, get PICS() { return O().trainerPics; }, get PALS() { return O().trainerPals; }, get PIC_COUNT() { return App.game.trainerPicCount; }, select: id => { sel = id; view = 'board'; }, get COUNT() { return App.game.trainerCount; },
     get view() { return view; },
     // for the board (js/trboard.js)
-    _api: { base, info, where, mapLabel, group, picUsers, picData, picCanvas, movesAt, writeTeam, ids, MUSIC, AI_PRESETS, AI_BITS,
+    _api: { base, info, where, mapLabel, group, picUsers, picData, picCanvas, movesAt, writeTeam, ids, meetings, battleMaps, MUSIC, AI_PRESETS, AI_BITS,
       get filter() { return filter; }, setFilter: f => { filter = f; }, get PIC_COUNT() { return App.game.trainerPicCount; }, get COUNT() { return App.game.trainerCount; } } };
 })();

@@ -897,7 +897,7 @@ It also has a search box, and **Difficulty along the story** (see below).
   - the **music** when they spot you;
   - **Double battle** (two Pokémon at once);
   - **Female trainer** (a pink name in battle).
-- **Where they battle:** the maps they stand on (click to go there) and their battle picture. **More** holds what they say and how far they see.
+- **Where they battle:** the maps they stand on (click to go there) and their battle picture. A battle that the map's story starts, like the rival's, shows the map too. **More** holds what they say and how far they see.
 - **The team**, up to six Pokémon. Each card has:
   - the Pokémon (click its picture to open its board);
   - its level and strength;
@@ -908,6 +908,12 @@ It also has a search box, and **Difficulty along the story** (see below).
   - **Held items** gives each Pokémon an item to hold.
 
 **History of this trainer** shows only this trainer's steps. The ladder's **Editor** step is the full form of before.
+
+## A trainer you meet again
+
+The rival, a gym leader with rematches, or a trainer you battle again later has a strip over the board: **Every time you meet them**. It shows each battle in order, with its map and level, and **Rematch** where no map starts it. Click a battle to open it.
+
+The rival's battles come in three versions, one for each starter he can take. **Their starter** switches between them. When you go to another battle, the board keeps the same starter. In FireRed, the rival has nine battles: from his first Pokémon in the professor's lab to his team of six in the league, and the rematch after it.
 
 ## Difficulty along the story
 

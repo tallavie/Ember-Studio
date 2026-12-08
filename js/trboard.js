@@ -131,8 +131,12 @@ const TrBoard = (() => {
     const picBtn = h('button', { class: 'bd-txt bd-pick', type: 'button', 'data-pick': 'pic', title: 'Choose another picture…' }, txt('#' + t.pic), svg(DOWN));
     picBtn.onclick = () => Board.menu(picBtn, Array.from({ length: N }, (_, i) => ({ label: T('Picture') + ' ' + i, find: String(i), pic: scaled(A().picCanvas(i), 24), on: i === t.pic,
       go: () => i !== t.pic && edit(T('Battle picture') + ' ' + ltr(t.pic + ' → ' + i), () => R().w8(t.b + 3, i)) })), { find: true });
-    return Board.card('Where they battle', at.length ? (at.length === 1 ? T('1 map') : Tf('{n} maps', { n: at.length })) : '',
+    // no person on a map, but a battle a map's script starts (the rival: a trigger, the professor's lab after the starter)
+    const by = at.length ? [] : A().battleMaps(id), n = at.length || by.length;
+    return Board.card('Where they battle', n ? (n === 1 ? T('1 map') : Tf('{n} maps', { n })) : '',
       at.length ? h('div', { class: 'bd-chips' }, ...at.map(a => Board.chip(A().mapLabel(a.g, a.n), () => MapsTab.api.open(a.g, a.n, { kind: 'obj', i: a.i }), pin())))
+        : by.length ? h('div', {}, h('div', { class: 'bd-chips' }, ...by.map(a => Board.chip(A().mapLabel(a.g, a.n), () => MapsTab.api.open(a.g, a.n), pin()))),
+          h('div', { class: 'bd-say' }, T("The battle starts from the map's story (a step on a spot, or after a talk), not from a person standing there.")))
         : h('div', { class: 'bd-say' }, T('Not on any map: a free slot. New trainers placed in the map editor use these.')),
       h('div', { class: 'bd-kv' }, h('span', {}, T('Battle picture')), users > 1 ? h('small', {}, Tf('{n} trainers use it', { n: users })) : '', picBtn),
       h('button', { class: 'bd-more', type: 'button', onclick: () => nav.editor() }, Frame.icon('plus'), T('More'), h('small', {}, T('what they say, how far they see, the person on the map'))));
@@ -241,6 +245,27 @@ const TrBoard = (() => {
   }
 
   // draw the board of trainer id in root. n: { go(id), rerender(), editor(o), board() }
+  // ---------- every time you meet them: a strip over the board, and the versions of this battle (one per starter) ----------
+  function meetStrip(id) {
+    const mt = A().meetings(id); if (!mt) return null;
+    const enc = mt.m.enc, ci = mt.i, R0 = R(), G0 = App.game;
+    const place = e => { for (const s of e.slots) { const at = A().battleMaps(s.id)[0]; if (at) return Game.mapName(R0, G0, R0.u8[G0.mapGroups[at.g][at.n] + 20]); } return ''; };
+    // to another battle: the version with the same starter as the one open now
+    const goTo = e => { const s = e.slots.find(x => x.v === mt.v) || e.slots[0]; if (s.id !== cur) nav.go(s.id); };
+    const row = h('div', { class: 'bd-chs' });
+    enc.forEach((e, k) => {
+      const wide = Math.abs(k - ci) <= 2, on = k === ci, p = place(e) || (k ? T('Rematch') : ''), lv = ltr(T('Lv') + ' ' + e.lvl);
+      if (k) row.append(h('span', { class: 'bd-ch-ar' }, svg(CHEV)));
+      row.append(h('button', { class: 'bd-ch' + (on ? ' on' : '') + (wide ? '' : ' dot'), type: 'button', 'data-meet': k, title: (p ? p + ' · ' : '') + lv, onclick: () => goTo(e) },
+        h('span', { class: 'no' }, txt(k + 1)), wide && p ? h('bdi', { dir: 'auto', class: 't' }, txt(p)) : '', wide ? h('small', {}, txt(lv)) : ''));
+    });
+    const el = h('div', { class: 'bd-meet' }, h('div', { class: 'bd-meet-h' }, h('b', {}, T('Every time you meet them')), h('small', {}, txt(Tf('{n} battles', { n: enc.length })))), row);
+    const here = enc[ci];
+    if (here.slots.length > 1) el.append(h('div', { class: 'bd-meet-v' }, h('span', { class: 'lab' }, T('Their starter')),
+      ...here.slots.map(s => h('button', { class: 'bd-ver' + (s.id === cur ? ' on' : ''), type: 'button', 'data-ver': s.id, title: '#' + s.id, onclick: () => { if (s.id !== cur) nav.go(s.id); } },
+        PokemonTab.iconCanvas(s.v, 32), h('bdi', { dir: 'auto' }, txt(mon(s.v)))))));
+    return el;
+  }
   function render(root, id, n) {
     nav = n; cur = id;
     Board.closeMenu();
@@ -266,6 +291,9 @@ const TrBoard = (() => {
     for (const c of start) B.link(c, nd);
     const ring = nd.style.getPropertyValue('--ring') || 'var(--acc)';
     for (const c of mems) B.link(c, nd, 'relation', ring);
+    // over everything: every time you meet them, centred on the node
+    const ms = meetStrip(id);
+    if (ms) { B.world.append(ms); const top = Math.min(0, (box.h - hs) / 2, (box.h - he) / 2); B.put(ms, (box.w - ms.offsetWidth) / 2, top - ms.offsetHeight - 36); }
     B.view.append(Board.ladder([
       { name: 'Game', go: () => App.show('home') },
       { name: 'All trainers', off: true },

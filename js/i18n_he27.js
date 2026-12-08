@@ -32,6 +32,9 @@ Object.assign(I18N.dicts.he, {
   'runs when var {v} = {n}': 'רץ כשהמשתנה {v} = {n}', 'World view (all connected maps)': 'תצוגת עולם (כל המפות המחוברות)',
   // the new-map form of the world view: the name a new map gets when none is typed
   'Name in the game': 'שם במשחק', 'NEW TOWN': 'עיר חדשה', 'NEW ROUTE': 'דרך חדשה',
+  // a trainer met more than once (js/trboard.js)
+  'Every time you meet them': 'כל הפעמים שפוגשים אותם', '{n} battles': '{n} קרבות', 'Their starter': 'הפוקימון ההתחלתי שלהם', 'Rematch': 'קרב חוזר',
+  "The battle starts from the map's story (a step on a spot, or after a talk), not from a person standing there.": 'הקרב מתחיל מהעלילה של המפה (צעד על משבצת, או אחרי שיחה), ולא מאדם שעומד שם.',
   // the edge of the History / Check panel
   'Drag to make it wider or narrower · double-click: the usual width': 'גררו כדי להרחיב או לצמצם · לחיצה כפולה: הרוחב הרגיל',
 });

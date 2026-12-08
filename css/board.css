@@ -307,6 +307,16 @@ html[dir=rtl] .bd-si-pr { padding: 0 8px 0 4px; }
 .bd-ch-ar { color: var(--acc); display: flex; }
 .bd-ch-ar svg { width: 12px; height: 12px; }
 html[dir=rtl] .bd-ch-ar svg { transform: scaleX(-1); }
+/* a trainer met more than once (the rival): every battle along the top, and the versions of this one (one per starter) */
+.bd-meet { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.bd-meet-h { display: flex; align-items: baseline; gap: 8px; font-size: 13px; color: var(--ink); }
+.bd-meet-h small { color: var(--ink3); font-size: 11.5px; }
+.bd-meet-v { display: flex; align-items: center; gap: 6px; padding: 4px; border-radius: 12px; background: var(--card); box-shadow: 0 0 0 1px var(--edge); }
+.bd-meet-v .lab { font-size: 12px; color: var(--ink3); padding-inline: 8px 4px; }
+.bd-ver { height: 38px; border-radius: 9px; border: 0; background: none; color: var(--ink2); display: inline-flex; align-items: center; gap: 4px; padding-inline: 2px 10px; font: inherit; font-size: 12.5px; }
+.bd-ver canvas { width: 32px; height: 32px; image-rendering: pixelated; }
+.bd-ver:hover { background: #25292D; color: var(--ink); }
+.bd-ver.on { background: var(--on); color: var(--ink); font-weight: 600; box-shadow: inset 0 0 0 1px var(--acc); }
 .bd-beat { width: 172px; min-height: 86px; border-radius: 12px; background: var(--card); box-shadow: 0 0 0 1px var(--edge), 0 10px 30px rgba(0,0,0,.3); border: 0; color: var(--ink);
   padding: 10px 12px; display: flex; flex-direction: column; align-items: stretch; gap: 4px; text-align: start; font: inherit; font-size: 12.5px; cursor: pointer; }
 .bd-beat:hover { background: #212428; box-shadow: 0 0 0 1px #4A5057, 0 10px 30px rgba(0,0,0,.3); }

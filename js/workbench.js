@@ -31,6 +31,7 @@ const Workbench = (() => {
     const tray = h('div', { class: 'wb-tray' }, o.tray || ''), stage = h('div', { class: 'wb-stage' }, o.stage || '');
     const insp = h('div', { class: 'wb-insp' }, ...(o.inspector || []));
     tray.hidden = !o.tray; insp.hidden = !(o.inspector && o.inspector.length);
+    tray.querySelectorAll('button').forEach(b => { if (!b.title) b.title = b.textContent.trim(); });   // with History open in a narrow window the tray shows icons only
     const el = h('div', { class: 'wb', role: 'dialog', 'aria-label': T('Workbench') }, bar, tray, stage, insp);
     document.body.append(el); document.body.classList.add('fr-wb');
     S = { el, o, status, stage, insp, tray };

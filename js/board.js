@@ -77,11 +77,12 @@ const Board = (() => {
       drawLinks();
       const b = S.box, P = pad(), W = view.clientWidth, H = view.clientHeight - P.t - P.b; if (!b || !W) return;
       if (!keepZoom) S.z = Math.max(0.45, Math.min(1, Math.min((W - 48) / (b.x1 - b.x0), (H - 32) / (b.y1 - b.y0))));
+      S.fitted = !keepZoom;                        // showing everything: a new size of the view fits again
       const cx = keepZoom && node ? node.offsetLeft + node.offsetWidth / 2 : (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
       S.x = W / 2 - cx * S.z; S.y = P.t + H / 2 - cy * S.z; apply();
     }
     function zoomAt(z, px, py) {
-      z = Math.max(0.3, Math.min(1.8, z));
+      z = Math.max(0.3, Math.min(1.8, z)); S.fitted = false;
       if (px == null) { px = view.clientWidth / 2; py = view.clientHeight / 2; }
       S.x = px - (px - S.x) * z / S.z; S.y = py - (py - S.y) * z / S.z; S.z = z; apply();
     }
@@ -93,16 +94,17 @@ const Board = (() => {
       if (document.activeElement && document.activeElement !== document.body && document.activeElement.blur) document.activeElement.blur();
       e.preventDefault(); view.classList.add('panning');
       const x0 = e.clientX - S.x, y0 = e.clientY - S.y;
-      const mv = ev => { S.x = ev.clientX - x0; S.y = ev.clientY - y0; apply(); };
+      const mv = ev => { S.x = ev.clientX - x0; S.y = ev.clientY - y0; S.fitted = false; apply(); };
       const up = () => { view.classList.remove('panning'); window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); };
       window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up);
     });
-    // the view grows or shrinks (the History panel opens, the window changes): what was in the middle stays in the middle
+    // the view grows or shrinks (the History panel opens or is dragged wider, the window changes): a board that shows
+    // everything fits again; one the user moved or zoomed keeps what was in the middle in the middle
     let vw = 0, vh = 0;
     if (window.ResizeObserver) new ResizeObserver(() => {
       const w = view.clientWidth, hh = view.clientHeight;
       if (!w || !hh) return;                       // taken off the page (another view, another screen): where it looked stays
-      if (vw && vh && (w !== vw || hh !== vh)) { S.x += (w - vw) / 2; S.y += (hh - vh) / 2; apply(); }
+      if (vw && vh && (w !== vw || hh !== vh)) { if (S.fitted) fit(null); else { S.x += (w - vw) / 2; S.y += (hh - vh) / 2; apply(); } }
       vw = w; vh = hh;
     }).observe(view);
     view.addEventListener('wheel', e => {
@@ -115,7 +117,7 @@ const Board = (() => {
     }, { passive: false });
     return { view, world, put, column, row, link, drawLinks, fit, zoomAt, rtl, get zoom() { return S.z; },
       // where the board is looking: kept across a redraw of the same thing (an edit, Undo)
-      state: () => ({ x: S.x, y: S.y, z: S.z }), setState(s) { S.x = s.x; S.y = s.y; S.z = s.z; drawLinks(); apply(); },
+      state: () => ({ x: S.x, y: S.y, z: S.z, fitted: S.fitted }), setState(s) { S.x = s.x; S.y = s.y; S.z = s.z; S.fitted = !!s.fitted; drawLinks(); apply(); },
       clear() { S.links = []; [...world.children].forEach(el => { if (el !== lines) el.remove(); }); lines.replaceChildren(); } };
   }
 

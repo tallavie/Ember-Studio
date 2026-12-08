@@ -4,8 +4,8 @@
 'use strict';
 
 const PokemonTab = (() => {
-  let sel = 1, tab = 'basics', advanced = false, filter = '', view = 'mon', picKind = 'front', picShiny = false;
-  let home = 'mon';                    // the board to come back to from a place (Starters & gifts…): one Pokémon or all
+  let sel = 1, tab = 'basics', advanced = false, filter = '', view = 'all', picKind = 'front', picShiny = false;   // the place starts with all of them (spec 6)
+  let home = 'all';                    // the board to come back to from a place (Starters & gifts…): one Pokémon or all
   const GROWTH = ['Medium Fast', 'Erratic', 'Fluctuating', 'Medium Slow', 'Fast', 'Slow'];
   const EGG = ['(none)', 'Monster', 'Water 1', 'Bug', 'Flying', 'Field', 'Fairy', 'Grass', 'Human-Like', 'Water 3', 'Mineral', 'Amorphous', 'Water 2', 'Ditto', 'Dragon', 'Undiscovered'];
   const COLORS = ['Red', 'Blue', 'Yellow', 'Green', 'Black', 'Brown', 'Purple', 'Gray', 'White', 'Pink'];
@@ -268,9 +268,13 @@ const PokemonTab = (() => {
     if (view === 'mon' || view === 'all') home = view;
     if (view === 'all' && typeof MonsBoard !== 'undefined') { MonsBoard.render(root, nav(root)); return; }
     if (view === 'mon' && typeof MonBoard !== 'undefined') { MonBoard.render(root, sel, nav(root)); return; }
-    Frame.context([...DataTable.viewSwitch('pokemon', BOARD), DataTable.dv(), ...placeButtons(root)]);
+    // in a place (Starters & gifts, Legendaries, New Pokémon) Board is not lit: it goes back to the board you came from
+    const place = view === 'gifts' || view === 'legends' || view === 'wizard', sw = DataTable.viewSwitch('pokemon', BOARD);
+    if (place) { const b = sw[1].querySelector('[data-view=card]'); b.classList.remove('on'); b.addEventListener('click', () => { view = home; render(root); }); }
+    Frame.context([...sw, DataTable.dv(), ...placeButtons(root)]);
     root.append(h('div', { class: 'cols mon2' }, listPanel(root), view === 'gifts' ? giftsPanel(root) : view === 'legends' ? Legends.panel(root, () => render(root)) : view === 'wizard' ? MonWizard.panel(root, sp => { if (sp) { sel = sp; view = 'mon'; } render(root); }) : card(root)));
     if (view === 'editor' && typeof MonBoard !== 'undefined') root.append(MonBoard.fixedLadder(nav(root), 'Editor'));
+    else if (place && typeof MonBoard !== 'undefined') root.append(MonBoard.fixedLadder(nav(root), null));   // the way back to the boards
   }
   // Card view is the board of one Pokémon (js/monboard.js); 'editor' is the full editor of before, the ladder's last stop
   const BOARD = { card: 'Board', icon: 'board' };
@@ -662,7 +666,10 @@ const PokemonTab = (() => {
   }
 
   const toCard = () => DataTable.peek('pokemon', 'card');
-  return { render, select: s => { sel = s; view = 'mon'; toCard(); }, get sel() { return (view === 'mon' || view === 'editor') && DataTable.view('pokemon') === 'card' ? sel : null; },
+  return { render, select: s => { sel = s; view = 'mon'; toCard(); },
+    // the areas pill and the Game board open the place at its top: all of them
+    top: () => { view = 'all'; },
+    get sel() { return (view === 'mon' || view === 'editor') && DataTable.view('pokemon') === 'card' ? sel : null; },
     legends: () => { view = 'legends'; toCard(); }, wizard: () => { view = 'wizard'; toCard(); }, iconCanvas, learnset, evolutions,
     // for scripts that build Pokémon (tools/kl): the same writes the tabs make
     bench, importPicture,

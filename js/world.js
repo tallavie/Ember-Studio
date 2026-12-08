@@ -633,6 +633,9 @@ const WorldTab = (() => {
   function draw() {
     const cv = S.cv; if (!cv || !cv.isConnected) return;
     const box = cv.parentElement; cv.width = box.clientWidth; cv.height = box.clientHeight;
+    // the box can change size without the window: History or Check opens beside the region view or the map workbench
+    if (S.roBox !== box) { if (!S.ro) S.ro = new ResizeObserver(() => { const c = S.cv; if (c && c.isConnected && c.parentElement === S.roBox && (S.roBox.clientWidth !== c.width || S.roBox.clientHeight !== c.height)) draw(); });
+      if (S.roBox) S.ro.unobserve(S.roBox); S.ro.observe(box); S.roBox = box; }
     const ctx = cv.getContext('2d'), z = S.zoom;
     ctx.fillStyle = '#101214'; ctx.fillRect(0, 0, cv.width, cv.height);
     ctx.imageSmoothingEnabled = false;

@@ -127,6 +127,13 @@ const Frame = (() => {
 
   // ---------- keeping it in step with the editor ----------
   function noteTab(tab) { const a = areaOf(tab); if (a) lastPlace[a.id] = tab; }
+  // a place opened from the areas pill or the Game board starts at its top, all of its things (the zoom ladder's
+  // second stop); links, Search and chips open one thing with select() + App.show and are not changed by this
+  function enter(k) {
+    const top = { pokemon: () => typeof PokemonTab !== 'undefined' && PokemonTab.top && PokemonTab.top() }[k];
+    if (top) top();
+    App.show(k);
+  }
   // update(): on the next frame (an edit can write thousands of bytes, each telling the editor); update(true): now
   let pending = 0;
   function update(now) {
@@ -149,11 +156,11 @@ const Frame = (() => {
     for (const a of AREAS) {
       if (a === cur) {
         nav.append(h('div', { class: 'cur', 'data-area': a.id }, h('b', {}, T(a.name)),
-          ...a.places.map(k => h('button', { class: 'pl' + (k === tab ? ' on' : ''), 'data-tab': k, onclick: () => App.show(k) },
+          ...a.places.map(k => h('button', { class: 'pl' + (k === tab ? ' on' : ''), 'data-tab': k, onclick: () => enter(k) },
             h('span', { class: 'nav-ic' }, App.navIcon(k)), h('span', { class: 'lbl' }, placeName(k))))));
       } else {
         const k = lastPlace[a.id] || a.places[0];
-        nav.append(h('button', { class: 'ar', 'data-area': a.id, 'data-tab': k, title: T(a.name), onclick: () => App.show(lastPlace[a.id] || a.places[0]) },
+        nav.append(h('button', { class: 'ar', 'data-area': a.id, 'data-tab': k, title: T(a.name), onclick: () => enter(lastPlace[a.id] || a.places[0]) },
           h('span', { class: 'nav-ic' }, App.navIcon(a.pic)), h('span', { class: 'lbl' }, T(a.name))));
       }
     }
@@ -274,6 +281,33 @@ const Frame = (() => {
   }
 
   // ---------- the side panels: History and Check ----------
+  // their width: the start edge drags (280 to 640 px, and a screen keeps at least 560 px), double-click gives 356 back; kept in this browser
+  const SIDE_KEY = 'ember-side-w', SIDE_W = 356;
+  let sideW = SIDE_W;
+  function setSideW(w, keep) {
+    sideW = Math.round(Math.max(280, Math.min(w, 640, Math.max(280, innerWidth - 560))));
+    document.documentElement.style.setProperty('--side-w', sideW + 'px');
+    if (keep) try { if (sideW === SIDE_W) localStorage.removeItem(SIDE_KEY); else localStorage.setItem(SIDE_KEY, String(sideW)); } catch (e) { /* private mode */ }
+  }
+  let sideWant = SIDE_W;                                    // what the person chose; a narrow window only lends less
+  try { sideWant = +localStorage.getItem(SIDE_KEY) || SIDE_W; } catch (e) { /* private mode */ }
+  setSideW(sideWant);
+  window.addEventListener('resize', () => setSideW(sideWant));
+  function sideGrip() {
+    const g = h('div', { class: 'sp-grip', title: T('Drag to make it wider or narrower · double-click: the usual width') });
+    g.addEventListener('pointerdown', e => {
+      if (e.button !== 0) return;
+      e.preventDefault(); try { g.setPointerCapture(e.pointerId); } catch (x) { /* a pointer the browser no longer tracks */ }
+      document.body.classList.add('fr-side-drag');
+      const rtl = getComputedStyle(document.body).direction === 'rtl', x0 = e.clientX, w0 = sideW;   // the edge follows the pointer from where it was grabbed
+      const move = ev => setSideW(w0 + (rtl ? ev.clientX - x0 : x0 - ev.clientX));
+      const up = () => { g.removeEventListener('pointermove', move); g.removeEventListener('pointerup', up); g.removeEventListener('pointercancel', up);
+        document.body.classList.remove('fr-side-drag'); sideWant = sideW; setSideW(sideW, true); };
+      g.addEventListener('pointermove', move); g.addEventListener('pointerup', up); g.addEventListener('pointercancel', up);
+    });
+    g.addEventListener('dblclick', () => { sideWant = SIDE_W; setSideW(SIDE_W, true); });
+    return g;
+  }
   function openSide(kind) { side = kind; document.body.classList.add('fr-with-side'); if (kind === 'check' && (CK.stale || !CK.res)) runCheck(); update(true); }
   function closeSide() { side = null; const el = $('#sidepanel'); if (el) el.remove(); document.body.classList.remove('fr-with-side'); update(true); }
   function toggleSide(kind) { if (side === kind) closeSide(); else openSide(kind); }
@@ -284,6 +318,7 @@ const Frame = (() => {
     const opened = el ? [...el.querySelectorAll('details[data-k][open]')].map(d => d.dataset.k) : null;
     const fresh = h('aside', { id: 'sidepanel', class: 'fr-side', 'data-kind': side });
     if (side === 'history') historyPanel(fresh, opened); else checkPanel(fresh);
+    fresh.append(sideGrip());
     if (el) el.replaceWith(fresh); else document.body.append(fresh);
     if (keep != null) fresh.querySelector('.sp-body').scrollTop = keep;
     else if (side === 'history') { const c = fresh.querySelector('.hs-row.cur'); if (c) c.scrollIntoView({ block: 'nearest' }); else { const b = fresh.querySelector('.sp-body'); b.scrollTop = b.scrollHeight; } }
@@ -433,7 +468,7 @@ const Frame = (() => {
     };
     const card = a => h('section', { class: 'gb-area', 'data-area': a.id },
       h('header', {}, h('div', {}, h('h2', {}, T(a.name)), h('p', {}, T(a.sub))), h('small', {}, a.places.length === 1 ? T('1 place') : Tf('{n} places', { n: a.places.length }))),
-      ...a.places.map(k => h('button', { class: 'gb-place', 'data-tab': k, onclick: () => App.show(k) }, bigIcon(k), h('span', {}, h('b', {}, placeName(k)), h('small', {}, DESC[k]())), icon('chev'))),
+      ...a.places.map(k => h('button', { class: 'gb-place', 'data-tab': k, onclick: () => enter(k) }, bigIcon(k), h('span', {}, h('b', {}, placeName(k)), h('small', {}, DESC[k]())), icon('chev'))),
       a.id === 'world' && !App.locked('maps') ? h('div', { class: 'gb-every' }, h('small', {}, T('On every map')),
         h('div', {}, ...[['Blocks', 'paint'], ['Collision', 'coll'], ['People & doors', 'events']].map(([l, m]) => h('button', { class: 'gb-chip', onclick: () => { App.show('maps'); try { MapsTab.api.setMode(m); } catch (e) { /* no map open yet */ } } }, T(l))))) : null);
     const grid = h('div', { class: 'gb' }, h('div', { class: 'gb-hint' }, T('This is the whole game. Click a place to open it.')), ...AREAS.map(card));

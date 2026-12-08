@@ -181,7 +181,7 @@ Most places open as a **board**: the thing you chose in the middle, with cards a
 
 - **Change things on the cards.** Click a number and type, or pick a name from a menu. Lines join each card to what it belongs to.
 - **Move around.** Drag the empty board to move it, and use the mouse wheel to zoom.
-- **The ladder** at the bottom moves in and out, for example *Game · All Pokémon · Family · Editor*. You can go from the whole game, to all things of one kind, to one of them, and then to its **Editor**: the full form with every detail, as in older versions.
+- **The ladder**, the orange bar in the middle at the bottom, moves in and out, for example *Game · All Pokémon · Family · Editor*. You can go from the whole game, to all things of one kind, to one of them, and then to its **Editor**: the full form with every detail, as in older versions.
 - **Table**, in the place's pill, shows every thing in the place as a row (Pokémon, moves, items). See *Tables* below.
 
 Some work needs the whole window: painting a map, drawing a picture, editing text or music. These open on a **workbench**. It is a large sheet with its tools on a tray at the top, the work in the middle, and cards on the side. The button at the top of the sheet, with the name of the place you came from, or <kbd>Esc</kbd>, takes you back.
@@ -253,6 +253,7 @@ Every change you make is a **step** in History, like the History panel of a phot
 - **A new edit after going back deletes the grey steps**, as in a photo editor. The panel warns you first. To keep them, go back to now and make a snapshot.
 - **Snapshots:** **New snapshot** gives the current moment a name, for example *Before the gyms*. Click a snapshot to go back to it. **The game as you opened it** is always at the top.
 - **Only here:** the buttons at the top of the panel show the steps of every place, or **only** the place you are in. On a Pokémon or trainer board, **History of this Pokémon** (or of this trainer) shows only its own steps.
+- **Width:** drag the panel's edge to make it narrower or wider. Double-click the edge for the usual width. Boards and workbenches make room for the panel, so nothing hides under it.
 - **Where History is kept:**
   - next to the ROM (`<name>.gba.history`);
   - in a project (`history.json`);
@@ -791,7 +792,7 @@ Scenes work in FireRed and in Emerald.
 
 # Pokémon
 
-**Cast › Pokémon** opens on the **board** of one Pokémon.
+**Cast › Pokémon** opens on the board of **all Pokémon** (see *All Pokémon* below). Click one to open its own **board**.
 
 ![The board of a Pokémon](img/en/pokemon.png)
 
@@ -820,7 +821,7 @@ Under the name, **▶ Test in battle** starts a battle with this Pokémon. **His
 
 ## All Pokémon
 
-The ladder's **All Pokémon** step shows every Pokémon on one board, in families, by region (Kanto, Johto, Hoenn).
+The place opens here, and the ladder's **All Pokémon** step comes back here: every Pokémon on one board, in families, by region (Kanto, Johto, Hoenn).
 
 ![The board of all Pokémon](img/en/mon-all.png)
 

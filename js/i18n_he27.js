@@ -32,4 +32,6 @@ Object.assign(I18N.dicts.he, {
   'runs when var {v} = {n}': 'רץ כשהמשתנה {v} = {n}', 'World view (all connected maps)': 'תצוגת עולם (כל המפות המחוברות)',
   // the new-map form of the world view: the name a new map gets when none is typed
   'Name in the game': 'שם במשחק', 'NEW TOWN': 'עיר חדשה', 'NEW ROUTE': 'דרך חדשה',
+  // the edge of the History / Check panel
+  'Drag to make it wider or narrower · double-click: the usual width': 'גררו כדי להרחיב או לצמצם · לחיצה כפולה: הרוחב הרגיל',
 });

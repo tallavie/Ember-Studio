@@ -372,7 +372,7 @@ python editor/ember/app.py         # the same window as the EXE (pip install pyw
 <ul>
 <li><strong>Change things on the cards.</strong> Click a number and type, or pick a name from a menu. Lines join each card to what it belongs to.</li>
 <li><strong>Move around.</strong> Drag the empty board to move it, and use the mouse wheel to zoom.</li>
-<li><strong>The ladder</strong> at the bottom moves in and out, for example <em>Game · All Pokémon · Family · Editor</em>. You can go from the whole game, to all things of one kind, to one of them, and then to its <strong>Editor</strong>: the full form with every detail, as in older versions.</li>
+<li><strong>The ladder</strong>, the orange bar in the middle at the bottom, moves in and out, for example <em>Game · All Pokémon · Family · Editor</em>. You can go from the whole game, to all things of one kind, to one of them, and then to its <strong>Editor</strong>: the full form with every detail, as in older versions.</li>
 <li><strong>Table</strong>, in the place's pill, shows every thing in the place as a row (Pokémon, moves, items). See <em>Tables</em> below.</li>
 </ul>
 <p>Some work needs the whole window: painting a map, drawing a picture, editing text or music. These open on a <strong>workbench</strong>. It is a large sheet with its tools on a tray at the top, the work in the middle, and cards on the side. The button at the top of the sheet, with the name of the place you came from, or <kbd>Esc</kbd>, takes you back.</p>
@@ -470,6 +470,7 @@ python editor/ember/app.py         # the same window as the EXE (pip install pyw
 <li><strong>A new edit after going back deletes the grey steps</strong>, as in a photo editor. The panel warns you first. To keep them, go back to now and make a snapshot.</li>
 <li><strong>Snapshots:</strong> <strong>New snapshot</strong> gives the current moment a name, for example <em>Before the gyms</em>. Click a snapshot to go back to it. <strong>The game as you opened it</strong> is always at the top.</li>
 <li><strong>Only here:</strong> the buttons at the top of the panel show the steps of every place, or <strong>only</strong> the place you are in. On a Pokémon or trainer board, <strong>History of this Pokémon</strong> (or of this trainer) shows only its own steps.</li>
+<li><strong>Width:</strong> drag the panel's edge to make it narrower or wider. Double-click the edge for the usual width. Boards and workbenches make room for the panel, so nothing hides under it.</li>
 <li><strong>Where History is kept:</strong><ul>
 <li>next to the ROM (<code>&lt;name&gt;.gba.history</code>);</li>
 <li>in a project (<code>history.json</code>);</li>
@@ -1063,7 +1064,7 @@ python editor/ember/app.py         # the same window as the EXE (pip install pyw
 <p><strong>🎮 Play in the game</strong> (in the editor and in the step) puts the story into the game and starts it right before the scene. Text the editor writes for you, such as a template's lines, is in Hebrew only when your game shows Hebrew.</p>
 <p>Scenes work in FireRed and in Emerald.</p>
 <h1 id="pokémon">Pokémon</h1>
-<p><strong>Cast › Pokémon</strong> opens on the <strong>board</strong> of one Pokémon.</p>
+<p><strong>Cast › Pokémon</strong> opens on the board of <strong>all Pokémon</strong> (see <em>All Pokémon</em> below). Click one to open its own <strong>board</strong>.</p>
 <figure><img src="img/en/pokemon.png" alt="The board of a Pokémon"><figcaption>The board of a Pokémon</figcaption></figure>
 <p><strong>In the middle</strong> are its picture, name, number and types:</p>
 <ul>
@@ -1088,7 +1089,7 @@ python editor/ember/app.py         # the same window as the EXE (pip install pyw
 <p>Under the name, <strong>▶ Test in battle</strong> starts a battle with this Pokémon. <strong>History of this Pokémon</strong> shows only its own steps in History.</p>
 <p><strong>Warnings next to their cause.</strong> A change of yours can cause a problem, for example a Pokémon that learns five moves at level 1. Then a warning appears on the card where the problem is, and <strong>Check</strong> lists it too. Odd things that the original game already had are only notes: <em>the game came like this</em>.</p>
 <h2 id="all-pokémon">All Pokémon</h2>
-<p>The ladder's <strong>All Pokémon</strong> step shows every Pokémon on one board, in families, by region (Kanto, Johto, Hoenn).</p>
+<p>The place opens here, and the ladder's <strong>All Pokémon</strong> step comes back here: every Pokémon on one board, in families, by region (Kanto, Johto, Hoenn).</p>
 <figure><img src="img/en/mon-all.png" alt="The board of all Pokémon"><figcaption>The board of all Pokémon</figcaption></figure>
 <ul>
 <li><strong>Hold the mouse over a family</strong> to see its evolution tree with pictures. Click a Pokémon to open its board.</li>

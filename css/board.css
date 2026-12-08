@@ -3,7 +3,7 @@
 .bd-host { position: relative; }
 .bd-view { position: fixed; inset: 0; z-index: 1; overflow: hidden; cursor: grab; touch-action: none; outline: none;
   background: var(--canvas) radial-gradient(circle, var(--dot) 1px, transparent 1.3px) 0 0 / 24px 24px; }
-body.fr-with-side .bd-view { inset-inline-end: 388px; }
+body.fr-with-side .bd-view { inset-inline-end: var(--side-room); }
 .bd-view.panning { cursor: grabbing; }
 .bd-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 .bd-world > * { position: absolute; }
@@ -167,21 +167,27 @@ html[dir=rtl] .bd-ar svg { transform: scaleX(-1); }
 .bd-pic:hover { color: var(--ink); background: none; }
 .bd-pic canvas { image-rendering: pixelated; }
 
-/* the zoom ladder, bottom end corner; notes rise above it */
+/* the zoom ladder: bottom middle of what you see, in the accent colour so it is found (owner, 2026-12-08); it keeps
+   clear of the Guide pill in a narrow window; notes and the bulk bar of a table rise above it */
 body:has(.bd-ladder) #toasts { bottom: 66px; }
+body:has(.bd-ladder-fixed) .dt-bulk { bottom: 72px; }
+body { --room-now: 0px; }
+body.fr-with-side { --room-now: var(--side-room); }
 .fr-side .fr-seg:has(> :nth-child(3)) button { padding: 0 7px; font-size: 12px; white-space: nowrap; }
 .fr-side .fr-seg:has(> :nth-child(3)) .nav-ic { display: none; }
-.bd-ladder { position: absolute; bottom: 16px; inset-inline-end: 16px; z-index: 5; height: 40px; border-radius: 14px; background: rgba(29,32,35,.96);
-  box-shadow: 0 0 0 1px var(--edge), 0 10px 30px rgba(0,0,0,.35); display: flex; align-items: center; padding: 0 5px; gap: 2px; font-size: 13px; cursor: default; }
-.bd-ladder-fixed .bd-ladder { position: fixed; z-index: 40; }
-body.fr-with-side .bd-ladder-fixed .bd-ladder { inset-inline-end: 388px; }
-.bd-ladder button { height: 30px; min-width: 0; border-radius: 9px; padding: 0 10px; color: var(--ink3); background: none; border: 0; font: inherit; }
-.bd-ladder button:hover:not(:disabled) { background: #25292D; color: var(--ink); }
+.bd-ladder { position: absolute; bottom: 16px; left: max(50%, 420px); transform: translateX(-50%); z-index: 5; height: 44px; border-radius: 15px; background: #2B1D13;
+  box-shadow: 0 0 0 1.5px rgba(var(--acc-rgb), .8), 0 0 24px rgba(var(--acc-rgb), .18), 0 10px 30px rgba(0,0,0,.45); display: flex; align-items: center; padding: 0 6px; gap: 2px; font-size: 13.5px; cursor: default; white-space: nowrap; }
+html[dir=rtl] .bd-ladder { left: min(50%, calc(100% - 420px)); }
+.bd-ladder-fixed .bd-ladder { position: fixed; z-index: 40; left: max(calc((100vw - var(--room-now)) / 2), 420px); }
+html[dir=rtl] .bd-ladder-fixed .bd-ladder { left: min(calc(var(--room-now) + (100vw - var(--room-now)) / 2), calc(100vw - 420px)); }
+body.fr-wb .bd-ladder-fixed { display: none; }   /* a workbench has its own bar and Back; the place's ladder under it would name the wrong stop */
+.bd-ladder button { height: 32px; min-width: 0; border-radius: 10px; padding: 0 11px; color: #E9D3C2; background: none; border: 0; font: inherit; }
+.bd-ladder button:hover:not(:disabled) { background: rgba(var(--acc-rgb), .24); color: #fff; }
 .bd-ladder button:disabled { opacity: 1; cursor: default; }
-.bd-ladder .bd-step.on { background: var(--on); color: var(--ink); font-weight: 600; }
+.bd-ladder .bd-step.on { background: var(--acc); color: #fff; font-weight: 600; }
 .bd-ladder .bd-step.off { opacity: .45; }
-.bd-ladder .bd-pm { width: 30px; padding: 0; font-size: 16px; color: var(--ink2); }
-.bd-ladder .bd-dash { width: 10px; height: 1px; background: var(--wire); flex: none; }
+.bd-ladder .bd-pm { width: 32px; padding: 0; font-size: 17px; color: var(--acc); }
+.bd-ladder .bd-dash { width: 10px; height: 1.5px; background: rgba(var(--acc-rgb), .55); flex: none; }
 
 /* a menu under a value (types, abilities, moves) and the Find list */
 .bd-menu { inset: auto; width: 264px; max-height: 380px; display: flex; flex-direction: column; padding: 6px; }

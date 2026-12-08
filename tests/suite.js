@@ -260,7 +260,39 @@ const TestSuite = (() => {
       assert(!w.trim(), w);
     });
     const click = async (tab, label, ms = 500) => { App.show(tab); await wait(300); const b = [...document.querySelectorAll('button')].find(x => x.textContent.includes(T(label))); assert(b, 'no button ' + label); b.click(); await wait(ms); };
-    await test('pokemon: starters & gifts', () => click('pokemon', '🎁 Starters & gift Pokémon'));
+    await test('pokemon: the place opens on all of them; Starters & gifts from ⋯, Board goes back', async () => {
+      PokemonTab.select(6); App.show('home'); await wait(200);
+      $('.gb-place[data-tab=pokemon]').click(); await wait(400);
+      assert($('.bd-all') && PokemonTab.sel === null, 'the Game board opens all of them');
+      PokemonTab.select(6); App.show('pokemon'); await wait(300);
+      assert($('.bd-node') && PokemonTab.sel === 6, 'a link still opens one');
+      $('#nav [data-tab=pokemon]').click(); await wait(400);
+      assert($('.bd-all'), 'the areas pill opens all of them');
+      $$('#ctxpill button').find(x => x.textContent.trim() === '⋯').click(); await wait(100);
+      const b = $$('button').find(x => x.textContent.includes(T('Starters & gift Pokémon'))); assert(b, 'no Starters & gift Pokémon under ⋯'); b.click(); await wait(500);
+      assert($('.cols.mon2') && !$('#ctxpill [data-view=card].on') && $('.bd-ladder-fixed'), 'the place: Board not lit, a ladder');
+      $('#ctxpill [data-view=card]').click(); await wait(400);
+      assert($('.bd-all'), 'Board goes back to all of them');
+      App.show('home');
+    });
+    await test('History panel: a workbench and a board make room for it, the ladder sits in the middle of what is left; its edge drags, double-click gives the usual width', async () => {
+      const rtl = getComputedStyle(document.body).direction === 'rtl', side = () => $('#sidepanel').getBoundingClientRect();
+      const beside = el => { const r = el.getBoundingClientRect(); return rtl ? r.left >= side().right - 1 : r.right <= side().left + 1; };
+      try {
+        App.show('music'); for (let i = 0; i < 50 && !$('.wb'); i++) await wait(100);
+        Frame.openSide('history'); await wait(200);
+        assert($('.wb') && beside($('.wb')), 'the workbench is beside the panel');
+        TrainersTab.select(89); App.show('trainers'); await wait(400);
+        const v = $('.bd-view').getBoundingClientRect(), l = $('.bd-ladder').getBoundingClientRect();
+        assert(beside($('.bd-view')) && Math.abs((l.left + l.right) / 2 - (v.left + v.right) / 2) < 3, 'the board beside it, its ladder in the middle');
+        const g = $('#sidepanel .sp-grip'), gr = g.getBoundingClientRect(), y = gr.top + 100, x0 = gr.left + 3, x1 = x0 + (rtl ? -60 : 60);
+        const pe = (type, x) => g.dispatchEvent(new PointerEvent(type, { bubbles: true, clientX: x, clientY: y, pointerId: 7, button: 0, isPrimary: true }));
+        pe('pointerdown', x0); pe('pointermove', x1); pe('pointerup', x1); await wait(150);
+        assert(Math.abs(side().width - 296) <= 1 && beside($('.bd-view')), 'narrower: ' + side().width);
+        g.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })); await wait(150);
+        assert(Math.abs(side().width - 356) <= 1 && !localStorage.getItem('ember-side-w'), 'double-click: ' + side().width);
+      } finally { Frame.closeSide(); try { localStorage.removeItem('ember-side-w'); } catch (e) { /* */ } App.show('home'); }
+    });
     await test('items: shops', () => click('items', 'Shops'));
     await test('moves: TMs & tutors', () => click('moves', 'TMs, HMs & tutors'));
     await test('graphics: characters & title', () => click('graphics', '🧍 Characters & title screen'));

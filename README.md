@@ -8,7 +8,7 @@ It started as a Hebrew translation editor, and right-to-left text and Hebrew let
 - 🌐 **Website:** [tallavie.github.io/Ember-Studio](https://tallavie.github.io/Ember-Studio/): what it does, animated examples, pictures and the guides.
 - ⬇ **Download for Windows** (one file, nothing to install):
   - **Stable 0.5.0:** [EmberStudio-0.5.0.exe](https://github.com/tallavie/Ember-Studio/releases/download/v0.5.0/EmberStudio-0.5.0.exe), tested and steady.
-  - **Beta 0.6.1:** [EmberStudio-0.6.1-beta.exe](https://github.com/tallavie/Ember-Studio/releases/download/v0.6.1-beta/EmberStudio-0.6.1-beta.exe), the newest tools (stamps, a new Pokémon from one picture, the pixel editor, and the Maps screen with floating tool windows). It may still have bugs, so keep a copy of your ROM.
+  - **Beta 0.7.0:** [EmberStudio-0.7.0-beta.exe](https://github.com/tallavie/Ember-Studio/releases/download/v0.7.0-beta/EmberStudio-0.7.0-beta.exe), a new look: the whole game on one board, History with snapshots, tables that change many rows at once, and workbenches for maps, pictures, text and music. It may still have bugs, so keep a copy of your ROM.
   - Every version and its notes: [Releases](https://github.com/tallavie/Ember-Studio/releases).
 - ▶ **Try it in your browser:** [Stable](https://tallavie.github.io/Ember-Studio/app/) or [Beta](https://tallavie.github.io/Ember-Studio/beta/). Open your own ROM; it stays on your computer.
 

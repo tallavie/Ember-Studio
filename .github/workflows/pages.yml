@@ -1,7 +1,7 @@
 # Publishes the website in site/ to GitHub Pages whenever it changes on main, with the editor itself in it
 # (the online version: ROM files only, the emulator through coi-sw.js):
 #   site/app/  - the stable version (the tag in STABLE)
-#   site/beta/ - the beta: the editor as it is on main
+#   site/beta/ - the beta (the tag in BETA)
 name: Website
 
 on:
@@ -33,11 +33,11 @@ jobs:
       - name: The stable editor in site/app, the beta in site/beta
         env:
           STABLE: v0.5.0
+          BETA: v0.7.0-beta
         run: |
-          mkdir -p site/app site/beta/docs
+          mkdir -p site/app site/beta
           git archive "$STABLE" index.html coi-sw.js css js lib data ':(glob)docs/*.pdf' | tar -x -C site/app
-          cp -r index.html coi-sw.js css js lib data site/beta/
-          cp docs/*.pdf site/beta/docs/
+          git archive "$BETA" index.html coi-sw.js css js lib data ':(glob)docs/*.pdf' | tar -x -C site/beta
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site

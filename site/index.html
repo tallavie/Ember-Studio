@@ -85,6 +85,8 @@ header .pick .menu, .pick.right .menu { left: auto; right: 0; transform: none; }
 .pick .menu a:hover::before, .pick .menu a:focus-visible::before { visibility: visible; }
 .pick .menu b { display: block; font: 17px var(--text); }
 .pick .menu span.d { display: block; color: var(--ink-2); font-size: 13px; line-height: 1.45; white-space: normal; }
+.pick.older .menu { max-height: min(430px, 62vh); overflow-y: auto; }
+.pick.older .menu a.all { margin-top: 6px; border-top: 2px dashed var(--sel); border-radius: 0 0 4px 4px; }
 .tag { flex: none; font: 12px var(--text); letter-spacing: .03em; text-transform: uppercase; padding: 2px 8px; border-radius: 3px; margin-top: 2px; }
 .tag.stable { background: var(--ok); color: #fff; }
 .tag.beta { background: var(--ember); color: #1b1f3b; }
@@ -187,6 +189,7 @@ footer a { color: var(--muted); text-decoration: underline; }
     <details class="pick"><summary class="btn primary big">Download for Windows <span class="caret">▼</span></summary><div class="menu"><a class="dl-stable" href="https://github.com/tallavie/Ember-Studio/releases/latest"><span class="tag stable">Stable</span><span><b>Ember Studio <span class="v-stable">0.5.1</span></b><span class="d">Tested and steady. The one to use for your main project.</span></span></a><a class="dl-beta" href="https://github.com/tallavie/Ember-Studio/releases/tag/v0.7.2-beta"><span class="tag beta">Beta</span><span><b>Ember Studio <span class="v-beta">0.7.2</span> Beta</b><span class="d">A new look: the whole game on one board, History with snapshots, tables and workbenches. It may still have bugs, so keep a copy of your ROM.</span></span></a></div></details>
     <details class="pick"><summary class="btn big" title="The editor in your browser: open your own ROM, it stays on your computer">Try it in your browser <span class="caret">▼</span></summary><div class="menu"><a href="app/"><span class="tag stable">Stable</span><span><b>Open <span class="v-stable">0.5.1</span> in the browser</b><span class="d">Tested and steady.</span></span></a><a href="beta/"><span class="tag beta">Beta</span><span><b>Open <span class="v-beta">0.7.2</span> Beta in the browser</b><span class="d">The newest tools, which may still have bugs. It keeps its own autosave.</span></span></a></div></details>
     <a class="btn big" href="https://github.com/tallavie/Ember-Studio">View the source</a>
+    <details class="pick older"><summary class="btn big" title="Download an earlier version of Ember Studio">Older versions <span class="caret">▼</span></summary><div class="menu" id="older"><a class="all" href="https://github.com/tallavie/Ember-Studio/releases"><span><b>Every version and its notes</b><span class="d">The Releases page on GitHub.</span></span></a></div></details>
   </div>
   <div class="meta"><span>Stable <b class="v-stable">0.5.1</b></span><span>Beta <b class="v-beta">0.7.2</b></span><span>One file · nothing to install</span><span>Windows 10 / 11</span><span id="dlcount-line" hidden><b id="dlcount-small"></b> <span id="dlword">downloads</span></span></div>
   <div class="window"><div class="bar">World view: every map of the game, together</div><img src="img/world.jpg" alt="The world view of Ember Studio: all the connected maps of the game together" width="1400" height="875"></div>
@@ -384,6 +387,13 @@ fetch(`https://api.github.com/repos/${REPO}/releases`).then(r => r.ok ? r.json()
     const exe = r.assets.find(a => /\.exe$/i.test(a.name));
     if (exe) document.querySelectorAll('a.dl-' + k).forEach(a => { a.href = exe.browser_download_url; });
   }
+  // Older versions: every other release, newest first, each straight to its EXE (download only, no browser version)
+  const when = r => new Date(r.published_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  document.getElementById('older').insertAdjacentHTML('afterbegin', live.filter(r => r !== stable && r !== beta).map(r => {
+    const exe = r.assets.find(a => /\.exe$/i.test(a.name)), k = r.prerelease ? 'beta' : 'stable';
+    return `<a href="${esc(exe ? exe.browser_download_url : r.html_url)}"><span class="tag ${k}">${k}</span><span><b>Ember Studio ${esc(ver(r))}${r.prerelease ? ' Beta' : ''}</b>` +
+      `<span class="d">${when(r)}${exe ? ' · ' + Math.round(exe.size / 1048576) + ' MB' : ''}</span></span></a>`;
+  }).join(''));
   document.getElementById('notes').innerHTML = rels.map(r =>
     `<h3>${esc(r.name || r.tag_name)}${r.prerelease ? ' <span class="tag beta">Beta</span>' : ''}<small>${new Date(r.published_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</small></h3>` +
     md((r.body || '').replace(/^[\s\S]*?(?=^### )/m, '').split(/^### Guides/m)[0])).join('');

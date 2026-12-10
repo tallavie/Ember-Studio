@@ -243,6 +243,27 @@ const TestSuite = (() => {
       MapsTab.api.open(3, 0); await wait(200); MapsTab.api.setMode('coll'); await wait(200); MapsTab.api.setMode('events'); await wait(200);
       MapsTab.api.openWorld(); await wait(1500); MapsTab.api.openTiles(3, 0); await wait(400);
     });
+    await test('blocks: wild Pokémon on a block is its own field in FireRed, not the behaviour', async () => {
+      if (G().isEmerald) return 'FireRed only';
+      MapsTab.api.openTiles(3, 5); await wait(400);                     // Vermilion City: its sand is block 0x115 (shared tileset)
+      const ao = TilesetTab._block(0x115); await wait(300); const orig = R().r32(ao) >>> 0;
+      const sels = () => [...document.querySelectorAll('.ts-mid .ts-sec select')], wildSel = () => document.querySelector('select.ts-wild');
+      const set = async (s, v) => { s.value = String(v); s.dispatchEvent(new Event('change')); await wait(300); };
+      try {
+        assert((orig & 0x1FF) === 0x21 && ((orig >>> 24) & 7) === 0, 'Vermilion sand: behaviour 0x21, no wild Pokémon: ' + orig.toString(16));
+        assert(wildSel() && wildSel().value === '0', 'the wild Pokémon field shows none');
+        assert(sels()[0].selectedOptions[0].textContent.includes(T('Sand')), 'the behaviour is named Sand');
+        await set(wildSel(), 1);
+        let a = R().r32(ao) >>> 0;
+        assert(((a >>> 24) & 7) === 1 && (a & ~0x07000000) >>> 0 === (orig & ~0x07000000) >>> 0, 'land: only bits 24-26 change: ' + a.toString(16));
+        await set(wildSel(), 0); await set(sels()[0], 0x02);           // tall grass on a block without wild Pokémon turns on the land list
+        a = R().r32(ao) >>> 0;
+        assert((a & 0x1FF) === 2 && ((a >>> 24) & 7) === 1, 'tall grass brings the land list: ' + a.toString(16));
+        await set(sels()[0], 0x21); a = R().r32(ao) >>> 0;
+        assert((a & 0x1FF) === 0x21 && ((a >>> 24) & 7) === 1, 'back to sand keeps the list the user has: ' + a.toString(16));
+      } finally { R().w32(ao, orig); TilesetTab._block(1); }
+      return 'ok';
+    });
     await test('maps: the world view is the maps screen, its map list opens inside maps on their own and the world again', async () => {
       MapsTab.api.openWorld(); await wait(1200);           // (the test before ends on Blocks & tiles)
       assert(document.querySelector('.wv-maplist') && document.querySelectorAll('#main > .tabs button').length === 2, 'the world view with its map list, no map editor tab');

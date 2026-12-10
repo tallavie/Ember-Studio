@@ -32,8 +32,8 @@ jobs:
       - uses: actions/configure-pages@v5
       - name: The stable editor in site/app, the beta in site/beta
         env:
-          STABLE: v0.5.1
-          BETA: v0.7.2-beta
+          STABLE: v0.5.2
+          BETA: v0.7.3-beta
         run: |
           mkdir -p site/app site/beta
           git archive "$STABLE" index.html coi-sw.js css js lib data ':(glob)docs/*.pdf' | tar -x -C site/app

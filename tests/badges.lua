@@ -1,13 +1,18 @@
 -- The gym badges of "Play from here" in the real game (mGBA). run_all.py puts the ROM's settings in P above this text:
---   P = { out, game = 'fr' | 'em', mode = 'surf' | 'obey', badges = 1 (all) | 0 (none), g, n, x, y, face,
---         sb1, sb2, objs, badge (the first badge flag), flags (their place in save block 1), party, inBattle, mons,
---         script, loafLo, loafHi, avatar }   (RAM addresses from the pret symbol files)
+--   P = { out, game = 'fr' | 'em', mode = 'surf' | 'obey' | 'own', badges = 1 (all) | 0 (none), g, n, x, y, face,
+--         sb1, sb2, objs, badge (the first badge flag), flags (their place in save block 1), vars (the same for the
+--         variables), party, inBattle, mons, script, loafLo, loafHi, avatar, state (own) }   (RAM addresses from the pret symbol files)
 -- The test ROM (Emu.testRom(Emu.playSpec(...)) in tests/suite.js) gives the team, sets the badges chosen in 🏅 and
 -- warps to (g.n, x, y) after the intro. As in Play from here (ember/tools.py, START_LUA) the player is then called
 -- TEST. This script reads the eight badge flags from the save block, then
 --   surf: faces the water and keeps pressing A: with the badges the player must be surfing, without them not;
 --   obey: in the wild battle that starts on the map (a level 100 Pokémon that knows only Splash, against a level 2
---         one) it picks Splash every turn and counts the turns the game runs a "won't obey" battle script.
+--         one) it picks Splash every turn and counts the turns the game runs a "won't obey" battle script. The battle
+--         began before the rename, so the team keeps the intro's trainer name: for the game it is another trainer's
+--         Pokémon (traded), the kind the badges are about;
+--   own:  goes on from the save state of the real Play from here start (run_all.py runs tools.startstate first), where
+--         the team was given the player's name TEST too; it starts the battle by setting the variable: with no badges
+--         the team must obey every turn, as the player's own Pokémon do.
 local K = C.GBA_KEY
 local LOG = io.open(P.out .. ".txt", "w")
 local function L(s) LOG:write(s .. "\n") LOG:flush() end
@@ -40,6 +45,11 @@ callbacks:add("frame", function()
   if f > 60 * 60 * 8 then finish(false, "timeout in " .. state) end
   local g, m, x, y = loc()
   if f % 600 == 0 then L(string.format("f=%d %s map=%d.%d pos=%d,%d", f, state, g, m, x, y)) end
+  if state == "intro" and P.mode == "own" then
+    if not emu:loadStateFile(P.state) then finish(false, "the save state did not load") end   -- at the first frame this script sees (about 30)
+    state = "loading" return
+  end
+  if state == "loading" then go("loaded") return end                 -- count from the state's own frames
   if state == "intro" then
     -- obey: the battle starts as the map loads, before the player stands anywhere, so wait for the battle (the map
     -- alone is not enough: Emerald's Petalburg City is 0.0, as an empty save block reads before the game starts)
@@ -48,7 +58,21 @@ callbacks:add("frame", function()
     return
   end
   local d = f - t0
-  if state == "arrived" then
+  if state == "loaded" then
+    if d == 30 then
+      local s2, s1 = ptr(P.sb2), ptr(P.sb1)
+      if not s2 or not s1 then finish(false, "no save block after loading the state") end
+      local who, ot, id, otid = bytes(s2, 7), bytes(P.party + 0x14, 7), bytes(s2 + 0x0A, 4), bytes(P.party + 4, 4)
+      L(string.format("at %d.%d (%d,%d): player %s, trainer id %s; party 1: OT name %s, OT id %s, level %d", g, m, x, y, who, id, ot, otid, emu:read8(P.party + 0x54)))
+      local b = badgeBits()
+      L("badge flags 1-8 in save block 1: " .. b)
+      if who ~= "CE BF CD CE FF FF FF" then finish(false, "the player is not called TEST") end
+      if ot ~= who or otid ~= id then finish(false, "the test team still has another trainer's name or id") end
+      if b ~= "00000000" then finish(false, "the badge flags are " .. b .. ", not 00000000") end
+      emu:write16(s1 + P.vars + (0x40FC - 0x4000) * 2, 1)             -- the map's frame script starts the wild battle
+      go("battle")
+    end
+  elseif state == "arrived" then
     if d == 30 then
       local s2 = ptr(P.sb2)
       local before = bytes(s2, 8)
@@ -86,7 +110,8 @@ callbacks:add("frame", function()
       inLoaf = loaf
       if turns >= 8 then
         L(string.format("%d turns: Splash used %d times; the game went into a won't-obey script %d times", turns, used, disobey))
-        if P.badges == 1 then finish(disobey == 0 and used >= turns - 1, disobey == 0 and "with the badges it obeys every turn" or "it did not obey, with all badges")
+        if P.mode == "own" then finish(disobey == 0 and used >= turns - 1, disobey == 0 and "without badges the test team obeys every turn (its trainer is the player)" or "the test team did not obey: the game takes it for another trainer's")
+        elseif P.badges == 1 then finish(disobey == 0 and used >= turns - 1, disobey == 0 and "with the badges it obeys every turn" or "it did not obey, with all badges")
         else finish(disobey > 0, disobey > 0 and "without badges it does not obey" or "it obeyed every turn without badges") end
       end
     end

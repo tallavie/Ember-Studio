@@ -233,12 +233,14 @@ const TestSuite = (() => {
         for (const all of [true, false]) {
           const pt = JSON.parse(keepPt); pt.badges = Array(8).fill(all); Project.setData('playtest', pt);
           const V = 0x40FC, at = { g: mg, n: mn, x: s.x, y: s.y };
+          const battle = when => ({ team: [{ sp: 6, lvl: 100 }], moves: [[0, 0, 150], [0, 1, 0], [0, 2, 0], [0, 3, 0]], prepare: rr => {   // a wild battle once the variable is `when`
+            const a = new Script.Asm(); Script.C.lockall(a); Script.C.setvar(a, V, when + 1); Script.C.wildbattle(a, 19, 2); Script.C.releaseall(a); Script.C.end(a);
+            Script.addFrameScript(mg, mn, V, when, a.write().off);
+          } });
           const specs = {
             surf: Object.assign({ team: [{ sp: 6, lvl: 50 }], moves: [[0, 0, 57]] }, at),
-            obey: Object.assign({ team: [{ sp: 6, lvl: 100 }], moves: [[0, 0, 150], [0, 1, 0], [0, 2, 0], [0, 3, 0]], prepare: rr => {
-              const a = new Script.Asm(); Script.C.lockall(a); Script.C.setvar(a, V, 1); Script.C.wildbattle(a, 19, 2); Script.C.releaseall(a); Script.C.end(a);
-              Script.addFrameScript(mg, mn, V, 0, a.write().off);
-            } }, at) };
+            obey: Object.assign(battle(0), at) };             // at once, as the map loads: the team still has the intro's trainer name -> traded
+          if (!all) specs.own = Object.assign(battle(1), at);  // after the real Play from here start, when tests/badges.lua sets the variable
           for (const [mode, spec] of Object.entries(specs)) {
             const file = tag + '_' + mode + '_' + (all ? 'all' : 'none') + '.gba';
             await Host.writeFile(joinPath(out, 'badges', file), Emu.testRom(Emu.playSpec(spec)));

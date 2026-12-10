@@ -123,7 +123,7 @@ START_LUA = r'''
 local OUT = %s
 local TG, TN, TX, TY = %d, %d, %d, %d
 local K = C.GBA_KEY
-local SB1, OBJS, SB2 = %d, %d, %d
+local SB1, OBJS, SB2, PARTY = %d, %d, %d, %d
 local held, holdUntil, arrived = nil, 0, nil
 local LOG = io.open(OUT .. ".log", "w")
 local function loc()
@@ -142,6 +142,16 @@ callbacks:add("frame", function()
       if s2 >= 0x02000000 and s2 < 0x02040000 then
         local name = { 0xCE, 0xBF, 0xCD, 0xCE, 0xFF, 0xFF, 0xFF, 0xFF }
         for i = 1, 8 do emu:write8(s2 + i - 1, name[i]) end
+        -- the team was given under the intro's name: give it TEST too, or the game takes it for traded Pokemon (another
+        -- trainer: id AND name are compared) and above level 10 they would not obey without badges. Only the player's
+        -- own (same trainer id); the trainer name is not encrypted nor in the checksum (party: 100 bytes each, +0x13 bit 1 = there is a Pokemon)
+        for k = 0, PARTY ~= 0 and 5 or -1 do
+          local p, mine = PARTY + k * 100, true
+          for i = 0, 3 do if emu:read8(p + 4 + i) ~= emu:read8(s2 + 0x0A + i) then mine = false end end
+          if (emu:read8(p + 0x13) & 2) ~= 0 and mine then
+            for i = 0, 6 do emu:write8(p + 0x14 + i, name[i + 1]) end
+          end
+        end
       end
     end
     if f - arrived == 40 then emu:saveStateFile(OUT, 1) os.exit(0) end
@@ -167,7 +177,7 @@ def startstate(rom, g, n, x, y, mgba=None, ram=None):
     if not exe: raise RuntimeError('mGBA not found')
     d = temp_dir(); state = os.path.join(d, 'play_%d.ss1' % int(time.time() * 1000)); lua = os.path.join(d, 'start.lua')
     ram = ram or {'sb1': 0x03005008, 'objs': 0x02036E38}             # FireRed: gSaveBlock1Ptr, gObjectEvents
-    open(lua, 'w').write(START_LUA % (json.dumps(state.replace(os.sep, '/')), g, n, x, y, int(ram['sb1']), int(ram['objs']), int(ram.get('sb2') or 0)))
+    open(lua, 'w').write(START_LUA % (json.dumps(state.replace(os.sep, '/')), g, n, x, y, int(ram['sb1']), int(ram['objs']), int(ram.get('sb2') or 0), int(ram.get('party') or 0)))
     run_mgba(exe, lua, rom, 90)
     if os.path.isfile(state): to_state_version(state, 10)
     if not os.path.isfile(state):

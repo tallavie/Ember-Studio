@@ -1,10 +1,12 @@
 # Ember Studio tests (--only game replays the story-step ROMs of the last run). Needs Microsoft Edge, websocket-client (pip), mGBA (tools/mgba_nightly or the EXE's copy) and your
 # own Pokémon FireRed (US) v1.1 ROM.
-#   python tests/run_all.py [--rom FireRed.gba] [--only browser|steps|kl] [--lang en|he|both]
+#   python tests/run_all.py [--rom FireRed.gba] [--only browser|steps|badges|kl] [--lang en|he|both]
 # 1. browser: tests/suite.js in a headless Edge - every tab, the game check, blocks, objects, the story and its undo,
 #    a game made with the wizard (save / reopen / build), in English and in Hebrew.
 # 2. steps: every step of the test game's story, up to the first gym leader, played in mGBA at full speed
 #    (tests/step.lua): the step must move the story on.
+#    badges (also alone: --only badges): the gym badges of Play from here in mGBA (tests/badges.lua), FireRed and
+#    Emerald: with all of them a level 100 Pokémon of another trainer obeys and Surf works, with none it does not.
 # 3. exe: dist/EmberStudio.exe --selftest (when it is there).
 # 4. kl: the Kachol-Lavan example project (../projects/KacholLavan) builds to the same bytes as KL_EXPECT, when both are there.
 # Writes tests/out/report.md and exits with 1 when something failed.
@@ -75,6 +77,43 @@ def play_steps(steps):
     return rows
 
 
+# where each game keeps what tests/badges.lua reads (pret symbol files: pokefirered rev1, pokeemerald): the flags in
+# save block 1, gPlayerParty, gMain.inBattle, gBattleMons, gBattlescriptCurrInstr, the "won't obey" battle scripts
+# (BattleScript_IgnoresWhileAsleep up to the end of BattleScript_IgnoresAndHitsItself) and gPlayerAvatar
+BADGE_RAM = {
+    'fr': {'flags': 0xEE0, 'party': 0x02024284, 'inBattle': 0x030030F0 + 0x439, 'mons': 0x02023BE4, 'script': 0x02023D74,
+           'loafLo': 0x081D954A, 'loafHi': 0x081D9596, 'avatar': 0x02037078},
+    'em': {'flags': 0x1270, 'party': 0x020244EC, 'inBattle': 0x030022C0 + 0x439, 'mons': 0x02024084, 'script': 0x02024214,
+           'loafLo': 0x082DB695, 'loafHi': 0x082DB6FB, 'avatar': 0x02037590},
+}
+
+
+def play_badges():
+    rows = []
+    exe = server.find_mgba()
+    if not exe: return [('badges', False, 0, 'mGBA not found')]
+    d = os.path.join(OUT, 'badges'); j = os.path.join(d, 'badges.json')
+    if not os.path.isfile(j): return [('badges', False, 0, 'no badge ROMs (the browser run makes them)')]
+    body = open(os.path.join(HERE, 'badges.lua'), encoding='utf8').read()
+    for sp in json.load(open(j, encoding='utf8'))['roms']:
+        name = sp['file'][:-4]
+        res = os.path.join(d, name).replace(os.sep, '/')
+        P = {'out': res, 'game': sp['game'], 'mode': sp['mode'], 'badges': sp['badges'], 'g': sp['g'], 'n': sp['n'], 'x': sp['x'], 'y': sp['y'], 'face': sp['face'],
+             'sb1': sp['ram']['sb1'], 'sb2': sp['ram']['sb2'], 'objs': sp['ram']['objs'], 'badge': sp['badgeFlag']}
+        P.update(BADGE_RAM[sp['game']])
+        lua = os.path.join(d, name + '.lua')
+        open(lua, 'w', encoding='utf8').write('P = ' + lua_table(P) + '\n' + body)
+        for f in (res + '.txt', res + '.png'):
+            if os.path.isfile(f): os.remove(f)
+        t0 = time.time()
+        tools.run_mgba(exe, lua, os.path.join(d, sp['file']), 300)
+        log = open(res + '.txt', encoding='utf8').read().strip().splitlines() if os.path.isfile(res + '.txt') else ['no log']
+        ok = bool(log) and log[-1].startswith('PASS')
+        rows.append(('[game] badges %s' % name, ok, int((time.time() - t0) * 1000), log[-1]))
+        print('  %s [game] badges %s  %s' % ('ok  ' if ok else 'FAIL', name, log[-1]))
+    return rows
+
+
 def lua_table(v):
     if isinstance(v, dict): return '{ ' + ', '.join('%s = %s' % (k, lua_table(x)) for k, x in v.items()) + ' }'
     if isinstance(v, (list, tuple)): return '{ ' + ', '.join(lua_table(x) for x in v) + ' }'
@@ -121,7 +160,7 @@ def main():
     if a.only == 'game':                                   # replay the step ROMs of the last run (quick)
         rows = play_steps([s for s in json.load(open(os.path.join(OUT, 'steps', 'steps.json')))['steps'] if not a.step or s['file'].startswith(a.step)])
         print('%d tests, %d failed' % (len(rows), len([r for r in rows if not r[1]]))); sys.exit(0)
-    for sub in ('qa_game_en', 'qa_game_he', 'steps'): shutil.rmtree(os.path.join(OUT, sub), ignore_errors=True)
+    for sub in ('qa_game_en', 'qa_game_he', 'steps', 'badges'): shutil.rmtree(os.path.join(OUT, sub), ignore_errors=True)
     os.makedirs(os.path.join(OUT, 'steps'), exist_ok=True)
     langs = ['en', 'he'] if a.lang == 'both' else [a.lang]
     rows, t0 = [], time.time()
@@ -130,6 +169,10 @@ def main():
         print('browser tests...'); r, steps = browser(rom, langs if a.only != 'steps' else ['en']); rows += r if a.only != 'steps' else []
     if a.only in (None, 'steps'):
         print('story steps in mGBA...'); rows += play_steps(steps) if steps else [('steps', False, 0, 'no step ROMs (the English browser run makes them)')]
+    if a.only == 'badges':                                 # the English browser tests (they make the badge ROMs), then mGBA
+        print('badge ROMs...'); rows += browser(rom, ['en'])[0]
+    if a.only in (None, 'badges'):
+        print('gym badges in mGBA...'); rows += play_badges()
     if a.only in (None, 'exe'):
         print('EmberStudio.exe...'); rows += exe(rom)
     if a.only in (None, 'kl'):

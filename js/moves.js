@@ -64,6 +64,14 @@ const MovesTab = (() => {
     fill();
     el.append(h('div', { class: 'cols it-cols' }, h('div', { class: 'panel tr-left' }, h('input', { type: 'search', placeholder: 'Search name, type or #…', value: query, oninput: e => { query = e.target.value; fill(); } }), listEl), card(sel)));
   }
+  // an HM: the gym badge the game asks for before the move can be used outside battle (one badge, not a number of
+  // gyms: see js/badges.js), as the eight badges with that one ticked
+  function hmBadge(m) {
+    const hm = Badges.hmOf(m), need = Badges.badgeFor(m); if (!hm || !need) return '';
+    return h('div', { class: 'mv-hmbadge' }, h('b', {}, '🏅 ' + T('The gym badge it needs outside battle')),
+      h('div', { class: 'bdg-list' }, ...Array.from({ length: 8 }, (_, k) => Badges.row(k, k + 1 === need))),
+      h('small', { class: 'muted' }, Tf('Only this badge counts, not how many gyms: {move} works outside battle once the player has badge {n}, whatever the other badges. In battle it always works.', { move: T(Badges.HM_NAMES[hm]), n: need })));
+  }
   function card(m) {
     const r = R(), it = info(m), rer = () => render(root), types = L().types;
     const num = (label, off, v, min, max, help) => h('label', { class: 'field' }, label, h('input', { type: 'number', value: v, min, max, style: { width: '80px' }, onchange: e => { r.w8(off, Math.max(min, Math.min(max, +e.target.value)) & 255); rer(); } }), help ? h('small', { class: 'muted' }, help) : '');
@@ -85,7 +93,9 @@ const MovesTab = (() => {
         h('label', { class: 'field' }, T('What it does'), effectSel),
         num(T('Chance of the extra effect %'), it.b + 5, it.chance, 0, 100),
         h('label', { class: 'field' }, T('Who it hits'), h('select', { onchange: e => { r.w8(it.b + 6, +e.target.value); rer(); } }, ...TARGETS.map(([v, l]) => h('option', { value: v, selected: v === it.target }, T(l)))))),
-      h('details', { class: 'hdr' }, h('summary', {}, T('Advanced')), h('div', { class: 'tr-ai' }, ...FLAGS.map((l, k) => h('label', {}, h('input', { type: 'checkbox', checked: !!(it.flags & (1 << k)), onchange: e => { r.w8(it.b + 8, (it.flags & ~(1 << k)) | (e.target.checked ? 1 << k : 0)); rer(); } }), ' ' + T(l))))),
+      h('details', { class: 'hdr', open: !!Badges.hmOf(m) }, h('summary', {}, T('Advanced')), h('div', { class: 'mv-adv' },
+        h('div', { class: 'tr-ai' }, ...FLAGS.map((l, k) => h('label', {}, h('input', { type: 'checkbox', checked: !!(it.flags & (1 << k)), onchange: e => { r.w8(it.b + 8, (it.flags & ~(1 << k)) | (e.target.checked ? 1 << k : 0)); rer(); } }), ' ' + T(l)))),
+        hmBadge(m))),
       MoveAnim.panel(m, rer),
       h('div', { class: 'tr-sec' }, h('h4', {}, T('Description')), it.desc >= 0 ? Objects.textBubble(it.desc, { commit: (l, fn) => { try { fn(); return true; } catch (x) { toast(x.message, 'err'); return false; } }, refresh: rer }) : h('p', { class: 'muted' }, '—')),
       h('div', { class: 'tr-sec' }, h('h4', {}, T('Who learns it')),

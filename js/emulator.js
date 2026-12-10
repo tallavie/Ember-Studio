@@ -1,6 +1,7 @@
 // The emulator inside the editor: mGBA compiled to WebAssembly (lib/mgba, MPL-2.0). A floating window plays a ROM
 // from memory; "Play from here" builds a test copy of the game that starts on the chosen map and spot (with a test
-// team and the story at a chosen step) and, through the backend, skips the intro with a save state.
+// team, the gym badges chosen in 🏅 and the story at a chosen step) and, through the backend, skips the intro with a
+// save state.
 'use strict';
 
 const Emu = (() => {
@@ -111,7 +112,7 @@ const Emu = (() => {
     if (!Host.ok) { toast(T('Play from here needs Ember Studio (the EXE or ember/server.py)'), 'err'); return; }
     App.busy(T('Preparing the game: running the intro at full speed…'));
     try {
-      const bytes = testRom(spec), tmp = Host.info.temp, rom = joinPath(tmp, 'play.gba');
+      const bytes = testRom(playSpec(spec)), tmp = Host.info.temp, rom = joinPath(tmp, 'play.gba');
       await Host.writeFile(rom, bytes);
       const res = await Host.json('POST', '/api/tools/startstate', { rom, g: spec.g, n: spec.n, x: spec.x, y: spec.y, ram: App.game.ram });
       const state = await Host.readFile(res.state);
@@ -147,5 +148,29 @@ const Emu = (() => {
     };
     draw(); document.body.append(back);
   }
-  return { run, playFrom, playNow, supported, testRom, team, teamDialog, _mod: () => mod };
+  // the gym badges the player has in "Play from here" (kept with the test team): 8 ticks, badge 1 first; none by default
+  function badges() { const b = playtest().badges || []; return Array.from({ length: 8 }, (_, k) => !!b[k]); }
+  // what "Play from here" builds its test ROM from: the spec with the flags of the chosen badges first, so a story
+  // step's own flags and clears (which come after them) still win
+  function playSpec(spec) {
+    const f = badges().map((on, k) => on ? App.game.badgeFlag + k : -1).filter(x => x >= 0);
+    return f.length ? Object.assign({}, spec, { flags: f.concat(spec.flags || []) }) : spec;
+  }
+  function badgesDialog() {
+    const pt = playtest(), back = h('div', { class: 'modal-back' });
+    const set = list => { pt.badges = list; Project.setData('playtest', pt); draw(); };
+    const draw = () => {
+      back.innerHTML = '';
+      const on = badges();
+      back.append(h('div', { class: 'panel modal bdg-dialog' }, h('h3', {}, '🏅 ' + T('Test badges')),
+        h('p', { class: 'muted' }, T('"Play from here" gives the player these gym badges (only in the test, not in the real game). Each HM works outside battle with its own badge (a Pokémon in the team must know the move), and badges make Pokémon of another trainer obey.')),
+        h('div', { class: 'row' }, h('button', { class: 'bdg-all', onclick: () => set(on.map(() => true)) }, T('All badges')),
+          h('button', { class: 'bdg-none', onclick: () => set(on.map(() => false)) }, T('No badges')),
+          h('span', { class: 'muted' }, Tf('{n} of 8', { n: on.filter(x => x).length }))),
+        h('div', { class: 'bdg-list' }, ...on.map((v, k) => Badges.row(k, v, c => { const l = badges(); l[k] = c; set(l); }, Badges.does(k)))),
+        h('div', { class: 'row ask-btns' }, h('button', { class: 'primary', onclick: () => back.remove() }, T('Close')))));
+    };
+    draw(); document.body.append(back);
+  }
+  return { run, playFrom, playNow, supported, testRom, team, teamDialog, badges, playSpec, badgesDialog, _mod: () => mod };
 })();

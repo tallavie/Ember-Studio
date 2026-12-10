@@ -72,6 +72,20 @@ const TestSuite = (() => {
     return null;
   }
   const objOf = (g, n, id) => events(g, n).obj.find(e => R().u8[e.off] === id);
+  // a free square on land (height 3) next to water one step lower (height 1, no wall), facing it: where Surf starts
+  function shore(g, n) {
+    const m = MapsTab.api.loadMap(g, n), r = R(), gm = G(), WATER = [0x10, 0x11, 0x12, 0x15];   // pond, two deep waters, ocean
+    const beh = id => {
+      const sec = id >= gm.primaryMetatiles, ts = sec ? m.sec : m.prim, a = r.ptr(ts.off + (gm.isEmerald ? 16 : 20)), k = sec ? id - gm.primaryMetatiles : id;
+      return a < 0 ? 0 : gm.isEmerald ? r.r16(a + k * 2) & 0xFF : r.r32(a + k * 4) & 0x1FF;
+    };
+    const at = (x, y) => r.r16(m.blocks + (y * m.w + x) * 2);
+    for (let y = 1; y < m.h - 1; y++) for (let x = 1; x < m.w - 1; x++) {
+      if (!free(g, n, x, y) || at(x, y) >> 12 !== 3 || WATER.includes(beh(at(x, y) & 0x3FF))) continue;
+      for (const [dir, dx, dy] of DIRS) { const v = at(x + dx, y + dy); if (WATER.includes(beh(v & 0x3FF)) && !((v >> 10) & 3) && v >> 12 === 1) return { x, y, face: dir }; }
+    }
+    return null;
+  }
 
   // a team that wins any early battle by pressing A: the strongest Pokémon whose first move (at level 100) is a plain hit
   function battleTeam() {
@@ -165,6 +179,92 @@ const TestSuite = (() => {
     await test('pokemon: starters & gifts', () => click('pokemon', '🎁 Starters & gift Pokémon'));
     await test('items: shops', () => click('items', 'Shops'));
     await test('moves: TMs & tutors', () => click('moves', 'TMs, HMs & tutors'));
+    {
+    const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)];
+    // the card of a move (this version's Moves tab also has the TMs view, which the test before opens)
+    const moveCard = async m => { MovesTab.select(m); App.show('moves'); await wait(60); const b = $$('.tabs button').find(x => x.textContent.includes('⚔')); if (b && !b.classList.contains('sel')) { b.click(); await wait(60); } };
+    // ---------- the gym badges (js/badges.js): the one an HM needs, 🏅 of Play from here, and both in the real game ----------
+    await test('moves: an HM shows the one gym badge it needs outside battle, ticked among the eight; other moves show none', async () => {
+      const want = { 148: 1, 15: 2, 19: 3, 70: 4, 57: 5, 249: 6, 127: 7 };   // pret pokefirered: Flash, Cut, Fly, Strength, Surf, Rock Smash, Waterfall
+      try {
+        for (const [m, n] of Object.entries(want)) {
+          await moveCard(+m);
+          const box = $('.mv-hmbadge'), rows = $$('.mv-hmbadge .bdg-row');
+          assert(box && box.closest('details').open, 'move ' + m + ': no badge list in an open Advanced');
+          const on = rows.map((r, k) => r.querySelector('input').checked ? k + 1 : 0).filter(x => x);
+          assert(rows.length === 8 && on.join() === String(n) && rows.every(r => r.querySelector('input').disabled), 'move ' + m + ': ticked ' + on + ', want ' + n);
+          assert(rows[n - 1].textContent.includes(Badges.name(n - 1)) && $$('.mv-hmbadge canvas.bdg-pic').length === 8, 'move ' + m + ': the badge names and pictures');
+        }
+        for (const m of [33, 291]) { await moveCard(m); assert(!$('.mv-hmbadge'), 'move ' + m + ' needs no badge (FireRed has no Dive outside battle)'); }
+      } finally { App.show('home'); }
+      return 'Flash 1, Cut 2, Fly 3, Strength 4, Surf 5, Rock Smash 6, Waterfall 7';
+    });
+    await test('Play from here: 🏅 the badges the player has - 8 ticks with names and pictures, All / None, kept with the test team, set first in the test ROM', async () => {
+      const keep = JSON.stringify(Project.getData('playtest', () => ({ random: true, team: [{ sp: 6, lvl: 50 }] }))), B = G().badgeFlag;
+      try {
+        const pt = JSON.parse(keep); delete pt.badges; Project.setData('playtest', pt);
+        assert(Emu.badges().every(x => !x) && Emu.playSpec({ flags: [5] }).flags.join() === '5', 'none by default: the spec stays as it is');
+        Emu.badgesDialog(); await wait(50);
+        const dlg = $('.bdg-dialog'), ticks = () => $$('.bdg-dialog .bdg-row input');
+        assert(dlg && ticks().length === 8 && $$('.bdg-dialog canvas.bdg-pic').length === 8, 'the window: 8 ticks with pictures');
+        assert(dlg.textContent.includes(T('Boulder Badge')) && dlg.textContent.includes(T('Earth Badge')) && dlg.textContent.includes(T('Surf')), 'the names, and what each one does');
+        $('.bdg-dialog .bdg-all').click(); await wait(20);
+        assert(ticks().every(x => x.checked) && Project.getData('playtest').badges.every(x => x), 'All');
+        $('.bdg-dialog .bdg-none').click(); await wait(20);
+        assert(ticks().every(x => !x.checked) && Emu.badges().every(x => !x), 'None');
+        const t5 = ticks()[4]; t5.checked = true; t5.dispatchEvent(new Event('change')); await wait(20);
+        assert(Emu.badges().map(Number).join('') === '00001000' && ticks()[4].checked, 'badge 5 alone: ' + Emu.badges().map(Number).join(''));
+        const sp = Emu.playSpec({ g: 3, n: 0, x: 5, y: 5, flags: [0x123], clear: [B + 4] });
+        assert(sp.flags.join() === [B + 4, 0x123].join() && sp.clear.join() === String(B + 4), "the badge's flag first, the step's own flags and clears after it: " + sp.flags);
+        // the test ROM: one setflag (0x29) of badge 5 more than without badges (the game's own scripts have some too)
+        const spec = { g: 3, n: 0, x: 10, y: 12, team: [{ sp: 6, lvl: 50 }] }, a = Emu.testRom(spec), b = Emu.testRom(Emu.playSpec(spec));
+        const setflags = u => { let c = 0; for (let k = 0; k < u.length - 2; k++) if (u[k] === 0x29 && u[k + 1] === ((B + 4) & 255) && u[k + 2] === (B + 4) >> 8) c++; return c; };
+        assert(setflags(b) === setflags(a) + 1, 'the start script does not set the badge flag: ' + setflags(a) + ' / ' + setflags(b));
+      } finally { const bk = $('.bdg-dialog'); if (bk) bk.closest('.modal-back').remove(); Project.setData('playtest', JSON.parse(keep)); }
+      return 'badge 5 = flag 0x' + (B + 4).toString(16);
+    });
+    // test ROMs for run_all.py (tests/badges.lua plays them in mGBA): with all badges / none, the player by the water with
+    // a Pokémon that knows Surf, and the same spot with a level 100 Pokémon that knows only Splash in a wild battle
+    await test('badges in the game: test ROMs with all / no badges, Surf by the water and a battle (FireRed and Emerald)', async () => {
+      const list = [], keepFr = R().u8.slice().buffer, keepPt = JSON.stringify(Project.getData('playtest', () => ({ random: true, team: [{ sp: 6, lvl: 50 }] })));
+      const make = async tag => {
+        const gm = G(), [mg, mn] = gm.isEmerald ? [0, 0] : [3, 0];          // Petalburg City / Pallet Town
+        const s = shore(mg, mn); assert(s, tag + ': no square by the water');
+        for (const all of [true, false]) {
+          const pt = JSON.parse(keepPt); pt.badges = Array(8).fill(all); Project.setData('playtest', pt);
+          const V = 0x40FC, at = { g: mg, n: mn, x: s.x, y: s.y };
+          const specs = {
+            surf: Object.assign({ team: [{ sp: 6, lvl: 50 }], moves: [[0, 0, 57]] }, at),
+            obey: Object.assign({ team: [{ sp: 6, lvl: 100 }], moves: [[0, 0, 150], [0, 1, 0], [0, 2, 0], [0, 3, 0]], prepare: rr => {
+              const a = new Script.Asm(); Script.C.lockall(a); Script.C.setvar(a, V, 1); Script.C.wildbattle(a, 19, 2); Script.C.releaseall(a); Script.C.end(a);
+              Script.addFrameScript(mg, mn, V, 0, a.write().off);
+            } }, at) };
+          for (const [mode, spec] of Object.entries(specs)) {
+            const file = tag + '_' + mode + '_' + (all ? 'all' : 'none') + '.gba';
+            await Host.writeFile(joinPath(out, 'badges', file), Emu.testRom(Emu.playSpec(spec)));
+            list.push(Object.assign({ file, game: tag, mode, badges: all ? 1 : 0, face: s.face, ram: gm.ram, badgeFlag: gm.badgeFlag }, at));
+          }
+        }
+        return tag + ' ' + mg + '.' + mn + ' (' + s.x + ', ' + s.y + ') ' + s.face;
+      };
+      const done = [];
+      try {
+        done.push(await make('fr'));
+        let b = null; try { b = await Host.readFile('Z:/Projects/Pokemon Editor/ROMs/Base/Pokemon - Emerald Version (USA, Europe).gba'); } catch (e) { /* not on this computer */ }
+        if (b && b.length) {
+          await App.load(b.slice().buffer, 'em.gba');
+          const em = [15, 148, 249, 70, 57, 19, 291, 127].map(m => Badges.badgeFor(m)).join('');      // pret pokeemerald: Cut … Waterfall
+          assert(em === '12345678', 'Emerald: the badge of each HM ' + em);
+          done.push(await make('em'));
+        }
+      } finally {
+        if (G().isEmerald) await App.load(keepFr, 'base.gba');
+        Project.setData('playtest', JSON.parse(keepPt));
+      }
+      await Host.writeJSON(joinPath(out, 'badges', 'badges.json'), { roms: list });
+      return list.length + ' ROMs: ' + done.join(', ');
+    });
+    }
     await test('graphics: characters & title', () => click('graphics', '🧍 Characters & title screen'));
     await test('text: scan the ROM', async () => { await click('text', 'Scan ROM for text', 6000); const n = +((document.getElementById('textCount') || {}).textContent || '0').split('/').pop().replace(/\D/g, ''); assert(n > 9000, 'only ' + n + ' strings'); return n + ' strings'; });
     await test('game check: no errors on the original game', () => { const res = Doctor.run(); const e = res.filter(x => x.sev === 'err'); assert(!e.length, e.length + ' errors: ' + e.slice(0, 2).map(x => x.msg).join('; ')); return res.length + ' notes'; });

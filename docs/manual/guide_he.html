@@ -27,7 +27,7 @@ blockquote { margin: 10px 0; padding: 6px 12px; background: #fff7e6; border-inli
 .tocpage li li { padding-inline-start: 18px; font-size: 9.5pt; font-weight: 400; margin: 1px 0; }
 .tocpage a { color: #1d2230; text-decoration: none; }
 </style></head><body>
-<div class="cover"><img src="../../ember/icon.png"><h1>Ember Studio</h1><div class="sub">מדריך למשתמש</div><div class="ver">גרסה 0.5.0</div></div>
+<div class="cover"><img src="../../ember/icon.png"><h1>Ember Studio</h1><div class="sub">מדריך למשתמש</div><div class="ver">גרסה 0.5.1</div></div>
 <div class="tocpage"><h1>תוכן העניינים</h1><div class="toc">
 <ul>
 <li><a href="#ברוכים-הבאים">ברוכים הבאים</a><ul>
@@ -77,6 +77,7 @@ blockquote { margin: 10px 0; padding: 6px 12px; background: #fff7e6; border-inli
 </ul>
 </li>
 <li><a href="#בלוקים-ואריחים">בלוקים ואריחים</a><ul>
+<li><a href="#פוקימונים-בטבע-על-בלוק-firered-ו-leafgreen">פוקימונים בטבע על בלוק (FireRed ו-LeafGreen)</a></li>
 <li><a href="#ייבוא-תמונה-כבלוקים-חדשים">ייבוא תמונה כבלוקים חדשים</a></li>
 </ul>
 </li>
@@ -210,7 +211,7 @@ blockquote { margin: 10px 0; padding: 6px 12px; background: #fff7e6; border-inli
 <li>כ-200MB פנויים בדיסק.</li>
 </ul>
 <h2 id="התקנה">התקנה</h2>
-<p>Ember Studio היא קובץ אחד, למשל <strong><code>EmberStudio-0.5.0.exe</code></strong> (הגרסה מופיעה בשם), ואין מה להתקין. מורידים אותו מדף ה-<em>Releases</em> של הפרויקט ב-GitHub ושמים בכל תיקייה, למשל <code>Documents\Ember Studio</code>. לחיצה כפולה מפעילה אותו.</p>
+<p>Ember Studio היא קובץ אחד, למשל <strong><code>EmberStudio-0.5.1.exe</code></strong> (הגרסה מופיעה בשם), ואין מה להתקין. מורידים אותו מדף ה-<em>Releases</em> של הפרויקט ב-GitHub ושמים בכל תיקייה, למשל <code>Documents\Ember Studio</code>. לחיצה כפולה מפעילה אותו.</p>
 <h3 id="ההודעה-windows-הגן-על-המחשב-שלך">ההודעה "Windows הגן על המחשב שלך"</h3>
 <p>בהפעלה הראשונה, SmartScreen של Windows עשוי להציג חלון כחול שאומר שהיישום לא מוכר. זה קורה לתוכנות חדשות של פרויקטים קטנים בקוד פתוח, ולא בגלל שמשהו לא בסדר.</p>
 <ol>
@@ -511,8 +512,22 @@ python editor/ember/app.py         # אותו חלון כמו ה-EXE (pip instal
 <ul>
 <li>לראות את כל הבלוקים של הטיילסט של המפה הנוכחית;</li>
 <li>לשנות איך כל בלוק נראה, ואם אפשר ללכת עליו;</li>
+<li>לבחור איפה יופיעו <strong>פוקימונים בטבע</strong>: בכל משבצת עם בלוק מסוים, או רק במשבצות שבוחרים (FireRed ו-LeafGreen);</li>
 <li><strong>לייבא תמונה כבלוקים חדשים</strong>.</li>
 </ul>
+<h2 id="פוקימונים-בטבע-על-בלוק-firered-ו-leafgreen">פוקימונים בטבע על בלוק (FireRed ו-LeafGreen)</h2>
+<p>ב-FireRed וב-LeafGreen ה<strong>התנהגות</strong> של בלוק לא קובעת איפה יופיעו פוקימונים בטבע. יש לזה הגדרה משלה: <strong>פוקימונים בטבע על הבלוק הזה</strong>.</p>
+<ul>
+<li><strong>בלי פוקימונים בטבע</strong>: אין מפגשים על הבלוק הזה.</li>
+<li><strong>יבשה</strong>: הרשימה <em>דשא / מערה</em> של המפה. כל הדשא הגבוה ורצפות המערות במשחק משתמשים בה.</li>
+<li><strong>מים</strong>: הרשימה <em>גלישה</em> של המפה.</li>
+</ul>
+<p>כך חול, שלג או שביל עפר יכולים לעבוד כמו דשא גבוה. המפה צריכה גם רשימת <em>דשא / מערה</em>. יש שתי דרכים:</p>
+<ul>
+<li><strong>בכל משבצת עם הבלוק הזה, בכל המשחק:</strong> בוחרים את הבלוק ומגדירים <strong>פוקימונים בטבע על הבלוק הזה</strong> ל<strong>יבשה</strong>. בלוק מהטיילסט המשותף (הראשי) משמש מפות רבות, וכולן מקבלות את השינוי. פוקימונים בטבע יופיעו רק במפות שיש להן רשימה משלהן.</li>
+<li><strong>רק בחלק מהמשבצות של המפה הזו:</strong> לוחצים <strong>📍 רק במשבצות שאבחר…</strong>. המפה נפתחת: לוחצים על המשבצות, או גוררים על כמה (<strong>כל משבצת עם בלוק …</strong> בוחר את כולן במפה הזו). בוחרים <strong>יבשה</strong> ולוחצים <strong>החלה</strong>. כל משבצת שנבחרה מקבלת עותק של הבלוק שלה שנראה אותו דבר, עם ההגדרה החדשה, כך שמשבצות אחרות עם אותו בלוק לא משתנות. העותקים נכנסים לטיילסט של האזור, ומשבצות שצריכות אותו עותק חולקות אותו.</li>
+</ul>
+<p>ב-Emerald ההתנהגות עצמה קובעת, ולכן ההגדרה הזו לא מוצגת שם.</p>
 <h2 id="ייבוא-תמונה-כבלוקים-חדשים">ייבוא תמונה כבלוקים חדשים</h2>
 <p>זו הדרך הקלה להוסיף למפות משהו חדש, כמו פסל, דגל, בניין או שלט.</p>
 <ol>

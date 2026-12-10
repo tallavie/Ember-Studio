@@ -341,7 +341,7 @@ In **Blocks & tiles** you can:
 
 - see all the blocks of the current map's tileset;
 - change what each block looks like, and whether it is walkable;
-- choose on which blocks **wild Pokémon** appear (FireRed and LeafGreen);
+- choose where **wild Pokémon** appear: on every spot with a block, or only on the spots you choose (FireRed and LeafGreen);
 - **import a picture as new blocks**.
 
 ## Wild Pokémon on a block (FireRed and LeafGreen)
@@ -352,9 +352,10 @@ In FireRed and LeafGreen, a block's **Behaviour** does not decide where wild Pok
 - **Land**: the map's *Grass / cave* list. All the tall grass and cave floors of the game use it.
 - **Water**: the map's *Surfing* list.
 
-So sand, snow or a dirt path can work like tall grass: choose the block, set **Wild Pokémon on this block** to **Land**, and give the map a *Grass / cave* list.
+So sand, snow or a dirt path can work like tall grass. The map also needs a *Grass / cave* list. There are two ways:
 
-> **Note:** A block of the shared (primary) tileset is used by many maps, and all of them get the change. Wild Pokémon still appear only on maps that have their own list.
+- **Every spot with this block, in the whole game:** choose the block and set **Wild Pokémon on this block** to **Land**. A block of the shared (primary) tileset is used by many maps, and all of them get the change. Wild Pokémon still appear only on maps that have their own list.
+- **Only some spots of this map:** click **📍 Only on spots I choose…**. The map opens: click the spots, or drag over many (**Every spot with block …** chooses all of them on this map). Choose **Land** and click **Apply**. Each chosen spot gets a copy of its block that looks the same, with the new setting, so other spots with the same block do not change. The copies go into this area's tileset, and spots that need the same copy share it.
 
 In Emerald the behaviour itself decides, so this setting is not shown there.
 

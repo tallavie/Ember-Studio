@@ -8,7 +8,13 @@ const TilesetTab = (() => {
   const R = () => App.rom, G = () => App.game;
   let g0 = 3, n0 = 0, selBlock = 1, selSlot = 0, selPal = 2, selColor = 1, root = null, tileZoom = 3;
   // FireRed behaviours we can name for sure; others show their number
-  const BEHAVIOURS = { 0x00: 'Normal ground', 0x02: 'Tall grass (wild Pokémon)', 0x03: 'Very tall grass', 0x08: 'Cave floor (wild Pokémon)', 0x10: 'Water (pond)', 0x11: 'Shallow water', 0x12: 'Deep water', 0x13: 'Waterfall', 0x15: 'Sea water', 0x60: 'Door / warp', 0x69: 'Door' };
+  const BEHAVIOURS = { 0x00: 'Normal ground', 0x02: 'Tall grass (wild Pokémon)', 0x03: 'Very tall grass', 0x08: 'Cave floor (wild Pokémon)', 0x10: 'Water (pond)', 0x11: 'Shallow water', 0x12: 'Deep water', 0x13: 'Waterfall', 0x15: 'Sea water', 0x21: 'Sand', 0x60: 'Door / warp', 0x69: 'Door' };
+  // FireRed / LeafGreen: the behaviour does not bring wild Pokémon. A field of its own in the block does (bits 24-26:
+  // 0 none, 1 land = the map's grass / cave list, 2 water = its surfing list). So there the names do not promise them,
+  // and picking grass, cave or water for a block with none also turns on the list the game itself uses with it.
+  const BEH_FR = { 0x02: 'Tall grass', 0x08: 'Cave floor' };
+  const WILD_OF = { 0x02: 1, 0x08: 1, 0x10: 2, 0x11: 2, 0x12: 2, 0x13: 2, 0x15: 2 };
+  const WILD = ['No wild Pokémon', 'Land (the Grass / cave list)', 'Water (the Surfing list)'];
   const LAYERS = [[0, 'Top layer covers the player (trees, roofs)'], [1, 'Everything below the player'], [2, 'Split (bridges)']];
 
   // ---------- data ----------
@@ -90,12 +96,15 @@ const TilesetTab = (() => {
       h('label', {}, h('input', { type: 'checkbox', checked: !!(e & 0x400), onchange: ev => setE(ev.target.checked ? e | 0x400 : e & ~0x400) }), ' ' + T('flip ↔')),
       h('label', {}, h('input', { type: 'checkbox', checked: !!(e & 0x800), onchange: ev => setE(ev.target.checked ? e | 0x800 : e & ~0x800) }), ' ' + T('flip ↕')),
       h('div', { class: 'muted' }, T('Click a tile on the right to put it in this square.')));
-    // behaviour + layer
-    const beh = attr & 0x1FF, layerType = G().isEmerald ? (attr >> 12) & 0xF : (attr >> 29) & 3;
+    // behaviour + layer (+ FireRed: wild Pokémon on this block)
+    const beh = attr & 0x1FF, layerType = G().isEmerald ? (attr >> 12) & 0xF : (attr >> 29) & 3, wild = G().isEmerald ? -1 : (attr >>> 24) & 7;
     const setAttr = v => { if (G().isEmerald) r.w16(ao, v); else r.w32(ao, v >>> 0); refresh(); };
-    const behSel = h('select', { onchange: ev => setAttr((attr & ~0x1FF) | +ev.target.value) },
-      ...[...new Set([beh, ...Object.keys(BEHAVIOURS).map(Number)])].sort((a, b) => a - b).map(v => h('option', { value: v, selected: v === beh }, '0x' + v.toString(16).toUpperCase().padStart(2, '0') + ' ' + (BEHAVIOURS[v] ? T(BEHAVIOURS[v]) : ''))));
+    const behName = v => { const n = (!G().isEmerald && BEH_FR[v]) || BEHAVIOURS[v]; return n ? T(n) : ''; };
+    const behSel = h('select', { onchange: ev => { const v = +ev.target.value; setAttr((attr & ~0x1FF) | v | (wild === 0 && WILD_OF[v] ? WILD_OF[v] << 24 : 0)); } },
+      ...[...new Set([beh, ...Object.keys(BEHAVIOURS).map(Number)])].sort((a, b) => a - b).map(v => h('option', { value: v, selected: v === beh }, '0x' + v.toString(16).toUpperCase().padStart(2, '0') + ' ' + behName(v))));
     const layerSel = makeSelect(LAYERS.map(l => T(l[1])), layerType, v => setAttr(G().isEmerald ? (attr & ~0xF000) | (v << 12) : (attr & ~(3 << 29)) | (v << 29)));
+    const wildSel = wild < 0 ? null : makeSelect([...WILD, ...[...Array(Math.max(0, wild - 2))].map(() => 'Unknown')], wild, v => setAttr((attr & ~0x07000000) | (v << 24)));
+    if (wildSel) wildSel.classList.add('ts-wild');
     // pixel editor for the selected tile
     const tile = e & 0x3FF, pal = palOf(S, e >> 12), s = 24, pcv = h('canvas', { width: 8 * s, height: 8 * s, class: 'pixel ts-pixels' });
     const drawP = () => { const c = pcv.getContext('2d'); drawTile(c, S, tile, pal, false, false, 0, 0, s, false); c.strokeStyle = 'rgba(0,0,0,.2)'; for (let i = 0; i <= 8; i++) { c.beginPath(); c.moveTo(i * s, 0); c.lineTo(i * s, 8 * s); c.moveTo(0, i * s); c.lineTo(8 * s, i * s); c.stroke(); } };
@@ -113,6 +122,8 @@ const TilesetTab = (() => {
       h('div', { class: 'ts-sec' }, h('h4', {}, T('Draw the tile')), h('div', { class: 'row wrap', style: { alignItems: 'flex-start' } }, pcv, h('div', {}, swatches,
         h('p', { class: 'muted' }, T('Left click paints with the chosen colour, right click picks a colour. Double-click a colour to change it (it changes everywhere the palette is used).'))))),
       h('div', { class: 'ts-sec' }, h('h4', {}, T('How the block behaves')), h('label', { class: 'field' }, T('Behaviour'), behSel), h('label', { class: 'field' }, T('Layers'), layerSel),
+        wildSel ? h('label', { class: 'field' }, T('Wild Pokémon on this block'), wildSel) : '',
+        wildSel ? h('p', { class: 'muted' }, T('In FireRed and LeafGreen this setting, not the behaviour, decides where wild Pokémon appear. The map also needs its own wild Pokémon list, and every map that uses this block gets the change.')) : '',
         h('p', { class: 'muted' }, T('Walls and blocked tiles are set per map with the Collision tool, not here.'))));
   }
   function tileSheet(S) {
@@ -190,5 +201,6 @@ const TilesetTab = (() => {
         h('button', { onclick: () => back.remove() }, T('Cancel')))));
     document.body.append(back); run(false);
   }
-  return { render, open: (g, n) => { g0 = g; n0 = n; }, _import: cv => importDialog(sets(), cv) };
+  return { render, open: (g, n) => { g0 = g; n0 = n; }, _import: cv => importDialog(sets(), cv),
+    _block: id => { selBlock = id; if (root && root.isConnected) render(root); return attrOff(sets(), id); } };   // tests: pick a block -> where its attributes are
 })();

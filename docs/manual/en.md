@@ -42,7 +42,7 @@ Ember Studio does **not** include any Nintendo game. You need your own copy of *
 
 ## Installing
 
-Ember Studio is a single file, for example **`EmberStudio-0.7.1-beta.exe`** (the version is in the name), so there is nothing to install. Download it from the project's *Releases* page on GitHub and put it in any folder, for example `Documents\Ember Studio`. Then double-click it.
+Ember Studio is a single file, for example **`EmberStudio-0.7.2-beta.exe`** (the version is in the name), so there is nothing to install. Download it from the project's *Releases* page on GitHub and put it in any folder, for example `Documents\Ember Studio`. Then double-click it.
 
 ### The "Windows protected your PC" message
 

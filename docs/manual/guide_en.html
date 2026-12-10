@@ -27,7 +27,7 @@ blockquote { margin: 10px 0; padding: 6px 12px; background: #fff7e6; border-inli
 .tocpage li li { padding-inline-start: 18px; font-size: 9.5pt; font-weight: 400; margin: 1px 0; }
 .tocpage a { color: #1d2230; text-decoration: none; }
 </style></head><body>
-<div class="cover"><img src="../../ember/icon.png"><h1>Ember Studio</h1><div class="sub">User Guide</div><div class="ver">Version 0.7.1-beta</div></div>
+<div class="cover"><img src="../../ember/icon.png"><h1>Ember Studio</h1><div class="sub">User Guide</div><div class="ver">Version 0.7.2-beta</div></div>
 <div class="tocpage"><h1>Contents</h1><div class="toc">
 <ul>
 <li><a href="#welcome">Welcome</a><ul>
@@ -84,6 +84,7 @@ blockquote { margin: 10px 0; padding: 6px 12px; background: #fff7e6; border-inli
 </ul>
 </li>
 <li><a href="#blocks-and-tiles">Blocks and tiles</a><ul>
+<li><a href="#wild-pokémon-on-a-block-firered-and-leafgreen">Wild Pokémon on a block (FireRed and LeafGreen)</a></li>
 <li><a href="#importing-a-picture-as-new-blocks">Importing a picture as new blocks</a></li>
 </ul>
 </li>
@@ -228,7 +229,7 @@ blockquote { margin: 10px 0; padding: 6px 12px; background: #fff7e6; border-inli
 <li>About 200 MB of free disk space.</li>
 </ul>
 <h2 id="installing">Installing</h2>
-<p>Ember Studio is a single file, for example <strong><code>EmberStudio-0.7.1-beta.exe</code></strong> (the version is in the name), so there is nothing to install. Download it from the project's <em>Releases</em> page on GitHub and put it in any folder, for example <code>Documents\Ember Studio</code>. Then double-click it.</p>
+<p>Ember Studio is a single file, for example <strong><code>EmberStudio-0.7.2-beta.exe</code></strong> (the version is in the name), so there is nothing to install. Download it from the project's <em>Releases</em> page on GitHub and put it in any folder, for example <code>Documents\Ember Studio</code>. Then double-click it.</p>
 <h3 id="the-windows-protected-your-pc-message">The "Windows protected your PC" message</h3>
 <p>The first time you run it, Windows SmartScreen may show a blue window saying the app is not recognised. This happens with new programs from small open-source projects, not because something is wrong.</p>
 <ol>
@@ -666,8 +667,22 @@ python editor/ember/app.py         # the same window as the EXE (pip install pyw
 <ul>
 <li>see all the blocks of the current map's tileset;</li>
 <li>change what each block looks like, and whether it is walkable;</li>
+<li>choose where <strong>wild Pokémon</strong> appear: on every spot with a block, or only on the spots you choose (FireRed and LeafGreen);</li>
 <li><strong>import a picture as new blocks</strong>.</li>
 </ul>
+<h2 id="wild-pokémon-on-a-block-firered-and-leafgreen">Wild Pokémon on a block (FireRed and LeafGreen)</h2>
+<p>In FireRed and LeafGreen, a block's <strong>Behaviour</strong> does not decide where wild Pokémon appear. A setting of its own does: <strong>Wild Pokémon on this block</strong>.</p>
+<ul>
+<li><strong>No wild Pokémon</strong>: no encounters on this block.</li>
+<li><strong>Land</strong>: the map's <em>Grass / cave</em> list. All the tall grass and cave floors of the game use it.</li>
+<li><strong>Water</strong>: the map's <em>Surfing</em> list.</li>
+</ul>
+<p>So sand, snow or a dirt path can work like tall grass. The map also needs a <em>Grass / cave</em> list. There are two ways:</p>
+<ul>
+<li><strong>Every spot with this block, in the whole game:</strong> choose the block and set <strong>Wild Pokémon on this block</strong> to <strong>Land</strong>. A block of the shared (primary) tileset is used by many maps, and all of them get the change. Wild Pokémon still appear only on maps that have their own list.</li>
+<li><strong>Only some spots of this map:</strong> click <strong>📍 Only on spots I choose…</strong>. The map opens: click the spots, or drag over many (<strong>Every spot with block …</strong> chooses all of them on this map). Choose <strong>Land</strong> and click <strong>Apply</strong>. Each chosen spot gets a copy of its block that looks the same, with the new setting, so other spots with the same block do not change. The copies go into this area's tileset, and spots that need the same copy share it.</li>
+</ul>
+<p>In Emerald the behaviour itself decides, so this setting is not shown there.</p>
 <h2 id="importing-a-picture-as-new-blocks">Importing a picture as new blocks</h2>
 <p>This is the easy way to add something new to your maps, such as a statue, a flag, a building or a sign.</p>
 <ol>

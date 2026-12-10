@@ -1287,7 +1287,7 @@ Ember Studio has the **mGBA** emulator built in. It opens in a window inside the
 | **▶ Test in battle** (the board of a Pokémon) | In a battle with that Pokémon. |
 | **🎮 Play in the game** (an animated scene) | Right before the scene. |
 
-A test starts right on the spot: the intro and choosing a name run quickly in the background first. In a test the player is called **TEST**.
+A test starts right on the spot: the intro and choosing a name run quickly in the background first. In a test the player is called **TEST**, and so is the trainer of the test team: the team is the player's own and obeys at any level, with or without badges.
 
 ## Keys
 

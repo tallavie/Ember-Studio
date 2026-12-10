@@ -6,7 +6,8 @@
 # 2. steps: every step of the test game's story, up to the first gym leader, played in mGBA at full speed
 #    (tests/step.lua): the step must move the story on.
 #    badges (also alone: --only badges): the gym badges of Play from here in mGBA (tests/badges.lua), FireRed and
-#    Emerald: with all of them a level 100 Pokémon of another trainer obeys and Surf works, with none it does not.
+#    Emerald: with all of them a level 100 Pokémon of another trainer obeys and Surf works, with none it does not;
+#    after the real Play from here start the test team is the player's own and obeys without badges.
 # 3. exe: dist/EmberStudio.exe --selftest (when it is there).
 # 4. kl: the Kachol-Lavan example project (../projects/KacholLavan) builds to the same bytes as KL_EXPECT, when both are there.
 # Writes tests/out/report.md and exits with 1 when something failed.
@@ -78,12 +79,12 @@ def play_steps(steps):
 
 
 # where each game keeps what tests/badges.lua reads (pret symbol files: pokefirered rev1, pokeemerald): the flags in
-# save block 1, gPlayerParty, gMain.inBattle, gBattleMons, gBattlescriptCurrInstr, the "won't obey" battle scripts
+# save block 1, its variables, gPlayerParty, gMain.inBattle, gBattleMons, gBattlescriptCurrInstr, the "won't obey" battle scripts
 # (BattleScript_IgnoresWhileAsleep up to the end of BattleScript_IgnoresAndHitsItself) and gPlayerAvatar
 BADGE_RAM = {
-    'fr': {'flags': 0xEE0, 'party': 0x02024284, 'inBattle': 0x030030F0 + 0x439, 'mons': 0x02023BE4, 'script': 0x02023D74,
+    'fr': {'flags': 0xEE0, 'vars': 0x1000, 'party': 0x02024284, 'inBattle': 0x030030F0 + 0x439, 'mons': 0x02023BE4, 'script': 0x02023D74,
            'loafLo': 0x081D954A, 'loafHi': 0x081D9596, 'avatar': 0x02037078},
-    'em': {'flags': 0x1270, 'party': 0x020244EC, 'inBattle': 0x030022C0 + 0x439, 'mons': 0x02024084, 'script': 0x02024214,
+    'em': {'flags': 0x1270, 'vars': 0x139C, 'party': 0x020244EC, 'inBattle': 0x030022C0 + 0x439, 'mons': 0x02024084, 'script': 0x02024214,
            'loafLo': 0x082DB695, 'loafHi': 0x082DB6FB, 'avatar': 0x02037590},
 }
 
@@ -101,12 +102,20 @@ def play_badges():
         P = {'out': res, 'game': sp['game'], 'mode': sp['mode'], 'badges': sp['badges'], 'g': sp['g'], 'n': sp['n'], 'x': sp['x'], 'y': sp['y'], 'face': sp['face'],
              'sb1': sp['ram']['sb1'], 'sb2': sp['ram']['sb2'], 'objs': sp['ram']['objs'], 'badge': sp['badgeFlag']}
         P.update(BADGE_RAM[sp['game']])
+        t0 = time.time()
+        if sp['mode'] == 'own':                  # the real start of Play from here first (ember/tools.py START_LUA); badges.lua goes on from its save state
+            try: P['state'] = tools.startstate(os.path.join(d, sp['file']), sp['g'], sp['n'], sp['x'], sp['y'], exe, sp['ram']).replace(os.sep, '/')
+            except Exception as e:
+                rows.append(('[game] badges %s' % name, False, int((time.time() - t0) * 1000), 'Play from here start: %s' % e))
+                print('  FAIL [game] badges %s  Play from here start: %s' % (name, e))
+                continue
         lua = os.path.join(d, name + '.lua')
         open(lua, 'w', encoding='utf8').write('P = ' + lua_table(P) + '\n' + body)
         for f in (res + '.txt', res + '.png'):
             if os.path.isfile(f): os.remove(f)
-        t0 = time.time()
         tools.run_mgba(exe, lua, os.path.join(d, sp['file']), 300)
+        for f in ((P['state'], P['state'] + '.log') if 'state' in P else ()):
+            if os.path.isfile(f): os.remove(f)
         log = open(res + '.txt', encoding='utf8').read().strip().splitlines() if os.path.isfile(res + '.txt') else ['no log']
         ok = bool(log) and log[-1].startswith('PASS')
         rows.append(('[game] badges %s' % name, ok, int((time.time() - t0) * 1000), log[-1]))

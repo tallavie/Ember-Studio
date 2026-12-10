@@ -220,6 +220,7 @@ const MapsTab = (() => {
       h('button', { class: pickPlay ? 'sel' : '', title: 'Click a spot on the map: the game starts there', onclick: () => { pickPlay = !pickPlay; render(root); } }, '▶ Play from here'),
       h('button', { title: 'What happens on this map in the story of the game, in order', onclick: () => { StoryTab.place(cur.gi + '.' + cur.mi); App.show('story'); } }, '📖 ' + T('Story here')),
       h('button', { title: 'The Pokémon the player gets in the test', onclick: () => Emu.teamDialog() }, '🎒'),
+      h('button', { title: T('The badges the player has in the test'), onclick: () => Emu.badgesDialog() }, '🏅'),
       h('span', { class: 'muted', id: 'mapPos' }));
     const cv = h('canvas', { class: 'pixel mapcanvas' });
     const pv = h('div', { class: 'pv-frame', hidden: true }, h('span', {}, T('what the player sees')));     // the game screen around the mouse

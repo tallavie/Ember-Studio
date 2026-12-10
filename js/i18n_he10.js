@@ -100,6 +100,14 @@ Object.assign(I18N.dicts.he, {
   'Applies the story and starts the game right before this scene': 'מחיל את הסיפור ומתחיל את המשחק ממש לפני הסצנה', 'Walk onto the square to start the scene': 'לכו על המשבצת כדי שהסצנה תתחיל',
   'Talk to the person to start the scene': 'דברו עם הדמות כדי שהסצנה תתחיל',
   'A random Pokémon at level 50 (a new one in every test)': 'פוקימון אקראי ברמה 50 (חדש בכל בדיקה)', 'In a test the player is called TEST.': 'בבדיקה קוראים לשחקן TEST.',
+  // the gym badges: 🏅 of Play from here, and the badge an HM needs (js/badges.js)
+  'The badges the player has in the test': 'התגים שיש לשחקן בבדיקה', 'Test badges': 'תגי בדיקה', 'All badges': 'כל התגים', 'No badges': 'בלי תגים', '{n} of 8': '{n} מתוך 8',
+  '"Play from here" gives the player these gym badges (only in the test, not in the real game). Each HM works outside battle with its own badge (a Pokémon in the team must know the move), and badges make Pokémon of another trainer obey.': '"שחק מכאן" נותן לשחקן את תגי המכון האלה (רק בבדיקה, לא במשחק האמיתי). כל HM עובד מחוץ לקרב עם התג שלו (פוקימון בקבוצה צריך לדעת את המהלך), והתגים גורמים לפוקימונים של מאמן אחר לציית.',
+  'every Pokémon obeys': 'כל פוקימון מציית', 'traded Pokémon obey up to lv {n}': 'פוקימונים מוחלפים מצייתים עד רמה {n}',
+  'The gym badge it needs outside battle': 'התג שצריך כדי להשתמש במהלך מחוץ לקרב',
+  'Only this badge counts, not how many gyms: {move} works outside battle once the player has badge {n}, whatever the other badges. In battle it always works.': 'רק התג הזה קובע, לא כמה מכונים עברו: מחוץ לקרב אפשר להשתמש ב{move} מרגע שיש לשחקן את תג {n}, בלי קשר לתגים האחרים. בקרב אפשר תמיד.',
+  'Boulder Badge': 'תג הסלע', 'Cascade Badge': 'תג האשד', 'Thunder Badge': 'תג הרעם', 'Rainbow Badge': 'תג הקשת', 'Soul Badge': 'תג הנשמה', 'Marsh Badge': 'תג הביצה', 'Volcano Badge': 'תג הר הגעש', 'Earth Badge': 'תג האדמה',
+  'Stone Badge': 'תג האבן', 'Knuckle Badge': 'תג האגרוף', 'Dynamo Badge': 'תג הדינמו', 'Heat Badge': 'תג החום', 'Balance Badge': 'תג האיזון', 'Feather Badge': 'תג הנוצה', 'Mind Badge': 'תג המחשבה', 'Rain Badge': 'תג הגשם',
   // scene editor: battles, gifts, effects
   'A battle with {who}': 'קרב עם {who}', 'After the scene': 'אחרי הסצנה', 'An item': 'פריט', 'Choose squares on the map': 'בחירת משבצות על המפה',
   'Choose which Pokémon it is: click its row (on the left of the timeline).': 'צריך לבחור איזה פוקימון זה: לוחצים על השורה שלו (משמאל לטיימליין).',

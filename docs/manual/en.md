@@ -392,7 +392,7 @@ The **Map** card of the map board changes the map's name (as shown in the game),
 2. Click any square on the map (or right-click a square and choose **▶ Play from here**).
 3. The game starts *right there*, with a test team, so you can walk around and talk to people at once.
 
-This is the fastest way to check a change. The test team can be changed with the 🎒 button.
+This is the fastest way to check a change. The test team can be changed with the 🎒 button, and the gym badges the player has with 🏅 (see *The test team*).
 
 # The world view
 
@@ -1066,6 +1066,7 @@ For each move:
 - **Type**, **power**, **accuracy** and **PP**.
 - **Category**: physical or special (as in FireRed, decided by the type).
 - **Effect** and its chance, plus **priority**.
+- **Advanced**: contact, Protect and the other flags. For an HM (Cut, Fly, Surf, Strength, Flash, Rock Smash, Waterfall, and Dive in Emerald) it also lists the eight gym badges, with the one the game asks for before the move works outside battle ticked. It is one badge, not a number of gyms: in FireRed, Surf needs badge 5, whatever the others.
 
 ## 🎬 Animation
 
@@ -1313,6 +1314,8 @@ Click the game picture first so it gets the keys.
 ## The test team
 
 **▶ Play from here** and **Test from this step** give the player a test team, so you can battle right away. By default it is **one random Pokémon at level 50**, a new one in every test. To choose your own, press **🎒**, untick *A random Pokémon at level 50*, and choose Pokémon and levels.
+
+**🏅**, next to it, chooses the gym badges the player has in the test (none by default; **All badges** and **No badges** tick them at once). With a badge, its HM works outside battle (a Pokémon in the team must know the move), and badges 2, 4, 6 and 8 make Pokémon of another trainer obey up to level 30, 50, 70 and all of them. The choice is kept with the test team.
 
 > **Tip:** The test only changes a copy of the game in memory. Your project is not touched.
 

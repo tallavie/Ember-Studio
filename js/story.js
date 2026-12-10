@@ -547,7 +547,8 @@ const StoryTab = (() => {
       const p = await Blocks.pickOnMap(gm.g, gm.n, {}); if (!p) return;
       await testAt(st, s, gm.g, gm.n, p.x, p.y);
     } }, '▶ ' + T('Test from this step'));
-    box.append(h('div', { class: 'row' }, h('h3', { style: { flex: 1 } }, TYPES[st.type][0] + ' ' + T(TYPES[st.type][1])), testBtn, h('button', { title: T('Test team'), onclick: () => Emu.teamDialog() }, '🎒')),
+    box.append(h('div', { class: 'row' }, h('h3', { style: { flex: 1 } }, TYPES[st.type][0] + ' ' + T(TYPES[st.type][1])), testBtn, h('button', { title: T('Test team'), onclick: () => Emu.teamDialog() }, '🎒'),
+      h('button', { title: T('The badges the player has in the test'), onclick: () => Emu.badgesDialog() }, '🏅')),
       field(T('Title (only for you)'), h('input', { value: st.title || '', dir: 'auto', placeholder: T(TYPES[st.type][1]), onchange: e => { st.title = e.target.value; rer(); } })));
     const personPick = (label) => {
       const who = st.g != null && st.localId != null ? objOf(st.g, st.n, st.localId) : null;

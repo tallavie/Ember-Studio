@@ -243,6 +243,17 @@ button.danger { background: var(--err); border-color: var(--err); color: #fff; }
 .tr-ic { width: 32px; height: 32px; }
 .tr-btns { margin-inline-start: auto; display: flex; gap: 2px; }
 .tr-ai { display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+/* the gym badges (js/badges.js): in the Play from here 🏅 window, and the one an HM needs in the move card */
+.mv-adv { display: flex; gap: 12px 48px; align-items: flex-start; flex-wrap: wrap; }
+.mv-hmbadge { display: flex; flex-direction: column; gap: 4px; max-width: 440px; font-size: 13px; }
+.bdg-list { display: flex; flex-direction: column; gap: 3px; margin: 6px 0; }
+.bdg-row { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.bdg-row small { margin-inline-start: auto; text-align: end; }
+.bdg-row.ro { opacity: .5; }
+.bdg-row.ro.on { opacity: 1; font-weight: 600; }
+.bdg-pic { width: 24px; height: 24px; flex: none; image-rendering: pixelated; }
+.bdg-num { display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: 50%; font-size: 11px; box-sizing: border-box; }
+.bdg-dialog .bdg-list { max-height: 60vh; overflow: auto; }
 .tr-curve { width: 100%; max-width: 520px; background: var(--bg); border-radius: 6px; cursor: pointer; }
 .it-cols { display: grid; grid-template-columns: 280px minmax(380px, 760px); gap: 10px; align-items: start; }
 .it-ic { width: 24px; height: 24px; display: inline-block; vertical-align: middle; }

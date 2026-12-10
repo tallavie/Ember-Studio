@@ -206,6 +206,12 @@ const ItemsTab = (() => {
     return { px: Gfx.tilesToPixels(d.data, 128, 16), pal: Gfx.readPal(r.u8, BADGE_PALS[1]) };
   }
   const badgePx = (sheet, i) => { const o = new Uint8Array(256); for (let y = 0; y < 16; y++) o.set(sheet.subarray(y * 128 + i * 16, y * 128 + i * 16 + 16), y * 16); return o; };
+  // badge i (0-7) as a 16x16 canvas, or null when the game has no sheet we can read (js/badges.js)
+  function badgePic(i) {
+    const s = badgeSheet(); if (!s) return null;
+    const c = h('canvas', { class: 'pixel', width: 16, height: 16 }); c.getContext('2d').putImageData(Gfx.toImageData(badgePx(s.px, i), 16, 16, s.pal, true), 0, 0);
+    return c;
+  }
   function saveBadge(i, px, pal) {
     const r = R(), s = badgeSheet();
     for (let y = 0; y < 16; y++) s.px.set(px.subarray(y * 16, y * 16 + 16), y * 128 + i * 16);
@@ -439,7 +445,7 @@ const ItemsTab = (() => {
       h('p', { class: 'muted' }, T('Prices are set per item (Items tab) and are the same in every shop.')));
     el.append(h('div', { class: 'cols it-cols' }, left, card));
   }
-  return { render, info, shops, icon, get sel() { return view === 'items' && itemView === 'card' && DataTable.view('items') === 'card' ? sel : null; },
+  return { render, info, shops, icon, badgePic, get sel() { return view === 'items' && itemView === 'card' && DataTable.view('items') === 'card' ? sel : null; },
     select: i => { sel = i; view = 'items'; itemView = 'card'; query = ''; pocket = 0; DataTable.peek('items', 'card'); },
     selectShop: k => { selShop = k; view = 'shops'; shopView = 'board'; },
     // the areas pill and the Game board open the place at its top: all the items

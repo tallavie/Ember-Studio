@@ -600,7 +600,7 @@ python editor/ember/app.py         # the same window as the EXE (pip install pyw
 <li>Click any square on the map (or right-click a square and choose <strong>▶ Play from here</strong>).</li>
 <li>The game starts <em>right there</em>, with a test team, so you can walk around and talk to people at once.</li>
 </ol>
-<p>This is the fastest way to check a change. The test team can be changed with the 🎒 button.</p>
+<p>This is the fastest way to check a change. The test team can be changed with the 🎒 button, and the gym badges the player has with 🏅 (see <em>The test team</em>).</p>
 <h1 id="the-world-view">The world view</h1>
 <p>The world view is the region step of <strong>Maps &amp; Wild</strong>. Here you can see the shape of your region, move maps relative to each other, and paint across map edges.</p>
 <h2 id="what-you-can-do-here">What you can do here</h2>
@@ -1290,6 +1290,7 @@ python editor/ember/app.py         # the same window as the EXE (pip install pyw
 <li><strong>Type</strong>, <strong>power</strong>, <strong>accuracy</strong> and <strong>PP</strong>.</li>
 <li><strong>Category</strong>: physical or special (as in FireRed, decided by the type).</li>
 <li><strong>Effect</strong> and its chance, plus <strong>priority</strong>.</li>
+<li><strong>Advanced</strong>: contact, Protect and the other flags. For an HM (Cut, Fly, Surf, Strength, Flash, Rock Smash, Waterfall, and Dive in Emerald) it also lists the eight gym badges, with the one the game asks for before the move works outside battle ticked. It is one badge, not a number of gyms: in FireRed, Surf needs badge 5, whatever the others.</li>
 </ul>
 <h2 id="animation">🎬 Animation</h2>
 <p>An animation in the game is a small program of sprites, effects and sounds, not a list of pictures. The <strong>Animation</strong> part of a move's card lets you work with it:</p>
@@ -1594,6 +1595,7 @@ python editor/ember/app.py         # the same window as the EXE (pip install pyw
 </ul>
 <h2 id="the-test-team">The test team</h2>
 <p><strong>▶ Play from here</strong> and <strong>Test from this step</strong> give the player a test team, so you can battle right away. By default it is <strong>one random Pokémon at level 50</strong>, a new one in every test. To choose your own, press <strong>🎒</strong>, untick <em>A random Pokémon at level 50</em>, and choose Pokémon and levels.</p>
+<p><strong>🏅</strong>, next to it, chooses the gym badges the player has in the test (none by default; <strong>All badges</strong> and <strong>No badges</strong> tick them at once). With a badge, its HM works outside battle (a Pokémon in the team must know the move), and badges 2, 4, 6 and 8 make Pokémon of another trainer obey up to level 30, 50, 70 and all of them. The choice is kept with the test team.</p>
 <blockquote>
 <p><strong>Tip:</strong> The test only changes a copy of the game in memory. Your project is not touched.</p>
 </blockquote>

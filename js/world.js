@@ -2050,6 +2050,7 @@ const WorldTab = (() => {
       TownMap.supported() ? h('button', { onclick: () => { op('redraw town map', () => {}, { t: 'townmap' }, true); side(); } }, '🗺 Redraw town map') : null,
       h('button', { id: 'wv-play', disabled: !S.active, onclick: () => { S.pickPlay = !S.pickPlay; playBtn(); } }, '▶ ' + T('Play from here')),
       h('button', { title: T('The Pokémon the player gets in the test'), onclick: () => Emu.teamDialog() }, '🎒'),
+      h('button', { title: T('The badges the player has in the test'), onclick: () => Emu.badgesDialog() }, '🏅'),
       S.highlight ? h('span', { class: 'hl-chip' }, '🌿 ' + (App.getLists().species[S.highlight.sp] || '') + ' (' + S.highlight.areas.size + ' areas) ',
         h('button', { class: 'mu-x', onclick: () => { S.highlight = null; render(root); } }, '✕')) : '',
       '');

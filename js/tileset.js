@@ -122,8 +122,9 @@ const TilesetTab = (() => {
       h('div', { class: 'ts-sec' }, h('h4', {}, T('Draw the tile')), h('div', { class: 'row wrap', style: { alignItems: 'flex-start' } }, pcv, h('div', {}, swatches,
         h('p', { class: 'muted' }, T('Left click paints with the chosen colour, right click picks a colour. Double-click a colour to change it (it changes everywhere the palette is used).'))))),
       h('div', { class: 'ts-sec' }, h('h4', {}, T('How the block behaves')), h('label', { class: 'field' }, T('Behaviour'), behSel), h('label', { class: 'field' }, T('Layers'), layerSel),
-        wildSel ? h('label', { class: 'field' }, T('Wild Pokémon on this block'), wildSel) : '',
-        wildSel ? h('p', { class: 'muted' }, T('In FireRed and LeafGreen this setting, not the behaviour, decides where wild Pokémon appear. The map also needs its own wild Pokémon list, and every map that uses this block gets the change.')) : '',
+        wildSel ? h('label', { class: 'field' }, T('Wild Pokémon on this block (every spot with it, in the whole game)'), wildSel) : '',
+        wildSel ? h('div', { class: 'row' }, h('button', { class: 'ts-spots-btn', onclick: () => spotsDialog(sets(), id) }, '📍 ' + T('Only on spots I choose…'))) : '',
+        wildSel ? h('p', { class: 'muted' }, T('In FireRed and LeafGreen this setting, not the behaviour, decides where wild Pokémon appear, and the map also needs its own wild Pokémon list. The setting above changes every spot with this block, in every map. To change only some spots of this map, choose them: they get a copy of their block that looks the same, with the new setting.')) : '',
         h('p', { class: 'muted' }, T('Walls and blocked tiles are set per map with the Collision tool, not here.'))));
   }
   function tileSheet(S) {
@@ -133,6 +134,74 @@ const TilesetTab = (() => {
     const cur = e & 0x3FF; ctx.strokeStyle = '#ff2050'; ctx.lineWidth = 2; ctx.strokeRect((cur % cols) * 8 * s, Math.floor(cur / cols) * 8 * s, 8 * s, 8 * s);
     cv.onclick = ev => { const rc = cv.getBoundingClientRect(), k = Math.floor((ev.clientY - rc.top) / (rc.height / rows)) * cols + Math.floor((ev.clientX - rc.left) / (rc.width / cols)); if (k < total) { r.w16(metaOff(S, selBlock) + selSlot * 2, (e & 0xFC00) | k); refresh(); } };
     return h('div', { class: 'panel ts-right' }, h('h4', {}, T('Tiles')), h('div', { class: 'muted' }, Tf('shown with palette {p} · tiles {n}+ belong to this area', { p: e >> 12, n: G().primaryTiles })), h('div', { class: 'palscroll ts-sheet' }, cv));
+  }
+
+  // ---------- wild Pokémon on chosen spots only (FireRed / LeafGreen) ----------
+  // The game keeps the setting per block, not per spot. A spot of its own therefore gets a copy of its block (the same
+  // 16 bytes: same squares, behaviour and layers; only the wild Pokémon differ), added to this area's tileset. Spots that
+  // need the same copy share it, and a copy made before is used again.
+  function blockWithWild(S, id, v) {
+    const r = R(), g = G(), a = r.r32(attrOff(S, id)) >>> 0;
+    if (((a >>> 24) & 7) === v) return id;
+    const want = ((a & ~0x07000000) | (v << 24)) >>> 0, mo = metaOff(S, id), meta = r.u8.slice(mo, mo + 16), sec = S.sec, ab = r.ptr(sec.off + 20);
+    for (let b = 0; b < sec.count; b++) {
+      if ((r.r32(ab + b * 4) >>> 0) !== want) continue;
+      let same = true; for (let k = 0; k < 16 && same; k++) same = r.u8[sec.meta + b * 16 + k] === meta[k];
+      if (same) return g.primaryMetatiles + b;
+    }
+    const n = sec.count;
+    if (n + 1 > 1024 - g.primaryMetatiles) throw new Error(T('This area\'s tileset has no room for one more block.'));
+    // blocks and their attributes in one piece, attributes right after the blocks (that is how the editor counts the blocks)
+    const buf = new Uint8Array((n + 1) * 20);
+    buf.set(r.u8.subarray(sec.meta, sec.meta + n * 16)); buf.set(meta, n * 16);
+    buf.set(r.u8.subarray(ab, ab + n * 4), (n + 1) * 16); new DataView(buf.buffer).setUint32((n + 1) * 16 + n * 4, want, true);
+    const off = r.writeNew(buf); r.wptr(sec.off + 12, off); r.wptr(sec.off + 20, off + (n + 1) * 16);
+    sec.meta = off; sec.count = n + 1;
+    return g.primaryMetatiles + n;
+  }
+  function spotsDialog(S, id) {
+    const r = R(), m = S.m, W = m.w, H = m.h, cell = (x, y) => m.blocks + (y * W + x) * 2, bid = (x, y) => r.r16(cell(x, y)) & 0x3FF;
+    const wildOf = b => (r.r32(attrOff(S, b)) >>> 24) & 7;
+    const chosen = new Set(); let v = 1, painting = null;
+    const z = Math.max(1, Math.min(3, Math.floor(760 / (W * 16)), Math.floor(480 / (H * 16)))) || 1;
+    const cv = h('canvas', { width: W * 16, height: H * 16, class: 'pixel ts-spots', style: { width: W * 16 * z + 'px', height: H * 16 * z + 'px', cursor: 'crosshair' } });
+    const info = h('span', { class: 'muted' });
+    const draw = () => {
+      const c = cv.getContext('2d');
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const b = bid(x, y), wv = wildOf(b);
+        c.drawImage(MapsTab.api.metatileCanvas(m, b), x * 16, y * 16);
+        if (b !== id) { c.fillStyle = 'rgba(0,0,0,.32)'; c.fillRect(x * 16, y * 16, 16, 16); }                  // this block stays bright
+        if (wv === 1 || wv === 2) { c.fillStyle = '#111'; c.fillRect(x * 16 + 9, y * 16 + 9, 6, 6); c.fillStyle = wv === 1 ? '#3ddc5a' : '#7fe7ff'; c.fillRect(x * 16 + 10, y * 16 + 10, 4, 4); }   // wild Pokémon here now
+        if (chosen.has(y * W + x)) { c.fillStyle = 'rgba(255,32,80,.35)'; c.fillRect(x * 16, y * 16, 16, 16); c.strokeStyle = '#ff2050'; c.lineWidth = 2; c.strokeRect(x * 16 + 1, y * 16 + 1, 14, 14); }
+      }
+      info.textContent = Tf('{n} spots chosen', { n: chosen.size });
+    };
+    const at = ev => { const rc = cv.getBoundingClientRect(), x = Math.floor((ev.clientX - rc.left) / rc.width * W), y = Math.floor((ev.clientY - rc.top) / rc.height * H); return x >= 0 && y >= 0 && x < W && y < H ? y * W + x : -1; };
+    cv.onmousedown = ev => { const k = at(ev); if (k < 0) return; painting = !chosen.has(k); painting ? chosen.add(k) : chosen.delete(k); draw(); };
+    cv.onmousemove = ev => { if (painting === null || !ev.buttons) return; const k = at(ev); if (k < 0) return; painting ? chosen.add(k) : chosen.delete(k); draw(); };
+    const back = h('div', { class: 'modal-back', onmouseup: () => { painting = null; } });
+    const apply = () => {
+      if (!chosen.size) { toast(T('Click the spots on the map first.'), 'err'); return; }
+      try {
+        const made = new Map(), before = S.sec.count;
+        for (const k of chosen) {
+          const x = k % W, y = Math.floor(k / W), raw = r.r16(cell(x, y)), b = raw & 0x3FF;
+          if (!made.has(b)) made.set(b, blockWithWild(S, b, v));
+          if (made.get(b) !== b) r.w16(cell(x, y), (raw & 0xFC00) | made.get(b));
+        }
+        back.remove(); refresh();
+        toast(Tf('{n} spots changed on this map. New blocks: {b}.', { n: chosen.size, b: S.sec.count - before }));
+      } catch (x) { console.error(x); toast(x.message, 'err'); }
+    };
+    back.append(h('div', { class: 'panel modal ts-spots-modal', style: { maxWidth: '820px' } }, h('h3', {}, '📍 ' + Tf('Wild Pokémon on chosen spots of {map}', { map: m.name })),
+      h('p', { class: 'muted' }, T('Click spots on the map, or drag over many. Only they change: each gets a copy of its block that looks the same. Bright: the spots with this block. Green dot: wild Pokémon on land now, light blue: on water.')),
+      h('div', { style: { maxHeight: '58vh', overflow: 'auto', direction: 'ltr' } }, cv),
+      h('div', { class: 'row wrap' }, h('button', { onclick: () => { for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (bid(x, y) === id) chosen.add(y * W + x); draw(); } }, Tf('Every spot with block {n}', { n: '0x' + id.toString(16).toUpperCase() })),
+        h('button', { onclick: () => { chosen.clear(); draw(); } }, T('Clear the choice')), info),
+      h('label', { class: 'field' }, T('Wild Pokémon on the chosen spots'), (() => { const s = makeSelect(WILD, v, x => { v = x; }); s.classList.add('ts-spots-wild'); return s; })()),
+      h('div', { class: 'row ask-btns' }, h('button', { class: 'primary', onclick: apply }, T('Apply')), h('button', { onclick: () => back.remove() }, T('Cancel')))));
+    document.body.append(back); draw();
   }
 
   // ---------- import a picture as new blocks (secondary tileset) ----------

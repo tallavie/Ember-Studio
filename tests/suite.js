@@ -264,6 +264,38 @@ const TestSuite = (() => {
       } finally { R().w32(ao, orig); TilesetTab._block(1); }
       return 'ok';
     });
+    await test('blocks: wild Pokémon on chosen spots only: those spots get a copy of their block, the rest stays', async () => {
+      if (G().isEmerald) return 'FireRed only';
+      const snap = R().u8.slice();
+      MapsTab.api.openTiles(3, 5); await wait(400);
+      const ao = TilesetTab._block(0x115); await wait(300);
+      const m = MapsTab.api.loadMap(3, 5), cellOf = (mm, [x, y]) => mm.blocks + (y * mm.w + x) * 2, cells = [];
+      for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) if ((R().r16(cellOf(m, [x, y])) & 0x3FF) === 0x115) cells.push([x, y]);
+      const count0 = m.sec.count, attr0 = R().r32(ao) >>> 0, raw0 = R().r16(cellOf(m, cells[0]));
+      const choose = async picks => {
+        document.querySelector('.ts-spots-btn').click(); await wait(400);
+        const cv = document.querySelector('canvas.ts-spots'); assert(cv, 'no map to choose spots on');
+        const rc = cv.getBoundingClientRect();
+        for (const [x, y] of picks) { const o = { bubbles: true, clientX: rc.left + (x + .5) * rc.width / m.w, clientY: rc.top + (y + .5) * rc.height / m.h, buttons: 1 }; cv.dispatchEvent(new MouseEvent('mousedown', o)); cv.dispatchEvent(new MouseEvent('mouseup', o)); }
+        [...document.querySelectorAll('.ts-spots-modal button')].find(b => b.textContent === T('Apply')).click(); await wait(500);
+      };
+      try {
+        assert(cells.length > 4, 'sand spots on Vermilion: ' + cells.length);
+        await choose([cells[0], cells[1]]);
+        let m2 = MapsTab.api.loadMap(3, 5); const at = c => R().r16(cellOf(m2, c)) & 0x3FF, nid = at(cells[0]), loc = nid - G().primaryMetatiles;
+        assert(loc >= 0 && at(cells[1]) === nid, 'both spots share one new block: 0x' + nid.toString(16));
+        assert(cells.slice(2).every(c => at(c) === 0x115), 'the other sand spots stay as they were');
+        assert(m2.sec.count === count0 + 1, 'one new block in the tileset: ' + count0 + ' -> ' + m2.sec.count);
+        assert((R().r16(cellOf(m2, cells[0])) & 0xFC00) === (raw0 & 0xFC00), 'the spot keeps its collision and height');
+        const same = R().u8.slice(m2.prim.meta + 0x115 * 16, m2.prim.meta + 0x115 * 16 + 16).every((b, k) => b === R().u8[m2.sec.meta + loc * 16 + k]);
+        assert(same, 'the copy looks like the sand block');
+        assert((R().r32(R().ptr(m2.sec.off + 20) + loc * 4) >>> 0) === (attr0 | 0x01000000) >>> 0, 'the copy: sand with the land list');
+        assert((R().r32(ao) >>> 0) === attr0, 'the sand block itself did not change');
+        await choose([cells[2]]); m2 = MapsTab.api.loadMap(3, 5);
+        assert(at(cells[2]) === nid && m2.sec.count === count0 + 1, 'a third spot uses the same copy, no new block');
+      } finally { R().u8.set(snap.subarray(0, Math.min(snap.length, R().u8.length))); MapsTab.reset(true); TilesetTab._block(1); }
+      return cells.length + ' sand spots, 3 changed';
+    });
     await test('maps: the world view is the maps screen, its map list opens inside maps on their own and the world again', async () => {
       MapsTab.api.openWorld(); await wait(1200);           // (the test before ends on Blocks & tiles)
       assert(document.querySelector('.wv-maplist') && document.querySelectorAll('#main > .tabs button').length === 2, 'the world view with its map list, no map editor tab');

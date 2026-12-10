@@ -629,8 +629,8 @@ const TestSuite = (() => {
     });
     // test ROMs for run_all.py (tests/badges.lua plays them in mGBA): with all badges / none, the player by the water with
     // a Pokémon that knows Surf, and the same spot with a level 100 Pokémon that knows only Splash in a wild battle
-    await test('badges in the game: test ROMs with all / no badges, Surf by the water and a battle (FireRed and Emerald)', async () => {
-      const list = [], keepFr = R().u8.slice().buffer, keepPt = JSON.stringify(Project.getData('playtest', () => ({ random: true, team: [{ sp: 6, lvl: 50 }] })));
+    await test('badges in the game: test ROMs with all / no badges, Surf by the water and a battle, every HM from the party menu and on the field (FireRed and Emerald)', async () => {
+      const list = [], hmList = [], keepFr = R().u8.slice().buffer, keepPt = JSON.stringify(Project.getData('playtest', () => ({ random: true, team: [{ sp: 6, lvl: 50 }] })));
       const make = async tag => {
         const gm = G(), [mg, mn] = gm.isEmerald ? [0, 0] : [3, 0];          // Petalburg City / Pallet Town
         const s = shore(mg, mn); assert(s, tag + ': no square by the water');
@@ -651,7 +651,46 @@ const TestSuite = (() => {
             list.push(Object.assign({ file, game: tag, mode, badges: all ? 1 : 0, face: s.face, ram: gm.ram, badgeFlag: gm.badgeFlag }, at));
           }
         }
-        return tag + ' ' + mg + '.' + mn + ' (' + s.x + ', ' + s.y + ') ' + s.face;
+        // every HM from the party menu (tests/hm.lua), in the player's room: indoors no HM can be used, so the game
+        // answers either "needs a new badge" or "can't be used here". One ROM per set of badges: all, none, and
+        // 2/4/6/8, 3/4/7/8, 5/6/7/8 - each badge is in its own mix of those three, so together they name the badge.
+        // Then Cut, Rock Smash and Strength the other way, on the field: a tree left of the player, a rock above, a
+        // boulder on the right (the game's own field scripts, as on its maps)
+        const room = (() => {
+          const [g, n] = gm.startMap, r = R(), m = MapsTab.api.loadMap(g, n);
+          const busy = new Set([...m.events.obj, ...m.events.warp, ...m.events.coord].map(e => MapsTab.api.evXY(e).join(',')));
+          const free = (x, y) => x >= 0 && y >= 0 && x < m.w && y < m.h && !((r.r16(m.blocks + (y * m.w + x) * 2) >> 10) & 3) && !busy.has(x + ',' + y);
+          let best = null;                                       // free: the square, left, up, right, two right (where the boulder goes), down
+          for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) if ([[0, 0], [-1, 0], [0, -1], [1, 0], [2, 0], [0, 1]].every(([dx, dy]) => free(x + dx, y + dy))) {
+            const d = Math.abs(x - m.w / 2) + Math.abs(y - m.h / 2); if (!best || d < best.d) best = { g, n, x, y, d };
+          }
+          return best;
+        })();
+        assert(room, tag + ": no free square in the player's room");
+        const FIELD = gm.isEmerald ? { cut: 0x082906BB, smash: 0x082907A6, strength: 0x082908BA } : { cut: 0x081BDF86, smash: 0x081BE07F, strength: 0x081BE190 };   // pret: EventScript_CutTree, _RockSmash, _StrengthBoulder
+        const tpl = {};                                          // how the game's own maps show a tree, a rock and a boulder
+        for (let g = 0; g < gm.mapGroups.length; g++) for (let n = 0; n < (gm.mapGroups[g] || []).length; n++) {
+          const ev = R().ptr(gm.mapGroups[g][n] + 4); if (ev < 0) continue;
+          for (const e of MapsTab.api.readEvents(ev).obj) for (const [k, a] of Object.entries(FIELD)) if (!tpl[k] && R().ptr(e.off + 16) === a - 0x08000000) tpl[k] = { gfx: R().u8[e.off + 1], mv: R().u8[e.off + 9] };
+        }
+        assert(tpl.cut && tpl.smash && tpl.strength, tag + ': no tree, rock or boulder on the maps ' + JSON.stringify(tpl));
+        const field = [['cut', 'left', -1, 0, 15], ['smash', 'up', 0, -1, 249], ['strength', 'right', 1, 0, 70]].map(([kind, dir, dx, dy, mv]) =>
+          ({ kind, dir, x: room.x + dx, y: room.y + dy, move: mv, name: Badges.HM_NAMES[Badges.hmOf(mv)], badge: Badges.badgeFor(mv) }));
+        const objects = () => { for (const f of field) {        // in the test ROM (App.rom is the copy while testRom runs prepare)
+          const e = MapsTab.api.addEvent(room.g, room.n, 'obj', f.x, f.y);
+          App.rom.w8(e.off + 1, tpl[f.kind].gfx); App.rom.w8(e.off + 9, tpl[f.kind].mv); App.rom.wptr(e.off + 16, FIELD[f.kind] - 0x08000000);
+        } };
+        const hms = gm.isEmerald ? [15, 19, 57, 70, 148, 249, 127, 291] : [15, 19, 57, 70, 148, 249, 127];
+        const tries = hms.map((mv, i) => ({ mon: i < 4 ? 0 : 1, pos: i % 4 + 1, move: mv, name: Badges.HM_NAMES[Badges.hmOf(mv)], badge: Badges.badgeFor(mv) }));
+        const moves = hms.concat([0]).slice(0, 8).map((mv, i) => [i < 4 ? 0 : 1, i % 4, mv]);   // two Pokémon, four moves each
+        for (const [set, on] of [['all', () => 1], ['none', () => 0], ['b0', k => k & 1], ['b1', k => k & 2], ['b2', k => k & 4]]) {
+          const pt = JSON.parse(keepPt); pt.badges = Array.from({ length: 8 }, (_, k) => !!on(k)); Project.setData('playtest', pt);
+          const file = tag + '_hm_' + set + '.gba', at = { g: room.g, n: room.n, x: room.x, y: room.y };
+          await Host.writeFile(joinPath(out, 'badges', file), Emu.testRom(Emu.playSpec(Object.assign({ team: [{ sp: 6, lvl: 50 }, { sp: 6, lvl: 50 }], moves, prepare: objects }, at))));
+          hmList.push(Object.assign({ file, game: tag, set, badges: pt.badges.map(b => b ? 1 : 0).join(''), ram: gm.ram, badgeFlag: gm.badgeFlag, tries, field,
+            strengthFlag: gm.isEmerald ? 0x889 : 0x805 }, at));      // FLAG_SYS_USE_STRENGTH
+        }
+        return tag + ' ' + mg + '.' + mn + ' (' + s.x + ', ' + s.y + ') ' + s.face + ', ' + hms.length + ' HMs in ' + room.g + '.' + room.n + ' (' + room.x + ', ' + room.y + ')';
       };
       const done = [];
       try {
@@ -668,7 +707,8 @@ const TestSuite = (() => {
         Project.setData('playtest', JSON.parse(keepPt));
       }
       await Host.writeJSON(joinPath(out, 'badges', 'badges.json'), { roms: list });
-      return list.length + ' ROMs: ' + done.join(', ');
+      await Host.writeJSON(joinPath(out, 'badges', 'hm.json'), { roms: hmList });
+      return (list.length + hmList.length) + ' ROMs: ' + done.join(', ');
     });
     await test('tables: a number typed into a cell is one History step; Esc leaves it; Tab goes to the next cell; values stop at the range', async () => {
       const O = App.game.offsets, o = O.moveData + 33 * 12, v = R().u8[o + 1], pp = R().u8[o + 4], st = History.info().cur;

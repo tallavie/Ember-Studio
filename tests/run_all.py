@@ -7,11 +7,13 @@
 #    (tests/step.lua): the step must move the story on.
 #    badges (also alone: --only badges): the gym badges of Play from here in mGBA (tests/badges.lua), FireRed and
 #    Emerald: with all of them a level 100 Pokémon of another trainer obeys and Surf works, with none it does not;
-#    after the real Play from here start the test team is the player's own and obeys without badges.
+#    after the real Play from here start the test team is the player's own and obeys without badges. Every HM from
+#    the party menu, and Cut, Rock Smash and Strength on a tree, a rock and a boulder (tests/hm.lua), with five sets
+#    of badges: the one badge the game asks for = the editor's.
 # 3. exe: dist/EmberStudio.exe --selftest (when it is there).
 # 4. kl: the Kachol-Lavan example project (../projects/KacholLavan) builds to the same bytes as KL_EXPECT, when both are there.
 # Writes tests/out/report.md and exits with 1 when something failed.
-import os, sys, json, time, shutil, subprocess, urllib.parse, zlib, argparse, glob
+import os, re, sys, json, time, shutil, subprocess, urllib.parse, zlib, argparse, glob
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -123,6 +125,71 @@ def play_badges():
     return rows
 
 
+# the party menu for tests/hm.lua (pret symbol files, as above): gTasks, sMenu (menu.c), sPartyMenuInternal,
+# gPartyMenu, sTextPrinters, the party menu's task functions (choose a Pokémon, its action menu, "needs a new badge",
+# "can't be used here"), sFieldMoves and gText_CantUseUntilNewBadge in the ROM
+HM_RAM = {
+    'fr': {'tasks': 0x03005090, 'menu': 0x0203ADE4, 'pmi': 0x0203B09C, 'pm': 0x0203B0A0, 'printers': 0x02020034, 'fChoose': 0x0811FBA0,
+           'fSelect': 0x08122CD4, 'fRefused': 0x08120430, 'fCant': 0x081249A4, 'fieldMoves': 0x0845A7CE, 'badgeText': 0x08416B52},
+    'em': {'tasks': 0x03005E00, 'menu': 0x0203CD90, 'pmi': 0x0203CEC4, 'pm': 0x0203CEC8, 'printers': 0x020201B0, 'fChoose': 0x081B1370,
+           'fSelect': 0x081B3730, 'fRefused': 0x081B1C1C, 'fCant': 0x081B57B4, 'fieldMoves': 0x08615D7E, 'badgeText': 0x085E97FC},
+}
+HM_SETS = {'all': 'all badges', 'none': 'no badges', 'b0': 'badges 2, 4, 6, 8', 'b1': 'badges 3, 4, 7, 8', 'b2': 'badges 5, 6, 7, 8'}
+
+
+def play_hm():
+    """every HM from the party menu, and Cut / Rock Smash / Strength on the field, with five sets of badges
+    (tests/hm.lua): all, none, and three sets in which each badge has its own pattern -> the one badge the game asks
+    for, compared with the editor's (Badges.badgeFor)"""
+    rows = []
+    exe = server.find_mgba()
+    if not exe: return [('HM badges', False, 0, 'mGBA not found')]
+    d = os.path.join(OUT, 'badges'); j = os.path.join(d, 'hm.json')
+    if not os.path.isfile(j): return [('HM badges', False, 0, 'no HM ROMs (the browser run makes them)')]
+    body = open(os.path.join(HERE, 'hm.lua'), encoding='utf8').read()
+    roms = json.load(open(j, encoding='utf8'))['roms']
+    got = {}                                                         # game -> set -> move -> allowed
+    for sp in roms:
+        name = sp['file'][:-4]
+        res = os.path.join(d, name).replace(os.sep, '/')
+        P = {'out': res, 'game': sp['game'], 'set': sp['set'], 'badges': sp['badges'], 'g': sp['g'], 'n': sp['n'], 'x': sp['x'], 'y': sp['y'],
+             'sb1': sp['ram']['sb1'], 'objs': sp['ram']['objs'], 'badge': sp['badgeFlag'],
+             'flags': BADGE_RAM[sp['game']]['flags'], 'party': BADGE_RAM[sp['game']]['party'], 'tries': sp['tries'],
+             'field': sp['field'], 'strengthFlag': sp['strengthFlag']}
+        P.update(HM_RAM[sp['game']])
+        lua = os.path.join(d, name + '.lua')
+        open(lua, 'w', encoding='utf8').write('P = ' + lua_table(P) + '\n' + body)
+        for f in (res + '.txt', res + '.png'):
+            if os.path.isfile(f): os.remove(f)
+        t0 = time.time()
+        tools.run_mgba(exe, lua, os.path.join(d, sp['file']), 300)
+        log = open(res + '.txt', encoding='utf8').read().strip().splitlines() if os.path.isfile(res + '.txt') else ['no log']
+        ok = bool(log) and log[-1].startswith('PASS')
+        rows.append(('[game] HM menu %s (%s)' % (name, HM_SETS[sp['set']]), ok, int((time.time() - t0) * 1000), log[-1]))
+        print('  %s [game] HM menu %s (%s)  %s' % ('ok  ' if ok else 'FAIL', name, HM_SETS[sp['set']], log[-1]))
+        if ok:
+            for l in log:
+                m = re.match(r'(move|field) (\d+) .*: (allowed|refused)', l)
+                if m: got.setdefault(sp['game'], {}).setdefault(sp['set'], {})[(m.group(1), int(m.group(2)))] = m.group(3) == 'allowed'
+    for game in ('fr', 'em'):
+        sets = got.get(game, {})
+        sp = next((sp for sp in roms if sp['game'] == game), None)
+        tries = [('move', 'from the party menu', t) for t in sp['tries']] + [('field', 'on the field', t) for t in sp['field']] if sp else []
+        for way, where, t in tries:
+            m = (way, t['move']); seen = {k: sets[k].get(m) for k in HM_SETS if k in sets}
+            label = '[game] HM %s %s %s: the badge it needs' % (game, t['name'], where)
+            if len(seen) < len(HM_SETS) or None in seen.values():
+                rows.append((label, False, 0, 'a run is missing'))
+                continue
+            k = sum(1 << i for i, s in enumerate(('b0', 'b1', 'b2')) if seen[s])
+            badge = k + 1 if seen['all'] and not seen['none'] else None
+            ok = badge == t['badge']
+            how = ', '.join('%s %s' % (HM_SETS[s], 'yes' if seen[s] else 'no') for s in HM_SETS)
+            rows.append((label, ok, 0, 'the game: badge %s, the editor: badge %s (%s)' % (badge, t['badge'], how)))
+            print('  %s [game] HM %s %s %s  the game asks for badge %s, the editor shows %s' % ('ok  ' if ok else 'FAIL', game, t['name'], where, badge, t['badge']))
+    return rows
+
+
 def lua_table(v):
     if isinstance(v, dict): return '{ ' + ', '.join('%s = %s' % (k, lua_table(x)) for k, x in v.items()) + ' }'
     if isinstance(v, (list, tuple)): return '{ ' + ', '.join(lua_table(x) for x in v) + ' }'
@@ -183,6 +250,7 @@ def main():
         print('badge ROMs...'); rows += browser(rom, ['en'], 'badges in the game')[0]
     if a.only in (None, 'badges'):
         print('gym badges in mGBA...'); rows += play_badges()
+        print('every HM in mGBA...'); rows += play_hm()
     if a.only in (None, 'exe'):
         print('EmberStudio.exe...'); rows += exe(rom)
     if a.only in (None, 'kl'):

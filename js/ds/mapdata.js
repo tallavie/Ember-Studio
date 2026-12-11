@@ -242,7 +242,7 @@ const DSMaps = (() => {
     if (b === 0x4B || b === 0x4C) return 'climb';
     if (b === 0x5E || b === 0x5F || b >= 0x62 && b <= 0x6F && named || (kind === 'hgss' && b >= 0x3C && b <= 0x3E)) return 'warp';
     if (kind === 'pt' && b >= 0x70 && b <= 0x7D) return 'bridge';
-    if (kind === 'pt' && b >= 0xA1 && b <= 0xA3 || b === 0xA8 || (kind === 'pt' && b === 0xA9)) return 'snow';
+    if (kind === 'pt' && b >= 0xA1 && b <= 0xA3 || b === 0xA8) return 'snow';             // 0xA9 is named for snow but used in Twinleaf and at Lake Verity
     if (b === 0xA4 || (kind === 'pt' && b === 0xA5)) return 'mud';
     if (kind === 'hgss' && b === 0x2C) return 'magma';
     if (kind === 'pt' && b === 0xA0) return 'berry';

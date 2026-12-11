@@ -12,7 +12,7 @@ import project as P                                          # noqa: E402
 import tools as T                                            # noqa: E402
 
 VERSION = '0.7.3-beta'
-DS_VERSION = '0.1.0-preview'                                  # Ember Studio DS (ds.html), its own version line
+DS_VERSION = '0.2.0-preview'                                  # Ember Studio DS (ds.html), its own version line
 TEST_DIR = os.path.join(os.path.dirname(APP), 'tools', 'test')
 MGBA_DIRS = [os.path.join(os.environ.get('LOCALAPPDATA', ''), 'EmberStudio', 'mgba'), os.path.join(APP, 'mgba'), os.path.join(os.path.dirname(APP), 'tools', 'mgba_nightly')]
 
@@ -36,6 +36,35 @@ def find_mgba():
         exe = glob.glob(os.path.join(d, '**', 'mGBA.exe'), recursive=True)
         if exe: return exe[0]
     return None
+
+
+# Ember Studio DS plays in melonDS (not bundled): next to the EXE, or in the tools folder beside the editor
+def find_melonds():
+    exe_dir = os.path.dirname(sys.executable) if getattr(sys, 'frozen', False) else os.path.dirname(APP)
+    dirs = [os.path.join(os.environ.get('LOCALAPPDATA', ''), 'EmberStudio', 'melonds'), os.path.join(exe_dir, 'melonds'),
+            os.path.join(exe_dir, 'tools', 'melonds'), os.path.join(os.path.dirname(exe_dir), 'tools', 'melonds'),
+            os.path.join(os.path.dirname(os.path.dirname(exe_dir)), 'tools', 'melonds')]
+    for d in dirs:
+        exe = os.path.join(d, 'melonDS.exe')
+        if os.path.isfile(exe): return exe
+    return None
+
+
+def play_ds(data):
+    """the game as it is in the editor, in melonDS: one test file per game (its code from the ROM header), and the first
+    time a saved game for it from melonds/saves (a game saved after the opening), so Continue starts in the world"""
+    exe = find_melonds()
+    if not exe: return None
+    code = re.sub(r'[^A-Z0-9]', '_', data[12:16].decode('ascii', 'replace'))
+    rom = os.path.join(T.temp_dir(), 'ember_ds_play_' + code + '.nds')
+    open(rom, 'wb').write(data)
+    sav = rom[:-4] + '.sav'
+    if not os.path.isfile(sav):
+        game = {'CPUE': 'Platinum', 'IPKE': 'HeartGold', 'IPGE': 'SoulSilver'}.get(code)
+        saved = sorted(glob.glob(os.path.join(os.path.dirname(exe), 'saves', (game or '-') + '*.sav')))
+        if saved: open(sav, 'wb').write(open(saved[0], 'rb').read())
+    subprocess.Popen([exe, rom], cwd=os.path.dirname(exe))
+    return rom
 
 
 # native file dialogs: tkinter in a child process (works from any thread); the EXE window replaces this
@@ -106,7 +135,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         path, q = self.q()
         try:
             if path == '/api/info':
-                return self.reply({'app': 'Ember Studio', 'version': VERSION, 'mgba': bool(find_mgba()), 'exe': bool(getattr(sys, 'frozen', False)), 'projects': os.path.join(os.path.expanduser('~'), 'Documents', 'Ember Studio'), 'temp': T.temp_dir()})
+                return self.reply({'app': 'Ember Studio', 'version': VERSION, 'mgba': bool(find_mgba()), 'melonds': bool(find_melonds()), 'exe': bool(getattr(sys, 'frozen', False)), 'projects': os.path.join(os.path.expanduser('~'), 'Documents', 'Ember Studio'), 'temp': T.temp_dir()})
             if path == '/api/settings': return self.reply(load_settings())
             if path == '/api/file':
                 p = q['path']
@@ -154,6 +183,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 rom = os.path.join(TEST_DIR if os.path.isdir(TEST_DIR) else os.environ.get('TEMP', '.'), 'editor_test.gba')
                 open(rom, 'wb').write(self.body())
                 subprocess.Popen([exe, rom]); self.send_response(204); self.end_headers(); return
+            if path == '/api/melonds':                         # Ember Studio DS: play the game as it is now
+                rom = play_ds(self.body())
+                return self.reply({'rom': rom} if rom else {'error': 'melonDS not found'}, 200 if rom else 500)
             if path == '/api/dialog': return self.reply({'path': dialog(self.json_in())})
             if path == '/api/window-icon':                    # the EXE window shows the open game's picture (nothing to do in a plain browser)
                 if icon_hook: icon_hook(base64.b64decode(self.json_in().get('png') or ''))

@@ -70,7 +70,7 @@ def main():
         subprocess.call(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', os.path.join(ROOT, 'tools', 'signing', 'sign.ps1'), exe])
 
 
-DS = '--ds' in sys.argv                                         # Ember Studio DS: EmberStudio-DS-0.1.0-preview.exe opens ds.html
+DS = '--ds' in sys.argv                                         # Ember Studio DS: EmberStudio-DS-<DS_VERSION>.exe opens ds.html
 
 
 def exe_name():                                                  # the version in the file name: EmberStudio-0.4.0.exe

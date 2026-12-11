@@ -10,28 +10,21 @@
 <link rel="stylesheet" href="css/ds.css">
 </head>
 <body class="ds">
-<header class="ds-top">
-  <div class="ds-brand"><img src="ember/icon.png" alt=""><b>Ember Studio DS</b><span class="ds-tag">Preview</span></div>
-  <nav id="dsNav" class="ds-nav"></nav>
-  <div class="ds-game" id="dsGame"></div>
-  <div class="ds-acts">
-    <button id="dsUndo" title="Undo (Ctrl+Z)" disabled>↶</button>
-    <button id="dsRedo" title="Redo (Ctrl+Y)" disabled>↷</button>
-    <button id="dsOpen">Open a game</button>
-    <button id="dsSave" class="primary" disabled>Download as .nds</button>
-    <button id="dsLang" title="Language">עברית</button>
-  </div>
-</header>
+<div id="frame"></div>   <!-- the pills of the 0.7 Board design: js/ds/frame.js -->
 <main id="main"></main>
 <div id="toasts"></div>
 <input type="file" id="dsFile" accept=".nds" hidden>
 <script src="js/i18n.js"></script>
-<script src="js/ds/i18n_ds_he.js"></script>
+<script>I18N.lang = 'en';</script>   <!-- Ember Studio DS is in English only -->
 <script src="js/rom.js"></script>
 <script src="js/host.js"></script>
+<!-- the 0.7 frame (its icons) and table, used as they are -->
+<script src="js/frame.js"></script>
+<script src="js/table.js"></script>
 <script src="js/ds/nds.js"></script>
 <script src="js/ds/text.js"></script>
 <script src="js/ds/game.js"></script>
+<script src="js/ds/frame.js"></script>
 <script src="js/ds/app.js"></script>
 </body>
 </html>

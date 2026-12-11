@@ -219,15 +219,24 @@ const DSGame = (() => {
     }
 
     // ---------- undo ----------
-    // one step: whatever fn changed, as one Undo
-    change(label, fn) {
+    // one step: whatever fn changed, as one Undo; meta (the place it was made in, for History) is kept with it
+    change(label, fn, meta) {
       const before = new Map(this.img.overrides);
       try { fn(); } catch (e) { this.img.overrides = before; this.reload(); throw e; }
       const after = new Map(this.img.overrides);
-      if (!sameMap(before, after)) { this.undo.push({ label, before, after }); this.redo.length = 0; this.emit(); }
+      if (!sameMap(before, after)) { this.undo.push(Object.assign({ label, before, after, at: Date.now() }, meta)); this.redo.length = 0; this.emit(); }
     }
     back() { const s = this.undo.pop(); if (!s) return null; this.redo.push(s); this.img.overrides = new Map(s.before); this.reload(); this.emit(); return s.label; }
     forward() { const s = this.redo.pop(); if (!s) return null; this.undo.push(s); this.img.overrides = new Map(s.after); this.reload(); this.emit(); return s.label; }
+    // History: every step in order (the undone ones after the current one), and going to any of them at once
+    steps() { return this.undo.concat(this.redo.slice().reverse()); }
+    goTo(n) {
+      const all = this.steps(); n = Math.max(0, Math.min(all.length, n));
+      if (n === this.undo.length) return;
+      this.undo = all.slice(0, n); this.redo = all.slice(n).reverse();
+      this.img.overrides = new Map(n ? all[n - 1].after : (all[0] ? all[0].before : this.img.overrides));
+      this.reload(); this.emit();
+    }
     reload() { for (const t of Object.values(this.t)) t.reload(); this.cache = {}; }
     touched() { }
     onChange(f) { this.listeners.push(f); }

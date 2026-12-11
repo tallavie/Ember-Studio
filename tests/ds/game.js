@@ -88,6 +88,15 @@ for (const f of process.argv.slice(2)) {
   console.log(`  grow: moved ${o3.moved.length} file(s), +${o3.grew} bytes`);
   check(g3.species[5] === 'AVERYLONGNAMEFORATEST5' && g3.species[200] === g.species[200], 'a moved message file reads back');
   g.back();
+
+  // History: three steps, then straight to any of them (goTo) and back to the game as it was opened
+  g.undo.length = 0; g.redo.length = 0;
+  g.change('a', () => g.setMon(1, 'hp', 60), { tab: 'pokemon' }); g.change('b', () => g.setMon(1, 'atk', 70)); g.change('c', () => g.setMove(1, 'power', 99));
+  check(g.steps().length === 3 && g.undo[0].tab === 'pokemon' && typeof g.undo[0].at === 'number', 'History keeps each step with its place and time');
+  g.goTo(1); check(g.mon(1).hp === 60 && g.mon(1).atk === 49 && g.move(1).power === 40 && g.redo.length === 2, 'History: back to step 1');
+  g.goTo(3); check(g.mon(1).atk === 70 && g.move(1).power === 99 && g.undo.length === 3, 'History: forward to step 3');
+  g.goTo(2); g.change('d', () => g.setMon(1, 'def', 77)); check(g.steps().length === 3 && g.move(1).power === 40 && g.mon(1).def === 77, 'a new step deletes the greyed ones');
+  g.goTo(0); check(g.mon(1).hp === 45 && g.mon(1).def === 49 && !img.dirty, 'History: the game as it was opened');
   console.log('  ok so far: ' + (fails ? fails + ' failures' : 'all good'));
 }
 process.exit(fails ? 1 : 0);

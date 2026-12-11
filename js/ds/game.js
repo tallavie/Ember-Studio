@@ -83,7 +83,8 @@ const DSGame = (() => {
     line(b, i) { const L = this.lines(b); return L[i] == null ? '' : L[i]; }
     setLine(b, i, s) {
       const d = this.bank(b), lines = d.lines.slice();
-      lines[i] = X.textLine(s);                         // written unpacked: the game reads both
+      const was = d.lines[i];
+      lines[i] = was && was[0] === X.COMP ? pack(X.fromText(s)) : X.textLine(s);   // a packed line (trainer names) stays packed
       this.t.msg.edit(b, () => X.encode({ seed: d.seed, lines }));
       delete this.cache['b' + b]; delete this.cache['L' + b];
     }
@@ -245,13 +246,28 @@ const DSGame = (() => {
     return out;
   }
 
+  // characters -> a packed line: 9 bits a letter, then 0x1FF, 15 bits a word, the last word filled with 1s; a last word
+  // of only 1s is left out (checked: every packed trainer name of the three games comes back the same)
+  function pack(chars) {
+    const w = [X.COMP]; let acc = 0, bits = 0;
+    for (const c of chars.concat([0x1FF])) {
+      if (c > 0x1FF) throw new Error('This letter cannot be in a trainer name');
+      acc |= c << bits; bits += 9;
+      while (bits >= 15) { w.push(acc & 0x7FFF); acc >>>= 15; bits -= 15; }
+    }
+    if (bits > 0) w.push((acc | (0x7FFF << bits)) & 0x7FFF);
+    if (w.length > 2 && w[w.length - 1] === 0x7FFF) w.pop();
+    w.push(X.END);
+    return w;
+  }
+
   // Platinum: rates and slots as u32 (grass: level, species), water slots (max, min, pad, species)
   function encPt(a) {
     const g = [], S = (label, slots) => g.push({ label, slots });
     const grass = [20, 20, 10, 10, 10, 10, 5, 5, 4, 4, 1, 1];
     S('Grass', grass.map((pct, k) => ({ pct, species: u32(a, 8 + k * 8), lv: [4 + k * 8, 4], spAt: [8 + k * 8, 4], min: u32(a, 4 + k * 8) })));
     const two = (label, o, n, rep) => S(label, Array.from({ length: n }, (_, k) => ({ species: u32(a, o + k * 4), spAt: [o + k * 4, 4], replaces: rep && rep[k] })));
-    two('Swarm', 100, 2, ['20%', '20%']); two('Morning & day', 108, 2, ['10%', '10%']); two('Night', 116, 2, ['10%', '10%']);
+    two('Swarm', 100, 2, ['20%', '20%']); two('Day', 108, 2, ['10%', '10%']); two('Night', 116, 2, ['10%', '10%']);
     two('Poké Radar', 124, 4, ['10%', '10%', '1%', '1%']);
     two('Ruby in the GBA slot', 164, 2); two('Sapphire in the GBA slot', 172, 2); two('Emerald in the GBA slot', 180, 2);
     two('FireRed in the GBA slot', 188, 2); two('LeafGreen in the GBA slot', 196, 2);
@@ -293,7 +309,7 @@ const DSGame = (() => {
     return g;
   }
 
-  return { detect, EVO, EVS, PERSONAL, MOVE, unpack, Game };
+  return { detect, EVO, EVS, PERSONAL, MOVE, unpack, pack, Game };
 })();
 
 if (typeof module !== 'undefined') module.exports = DSGame;

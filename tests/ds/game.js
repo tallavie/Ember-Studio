@@ -47,9 +47,10 @@ for (const f of process.argv.slice(2)) {
   check(n === 0, 'text banks written back differ: ' + n);
   const out0 = img.build().u8;
   check(same(out0, img.u8), 'the ROM built after writing everything back is not the same');
-  // trainer names are packed (9 bits a letter): they come back unpacked, with the same text
-  { const b = g.def.banks.trNames, L = g.lines(b); for (let i = 0; i < L.length; i++) g.setLine(b, i, L[i]);
-    const L2 = g.lines(b); check(L2.every((x, i) => x === L[i]), 'trainer names written back unpacked read the same'); }
+  // trainer names are packed (9 bits a letter): written back packed, byte for byte
+  { const b = g.def.banks.trNames, a = g.t.msg.get(b).slice(), L = g.lines(b); for (let i = 0; i < L.length; i++) g.setLine(b, i, L[i]);
+    check(same(g.t.msg.get(b), a), 'trainer names written back (packed) are not the same bytes');
+    const out1 = img.build().u8; check(same(out1, img.u8), 'the ROM after writing the trainer names back is not the same'); }
   img.overrides = before; g.reload();
 
   // the wild tables: HeartGold has Growlithe, SoulSilver Vulpix (their own files)

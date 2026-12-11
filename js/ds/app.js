@@ -13,7 +13,7 @@ const DS = {
     try { img = new NDS.Image(bytes, name); g = DSGame.detect(img); }
     catch (e) { toast(T(e.message), 'err'); return; }
     if (this.g && this.g.undo.length && !(await ask(T('Close this game? Changes you did not download are lost.'), { danger: true }))) return;
-    this.g = g; this.path = path || null; this.sel = { pokemon: 1, moves: 1, trainers: 1, wild: 0, text: g.def.banks.species };
+    this.g = g; this.path = path || null; this._orig = null; this.sel = { pokemon: 1, moves: 1, trainers: 1, wild: 0, text: g.def.banks.species };
     g.onChange(() => this.bar());
     if (g.changedFromOriginal.length) toast(Tf('This ROM differs from the original game in: {w}. Check what you see before you change it.', { w: g.changedFromOriginal.join(', ') }), 'err');
     this.show(this.tab === 'start' ? 'pokemon' : this.tab);
@@ -351,7 +351,7 @@ DS.screens.text = function (root) {
       try { DSText.textLine(ta.value); }                // a letter the game does not have: say so, keep the line
       catch (e) { toast(T(e.message), 'err'); ta.value = L[i]; return; }
       // a name is copied into a fixed-size place in the game: no longer than the longest one it came with
-      if (known[cur] && known[cur] !== 'trNames' && DSText.fromText(ta.value).length > g.maxLen(cur)) { toast(Tf('A name here can be {n} letters at most', { n: g.maxLen(cur) }), 'err'); ta.value = L[i]; return; }
+      if (known[cur] && DSText.fromText(ta.value).length > g.maxLen(cur)) { toast(Tf('A name here can be {n} letters at most', { n: g.maxLen(cur) }), 'err'); ta.value = L[i]; return; }
       this.step('Text · #' + cur + '.' + i, () => g.setLine(cur, i, ta.value));
       ta.parentNode.classList.toggle('ch', ta.value !== orig[i]);
     };

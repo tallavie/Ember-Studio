@@ -65,7 +65,7 @@ Object.assign(I18N.dicts.he, {
   'Wild Pokémon area': 'אזור פוקימוני בר', "Area numbers are the game's own; the list shows the first Pokémon of each area. Which map uses an area is in the map headers (next version).":
     'המספרים של האזורים הם של המשחק עצמו; הרשימה מציגה את הפוקימונים הראשונים בכל אזור. איזו מפה משתמשת באיזה אזור כתוב בכותרות המפות (בגרסה הבאה).',
   'How often (0 = never)': 'כמה פעמים (0 = אף פעם)', 'replaces a slot': 'מחליף משבצת', 'rate': 'תדירות',
-  'Grass': 'עשב', 'Swarm': 'נחיל', 'Morning & day': 'בוקר ויום', 'Night': 'לילה', 'Poké Radar': 'מכ״ם פוקי',
+  'Grass': 'עשב', 'Swarm': 'נחיל', 'Day': 'יום', 'This letter cannot be in a trainer name': 'האות הזאת לא יכולה להיות בשם של מאמן', 'Night': 'לילה', 'Poké Radar': 'מכ״ם פוקי',
   'Ruby in the GBA slot': 'Ruby בחריץ ה-GBA', 'Sapphire in the GBA slot': 'Sapphire בחריץ ה-GBA', 'Emerald in the GBA slot': 'Emerald בחריץ ה-GBA',
   'FireRed in the GBA slot': 'FireRed בחריץ ה-GBA', 'LeafGreen in the GBA slot': 'LeafGreen בחריץ ה-GBA',
   'Surfing': 'גלישה', 'Old Rod': 'חכה ישנה', 'Good Rod': 'חכה טובה', 'Super Rod': 'חכת על', 'Rock Smash': 'ניפוץ סלעים',

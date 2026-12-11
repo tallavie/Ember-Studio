@@ -8,7 +8,14 @@
 //   menu icons       Platinum poketool/icongra/pl_poke_icon.narc, HGSS a/0/2/0: one palette file (3 palettes are
 //                    used), then from file 7 one icon a number (species 0..493, the eggs, then the forms): 32x64 in
 //                    8x8 tiles, two 32x32 frames. Which palette each icon uses is a byte table in the game code (arm9),
-//                    found when it is needed (HGSS keep their arm9 packed: unpacked here, see arm9()).
+//                    found when it is needed (HGSS keep their arm9 packed: unpacked here, see arm9()). A form of
+//                    Deoxys, Unown, Burmy, Wormadam, Shellos, Gastrodon, Giratina, Shaymin and Rotom (HGSS: also
+//                    Castform and Cherrim) has its own icon, see FORM_ICONS.
+//   animation        Platinum poketool/poke_edit/pl_poke_data.narc, HGSS a/1/8/0: one file, 89 bytes a species: front
+//                    then back, each [cry delay, move, start delay, 10 steps of (frame, ticks - 1, x, unused)]; a frame
+//                    of -1 ends, -2 or less goes back to step (-frame - 2) until it was reached "ticks" times. A tick
+//                    is 1/30 s. The preview plays the frame changes and the x shifts (not "move": another animation the game
+//                    picks by that number).
 //   trainer classes  Platinum poketool/trgra/trfgra.narc, HGSS a/0/5/8: 5 files a class; the battle picture is file 4
 //                    (160x80 in rows, the left 80x80 is used) with the palette of file 1.
 //   The pixels of battle and trainer pictures are scrambled: each 16-bit word is XORed with a number that changes
@@ -17,7 +24,8 @@
 //   HeartGold and SoulSilver). Which archive uses which is fixed below; tests/ds/gfx.js checks it against every file.
 //
 // Use (the trainers screen and others):
-//   DSGfx.iconCanvas(species, 32, form)       a menu icon (32x32), as a <canvas>
+//   DSGfx.iconCanvas(species, 32, form)       a menu icon (32x32), as a <canvas>; form 0 or one without an icon of
+//                                             its own shows the species' icon
 //   DSGfx.trainerCanvas(trainerClass, 80)     a trainer class's battle picture (80x80)
 //   DSGfx.monCanvas(species, { back, shiny, female, size })
 // They draw from the game open in DS (DS.g). A picture that cannot be read gives an empty canvas, never an error.
@@ -30,10 +38,11 @@ const DSGfx = (() => {
   // ---------- where the pictures are ----------
   const PT = {
     mons: 'poketool/pokegra/pl_pokegra.narc', icons: 'poketool/icongra/pl_poke_icon.narc', trainers: 'poketool/trgra/trfgra.narc',
+    anim: 'poketool/poke_edit/pl_poke_data.narc',
     scramble: { mons: 'f', trainers: 'f' }, iconPalAt: 0xF0780,      // where Platinum (Rev 1) keeps the icon palette table: a hint, checked
   };
   const HGSS = {
-    mons: 'a/0/0/4', icons: 'a/0/2/0', trainers: 'a/0/5/8',
+    mons: 'a/0/0/4', icons: 'a/0/2/0', trainers: 'a/0/5/8', anim: 'a/1/8/0',
     scramble: { mons: 'f', trainers: 'b' }, iconPalAt: 0xFFC10,      // in the unpacked arm9
   };
   const GAMES = { pt: PT, hg: HGSS, ss: HGSS };
@@ -122,7 +131,15 @@ const DSGfx = (() => {
     return out;
   }
   function arm9(img) {
-    const st = S(img); if (st.arm9) return st.arm9;
+    const st = S(img);
+    // once the shared arm9 code of the ds-items branch is merged (img.arm9Code(): unpacked, the edited copy or the
+    // original), read through it; until then, the game code as it is in the ROM, unpacked here
+    if (typeof img.arm9Code === 'function') {
+      const u8 = img.arm9Code();
+      if (!st.arm9 || st.arm9.u8 !== u8) st.arm9 = { u8, packed: !!img.codePacked };
+      return st.arm9;
+    }
+    if (st.arm9Raw) return st.arm9Raw;
     const a = img.u8.subarray(img.arm9.off, img.arm9.off + img.arm9.size);
     let out = { u8: a, packed: false };
     for (let i = 0; i + 8 <= Math.min(a.length, 0x8000); i += 4) {
@@ -131,7 +148,7 @@ const DSGfx = (() => {
       if (end) out = { u8: blz(a, end - img.arm9.ram), packed: true };
       break;
     }
-    return (st.arm9 = out);
+    return (st.arm9Raw = out);
   }
 
   // ---------- reading once ----------
@@ -190,6 +207,28 @@ const DSGfx = (() => {
     const pic = picture(g.img, P.mons, px, sp * 6 + (o.shiny ? 5 : 4), { mode: P.scramble.mons, frame: o.frame });
     return pic && o.form ? Object.assign({}, pic, { form: 0, fallback: true }) : pic;
   }
+  // How the two frames of a battle picture are played when the Pokémon comes out (its summary, a battle): one file
+  // (Platinum poketool/poke_edit/pl_poke_data.narc, HGSS a/1/8/0) of 89 bytes a species: front, then back, each
+  // [u8 cry delay, u8 movement (the squash / hop scripts of pokeanime: not played here), u8 delay before it starts, then
+  // 10 steps of (s8 frame, u8 time, s8 x shift, s8 y (not used by the game))], then 3 bytes for the shadow. A step is
+  // shown for time + 1 ticks of the game (about 30 a second). Frame -1 ends (back to frame 0, no shift); -2 and below
+  // go back to step (-frame - 2) until that step has been reached `time` times in all.
+  // -> { delay, move, steps: [{ frame, ticks, x }] } or null
+  const s8 = v => v > 127 ? v - 256 : v;
+  function animation(g, sp, back) {
+    const P = GAMES[g.key]; if (!P || !(sp > 0 && sp < SPECIES)) return null;
+    const e = narc(g.img, P.anim), a = e && e.files && e.files[0];
+    if (!a || a.length < (sp + 1) * 89) return null;
+    const r = sp * 89 + (back ? 43 : 0), steps = [], seen = {};
+    for (let i = 0, n = 0; i < 10 && n < 100; n++) {
+      const o = r + 3 + i * 4, f = s8(a[o]), t = a[o + 1];
+      if (f === -1) break;
+      if (f <= -2) { seen[i] = (seen[i] || 0) + 1; if (!t || seen[i] >= t) { seen[i] = 0; i++; } else i = Math.min(9, -f - 2); continue; }
+      steps.push({ frame: f > 1 ? 0 : f, ticks: t + 1, x: s8(a[o + 2]) }); i++;
+    }
+    return steps.length ? { delay: a[r + 2], move: a[r + 1], steps } : null;
+  }
+
   // does this Pokémon look different as a female (its own female pictures, not the male ones again)?
   function hasFemale(g, sp) {
     const P = GAMES[g.key]; if (!P || !(sp > 0 && sp < SPECIES)) return false;
@@ -201,42 +240,56 @@ const DSGfx = (() => {
   }
 
   // ---------- menu icons ----------
-  // the palette of each icon: a byte table in the game code. The address of the three US games is a hint, checked:
-  // as long as there are icons, every byte 0-2, starting as the games do (no Pokémon, the Bulbasaur, Charmander and
-  // Squirtle lines). Else the code is searched for that start; if it is not there, every icon gets palette 0.
+  // the palette of each icon: a byte table in the game code, one byte 0-2 an icon. The address of the three US games
+  // is a hint, checked (see findIconPals); if it does not hold, the code is searched for the start the games have (no
+  // Pokémon, the Bulbasaur, Charmander and Squirtle lines); if that is not there either, every icon gets palette 0.
   const PAL_START = [0, 1, 1, 1, 0, 0, 0, 0, 2, 2];
   // code a, n icons, the hint -> where the table starts, or -1
   function findIconPals(a, n, hint) {
     if (!(n > PAL_START.length)) return -1;
-    const ok = at => {
+    // strict (searching the whole code): the start of the games; at the hint each of the 3 palettes is used by at least
+    // a twentieth of the icons instead (so an edited value at the start does not lose the table; zeros do not pass)
+    const ok = (at, strict) => {
       if (!(at >= 0) || at + n > a.length) return false;
-      for (let k = 0; k < PAL_START.length; k++) if (a[at + k] !== PAL_START[k]) return false;
-      for (let k = 0; k < n; k++) if (a[at + k] > 2) return false;
-      return true;
+      if (strict) for (let k = 0; k < PAL_START.length; k++) if (a[at + k] !== PAL_START[k]) return false;
+      const use = [0, 0, 0];
+      for (let k = 0; k < n; k++) { const v = a[at + k]; if (v > 2) return false; use[v]++; }
+      return strict || use.every(u => u >= n / 20);
     };
-    if (ok(hint)) return hint;
-    for (let i = 0; i + n <= a.length; i++) if (a[i] === 0 && a[i + 1] === 1 && ok(i)) return i;
+    if (ok(hint, false)) return hint;
+    for (let i = 0; i + n <= a.length; i++) if (a[i] === 0 && a[i + 1] === 1 && ok(i, true)) return i;
     return -1;
   }
   function iconPals(g) {
     const P = GAMES[g.key], st = S(g.img); if (!P) return null;
-    if (st.iconPals !== undefined) return st.iconPals;
-    let out = null;
+    let a = null, out = null;
+    try { a = arm9(g.img).u8; } catch (err) { warn('icon palettes: ' + err.message); }
+    if (st.iconPals !== undefined && st.iconPalsOf === a) return st.iconPals;     // read again only for other code
     try {
-      const e = narc(g.img, P.icons), n = e && e.files ? e.files.length - ICON0 : 0, a = arm9(g.img).u8, at = findIconPals(a, n, P.iconPalAt);
-      if (at >= 0) out = { at, pals: a.slice(at, at + n) }; else warn('the icon palette table was not found: icons use palette 0');
+      const e = narc(g.img, P.icons), n = e && e.files ? e.files.length - ICON0 : 0, at = a ? findIconPals(a, n, P.iconPalAt) : -1;
+      if (at >= 0) out = { at, pals: a.slice(at, at + n) }; else if (a) warn('the icon palette table was not found: icons use palette 0');
     } catch (err) { warn('icon palettes: ' + err.message); }
+    st.iconPalsOf = a;
     return (st.iconPals = out);
   }
-  // icon number: species 1..493 as they are, 494 the egg, 495 the Manaphy egg. Forms are not read in this version.
+  // icon number: species 1..493 as they are, 494 the egg, 495 the Manaphy egg, then the forms. A form f (1, 2, ...) of
+  // these species is icon base + f - 1 (as the games pick them); any other form, or one past the last, shows the
+  // species' own icon, as in the game (Castform, Cherrim and Arceus have one icon; HeartGold and SoulSilver add icons
+  // for Castform's and Cherrim's battle forms).
+  const FORM_ICONS = { 386: [496, 3], 201: [500, 27], 412: [527, 2], 413: [529, 2], 422: [531, 1], 423: [532, 1], 487: [533, 1], 492: [534, 1], 479: [535, 5] };
+  const FORM_ICONS_HGSS = { 351: [540, 3], 421: [543, 1] };
+  function iconNumber(g, sp, form) {
+    const t = form > 0 && (FORM_ICONS[sp] || (g.key !== 'pt' && FORM_ICONS_HGSS[sp]));
+    return t && form <= t[1] ? t[0] + form - 1 : sp;
+  }
   function icon(g, sp, o = {}) {
     const P = GAMES[g.key]; if (!P) return null;
-    const n = o.egg ? (sp === 490 ? 495 : 494) : sp;
-    if (!(n > 0 && n <= 495)) return null;
+    const e = narc(g.img, P.icons), count = e && e.files ? e.files.length - ICON0 : 0;
+    const n = o.egg ? (sp === 490 ? 495 : 494) : sp > 0 && sp < SPECIES ? iconNumber(g, sp, o.form | 0) : -1;
+    if (!(n > 0 && n < count)) return null;
     const t = iconPals(g), pn = t ? t.pals[n] : 0;
     const pic = picture(g.img, P.icons, ICON0 + n, 0, { kind: 'icon', pn, frame: o.frame });
-    if (!pic) return null;
-    return o.form || !t ? Object.assign({}, pic, { form: 0, fallback: true }) : pic;
+    return pic && !t ? Object.assign({}, pic, { fallback: true }) : pic;
   }
 
   // ---------- trainer classes ----------
@@ -255,17 +308,40 @@ const DSGfx = (() => {
     return new Uint8ClampedArray(out.buffer);
   }
   const imgData = new WeakMap();
+  function dataOf(pic) { let d = imgData.get(pic); if (!d) { d = new ImageData(toRGBA(pic), pic.w, pic.h); imgData.set(pic, d); } return d; }
   // a <canvas> of the picture, size = its width on the page (pixels stay sharp); no picture: an empty one, same size
   function canvas(pic, size, cls) {
     const w = pic ? pic.w : 1, hgt = pic ? pic.h : 1, c = document.createElement('canvas');
     c.width = w; c.height = hgt; c.className = 'pixel ds-pic' + (cls ? ' ' + cls : '') + (pic ? '' : ' none');
     if (size) { c.style.width = size + 'px'; c.style.height = Math.round(size * hgt / w) + 'px'; }
-    if (pic) {
-      let d = imgData.get(pic);
-      if (!d) { d = new ImageData(toRGBA(pic), pic.w, pic.h); imgData.set(pic, d); }
-      c.getContext('2d').putImageData(d, 0, 0);
-    }
+    if (pic) c.getContext('2d').putImageData(dataOf(pic), 0, 0);
     return c;
+  }
+  // Plays a Pokémon's animation on its canvas c (shown `scale` times bigger): after the game's delay the steps, then
+  // back to frame 0; again after a rest while the canvas is on the page (once, on a click, if the system asks for less
+  // motion). A click plays it from the start.
+  const TICK = 1000 / 30;                                 // a tick of the game's main loop (two screen frames)
+  function player(c, f0, f1, an, scale) {
+    if (!an || !f0) return;
+    const ctx = c.getContext('2d'), frames = [dataOf(f0), f1 ? dataOf(f1) : dataOf(f0)];
+    const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let timer = null, run = 0;
+    const show = (f, x) => { ctx.putImageData(frames[f] || frames[0], 0, 0); c.style.transform = x ? 'translateX(' + x * scale + 'px)' : ''; };
+    const play = auto => {
+      const my = ++run; clearTimeout(timer); let k = -1;
+      const next = () => {
+        if (my !== run || !c.isConnected) return;
+        if (++k >= an.steps.length) { show(0, 0); if (!calm) timer = setTimeout(() => play(true), 2400); return; }
+        const s = an.steps[k]; show(s.frame, s.x); timer = setTimeout(next, s.ticks * TICK);
+      };
+      show(0, 0);
+      if (auto && calm) return;
+      timer = setTimeout(next, Math.max(an.delay * TICK, auto ? 250 : 0));
+    };
+    c.title = T('Click to play its animation again');
+    c.classList.add('ds-anim');
+    c.addEventListener('click', () => play(false));
+    play(true);
   }
   const G = () => (typeof DS !== 'undefined' && DS.g) || null;
   const safe = f => { try { return f(); } catch (err) { warn(err.message); return null; } };
@@ -288,7 +364,9 @@ const DSGfx = (() => {
     const opts = () => ({ back: view.back, shiny: view.shiny, female: view.female && fem });
     const segs = h('div', { class: 'ds-mpic-segs' });
     const draw = () => {
-      box.replaceChildren(monCanvas(sp, Object.assign({ size: 160 }, opts())));
+      const o = opts(), c = monCanvas(sp, Object.assign({ size: 160 }, o));
+      box.replaceChildren(c);
+      safe(() => player(c, mon(g, sp, o), mon(g, sp, Object.assign({ frame: 1 }, o)), animation(g, sp, o.back), 2));
       segs.replaceChildren(...[
         seg([['Front', !view.back, () => { view.back = false; }], ['Back', view.back, () => { view.back = true; }]]),
         seg([['Normal', !view.shiny, () => { view.shiny = false; }], ['Shiny', view.shiny, () => { view.shiny = true; }]]),
@@ -304,7 +382,7 @@ const DSGfx = (() => {
       h('div', { class: 'ds-mhead-main' }, ...kids));
   }
 
-  return { GAMES, SPECIES, ICON0, ncgr, nclr, rgba, unscramble, pixels, blz, arm9, narc, mon, hasFemale, icon, iconPals, findIconPals, trainer, trainerCount,
+  return { GAMES, SPECIES, ICON0, FORM_ICONS, FORM_ICONS_HGSS, ncgr, nclr, rgba, unscramble, pixels, blz, arm9, narc, mon, animation, hasFemale, icon, iconNumber, iconPals, findIconPals, trainer, trainerCount,
     toRGBA, canvas, monCanvas, iconCanvas, trainerCanvas, savePNG, monHead, view };
 })();
 

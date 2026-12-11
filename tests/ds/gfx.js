@@ -87,6 +87,28 @@ for (const f of process.argv.slice(2)) {
   check(DSGfx.mon(g, 0) === null && DSGfx.mon(g, 494) === null && DSGfx.mon(g, -1) === null, 'no picture for species 0 or out of range');
   check(DSGfx.mon(g, 25, { form: 1 }).fallback === true, 'a form is not read yet: the base picture says so');
 
+  // ---- the animation of each picture (as the battle plays it): steps of frame 0 or 1, a tick or more each
+  let noAnim = [], badAnim = [], loops = 0;
+  const anim = DSGfx.narc(img, P.anim).files[0];
+  check(anim && anim.length >= 494 * 89, 'the animation file has 89 bytes a Pokémon: ' + (anim && anim.length));
+  for (let sp = 1; sp < 494; sp++) for (const back of [false, true]) {
+    const a = DSGfx.animation(g, sp, back);
+    for (let i = 0; i < 10; i++) { const f = anim[sp * 89 + (back ? 43 : 0) + 3 + i * 4]; if (f === 0xFF) break; if (f >= 0x80) { loops++; break; } }
+    if (!a) { noAnim.push(sp + (back ? ' back' : '')); continue; }
+    if (!(a.delay >= 0 && a.steps.length <= 100 && a.steps.every(s => (s.frame === 0 || s.frame === 1) && s.ticks >= 1 && Number.isInteger(s.x)))) badAnim.push(sp + (back ? ' back' : ''));
+  }
+  console.log(`  animations: ${986 - noAnim.length} of 986, ${loops} with a loop; none: ${noAnim.join(', ')}`);
+  check(!badAnim.length, 'animations that do not read well: ' + badAnim.slice(0, 6).join(', '));
+  check(noAnim.length <= 2 && loops > 100, 'faces without an animation: ' + noAnim.join(', '));
+  // a loop step goes back (its count - 1) times: Platinum's Charmander front is 0, 1, 0, back to the 1 once (count 2)
+  const steps = (sp, back) => { const a = DSGfx.animation(g, sp, back); return a ? a.steps.map(s => s.frame + ':' + s.ticks).join(' ') : ''; };
+  if (g.key === 'pt') {
+    check(steps(4, false) === '0:13 1:7 0:7 1:7 0:7', 'Charmander front, a loop with count 2: ' + steps(4, false));
+    check(steps(12, false) === '1:3 0:3 1:3 0:3 1:3 0:3', 'Butterfree front, a loop with count 3: ' + steps(12, false));
+    check(steps(10, false) === '1:6 0:6', 'Caterpie front, a loop with count 1 does not go back: ' + steps(10, false));
+  }
+  check(DSGfx.animation(g, 0) === null && DSGfx.animation(g, 494) === null, 'no animation for species 0 or out of range');
+
   // ---- the game code and the icon palette table
   const a9 = DSGfx.arm9(img);
   if (g.key === 'pt') check(!a9.packed && a9.u8.length === img.arm9.size, 'Platinum arm9 is not packed');
@@ -101,6 +123,7 @@ for (const f of process.argv.slice(2)) {
   check(tp && tp.pals.length === nIcons && tp.pals.every(v => v <= 2), 'icon palette table: one byte 0-2 an icon');
   check(tp && tp.at === P.iconPalAt, 'icon palette table at the known place of the US game');
   check(tp && DSGfx.findIconPals(a9.u8, nIcons, -1) === tp.at && DSGfx.findIconPals(a9.u8, nIcons, tp.at + 1) === tp.at, 'the icon palette table is found without its hint too');
+  check(DSGfx.findIconPals(new Uint8Array(4096), nIcons, 0) === -1 && DSGfx.findIconPals(a9.u8, nIcons, tp ? tp.at + nIcons : 0) === (tp ? tp.at : -1), 'zeros at the hint are not the table (and the real one is found instead)');
   check(tp && tp.pals[1] === 1 && tp.pals[4] === 0 && tp.pals[25] === 2, 'icon palettes: Bulbasaur 1, Charmander 0, Pikachu 2');
   let badIcons = [];
   for (let n = 1; n < 494; n++) { const p = DSGfx.icon(g, n); if (!p || p.w !== 32 || p.h !== 32 || painted(p) < 20 || p.fallback) badIcons.push(n); }
@@ -108,6 +131,37 @@ for (const f of process.argv.slice(2)) {
   check(!badIcons.length, 'icons that do not read: ' + badIcons.slice(0, 8).join(', '));
   check(DSGfx.icon(g, 0) === null && DSGfx.icon(g, 9999) === null, 'no icon for 0 or out of range');
   check(DSGfx.nclr(icons[0]).length >= 48, 'the icon palette file has the 3 palettes');
+  // form icons: each form has its own icon; the last one is the last icon file; a form past the last (or of a Pokémon
+  // without form icons) shows the Pokémon's own icon
+  const formIcons = Object.assign({}, DSGfx.FORM_ICONS, g.key === 'pt' ? {} : DSGfx.FORM_ICONS_HGSS);
+  let badForm = [], lastIcon = 495;
+  for (const k in formIcons) {
+    const sp = +k, [base, n] = formIcons[k], own = DSGfx.icon(g, sp);
+    for (let f = 1; f <= n; f++) {
+      const p = DSGfx.icon(g, sp, { form: f }); lastIcon = Math.max(lastIcon, base + f - 1);
+      if (!p || p.fallback || painted(p) < 20 || p === own || DSGfx.iconNumber(g, sp, f) !== base + f - 1) badForm.push(sp + '/' + f);
+    }
+    if (DSGfx.icon(g, sp, { form: n + 1 }) !== own) badForm.push(sp + ' past its last form');
+  }
+  check(!badForm.length, 'form icons that do not read: ' + badForm.slice(0, 8).join(', '));
+  check(lastIcon === nIcons - 1, 'the form icons end at the last icon file: ' + lastIcon);
+  check(DSGfx.icon(g, 25, { form: 1 }) === DSGfx.icon(g, 25) && DSGfx.icon(g, 493, { form: 5 }) === DSGfx.icon(g, 493), 'no form icon (Pikachu, Arceus): the Pokémon\'s own icon');
+  if (g.key === 'pt') check(DSGfx.icon(g, 351, { form: 1 }) === DSGfx.icon(g, 351), 'Platinum has no Castform form icons');
+  const decompPals = { 494: 1, 495: 2, 527: 1, 528: 0, 529: 1, 534: 1, 535: 0, 536: 0, 537: 0, 538: 0, 539: 0 };
+  if (g.key !== 'pt') decompPals[543] = 1;
+  check(tp && Object.keys(decompPals).every(n => tp.pals[n] === decompPals[n]), 'icon palettes of the eggs and forms as the game sources give them');
+  // once the shared arm9 code (ds-items: img.arm9Code(), the edited copy or the original) is merged, the table is read
+  // through it, and again when the code changes; here it is played by a function
+  if (tp) {
+    const code = a9.u8.slice(), edited = code.slice(), oldIcon = DSGfx.icon(g, 4); edited[tp.at + 4] = 2;
+    img.arm9Code = () => code;
+    check(same(DSGfx.iconPals(g).pals, tp.pals), 'through img.arm9Code() the icon palette table is the same');
+    img.arm9Code = () => edited;
+    const t2 = DSGfx.iconPals(g), newIcon = DSGfx.icon(g, 4);
+    check(t2.pals[4] === 2 && newIcon !== oldIcon && same(newIcon.px, oldIcon.px) && !same(newIcon.pal, oldIcon.pal), 'an edited icon palette table (Charmander on palette 2) is read again');
+    img.arm9Code = () => a9.u8; DSGfx.iconPals(g); delete img.arm9Code;
+    check(DSGfx.iconPals(g).pals[4] === 0 && DSGfx.arm9(img) === a9, 'without img.arm9Code the ROM\'s own code is read again');
+  }
 
   // ---- trainer classes: as many pictures as class names
   const nTr = DSGfx.trainerCount(g); let badTr = [];

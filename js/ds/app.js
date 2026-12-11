@@ -10,6 +10,7 @@ const VIEWS_KEY = 'ember-ds-views', RECENT_KEY = 'ember-ds-recent';
 
 const DS = {
   g: null, tab: 'start', sel: {}, q: {}, typeF: {}, path: null, name: '', saved: null, views: null, peekView: {},
+  placeDesc: {}, searchMore: [],               // what other files add: a place's line on the board, more for Search
 
   get fileName() { return this.name || ''; },
   // changes since the last download (the dot on the file chip)
@@ -182,6 +183,7 @@ const DS = {
     }
     const places = g.areaNames();
     if (places) for (const [i, names] of places) { const s = Math.min(...names.map(score).map(x => x < 0 ? 9 : x)); if (s < 9) add(s + .3, { tab: 'wild', title: names.join(' / '), sub: '#' + i + ' · ' + T('Wild Pokémon'), go: () => this.open('wild', i) }); }
+    for (const f of this.searchMore) f(q, add, score);
     res.sort((a, b) => a[0] - b[0] || a[1].title.length - b[1].title.length);
     return res.slice(0, 60).map(x => x[1]);
   },
@@ -207,7 +209,7 @@ DS.screens.start = function (root) {
     h('div', { class: 'panel ds-note' }, h('h3', {}, T('A preview')),
       h('p', {}, T('The games this version writes are checked byte by byte: everything you did not change stays exactly the same. Platinum and HeartGold games it wrote were played in melonDS. Keep a copy of your ROM and test your game before you share it.'))),
     h('div', { class: 'panel' }, h('h3', {}, T('Not in this version yet')),
-      h('p', { class: 'muted' }, T('Maps, scripts, pictures, music, the starters and TM lists (they live in the game code), and Hebrew inside the game.'))));
+      h('p', { class: 'muted' }, T('Maps, scripts, pictures, music, the starters (they live in the game code), and Hebrew inside the game.'))));
   root.append(wrap);
 };
 
@@ -224,7 +226,7 @@ DS.screens.home = function (root) {
   const area = a => h('section', { class: 'gb-area', 'data-area': a.id },
     h('header', {}, h('div', {}, h('h2', {}, T(a.name)), h('p', {}, T(a.sub))), h('small', {}, a.places.length === 1 ? T('1 place') : Tf('{n} places', { n: a.places.length }))),
     ...a.places.map(k => h('button', { class: 'gb-place', 'data-tab': k, onclick: () => this.show(k) }, h('span', { class: 'ds-big' }, DSFrame.icon(k)),
-      h('span', {}, h('b', {}, T(DSFrame.PLACE[k])), h('small', {}, DESC[k]())), Frame.icon('chev'))));
+      h('span', {}, h('b', {}, T(DSFrame.PLACE[k])), h('small', {}, (DESC[k] || this.placeDesc[k])())), Frame.icon('chev'))));
   const grid = h('div', { class: 'gb ds-gb' }, h('div', { class: 'gb-hint' }, T('This is the whole game. Click a place to open it.')), ...DSFrame.AREAS.map(area));
   const info = h('div', { class: 'gb-legend ds-info' },
     h('b', {}, D(g.name)), D(' · ' + g.code + ' · '), T('Not in this version yet') + ': ', T('maps, scripts, pictures, music'));
@@ -333,8 +335,7 @@ DS.screens.pokemon = function (root) {
     this.sec('Moves it learns by level', lt, h('div', { class: 'row', style: { marginTop: '8px' } },
       ls.length < 20 ? this.mini('Add a move', () => saveLs(ls.concat([{ level: Math.min(100, (ls.length ? ls[ls.length - 1].level : 0) + 1), move: 1 }]), 'move added'), { icon: 'plus' }) : h('span', { class: 'muted' }, T('20 moves at most')),
       !sorted ? this.mini('Sort by level', () => saveLs(ls.slice().sort((a, b) => a.level - b.level), 'sorted by level')) : null)),
-    m.tm.length ? this.sec('TMs and HMs it can learn', h('div', { class: 'mv-who' }, m.tm.map(k => h('span', { class: 'chip' }, D(k < 92 ? 'TM' + String(k + 1).padStart(2, '0') : 'HM0' + (k - 91))))),
-      h('p', { class: 'muted' }, T('Which move each TM teaches lives in the game code: not editable in this version.'))) : null);
+    this.monTms(cur));                                  // the TMs and HMs it can learn: js/ds/items.js
   root.append(this.split(this.list(items, cur, i => { this.sel.pokemon = i; this.show('pokemon'); }, 'pokemon'), cardEl));
 };
 
@@ -392,7 +393,8 @@ DS.screens.moves = function (root) {
       this.field('Flags', this.num(m.flags, 0, 255, set('flags', 'flags'), 'flags')))),
     this.sec('Description', desc, h('p', { class: 'muted' }, T('A new line: Enter. The game shows it in the bag and the summary screens.'))),
     this.sec('Who learns it', h('div', { class: 'muted' }, T('By level') + ' (' + who.length + '):'),
-      who.length ? h('div', { class: 'mv-who' }, ...who.map(([s, lv]) => h('button', { class: 'chip', onclick: () => this.open('pokemon', s) }, D(g.species[s] + ' ' + T('lv') + ' ' + lv)))) : h('p', { class: 'muted' }, '—')));
+      who.length ? h('div', { class: 'mv-who' }, ...who.map(([s, lv]) => h('button', { class: 'chip', onclick: () => this.open('pokemon', s) }, D(g.species[s] + ' ' + T('lv') + ' ' + lv)))) : h('p', { class: 'muted' }, '—'),
+      this.moveTms(cur)));                              // the TMs and HMs that teach it: js/ds/items.js
   root.append(this.split(this.list(items, cur, i => { this.sel.moves = i; this.show('moves'); }, 'moves'), cardEl));
 };
 

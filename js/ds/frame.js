@@ -34,6 +34,8 @@ const DSFrame = (() => {
   ];
   const PLACE = { pokemon: 'Pokémon', trainers: 'Trainers', moves: 'Moves', wild: 'Wild Pokémon', text: 'Text' };
   const areaOf = tab => AREAS.find(a => a.places.includes(tab)) || null;
+  // a place another file adds (js/ds/items.js): its area, key, name and line icon
+  function addPlace(area, key, name, svgIcon) { const a = AREAS.find(x => x.id === area); if (a && !a.places.includes(key)) a.places.push(key); PLACE[key] = name; if (svgIcon) PI[key] = svgIcon; }
   const lastPlace = {};
   const placeIcon = k => h('span', { class: 'nav-ic' }, icon(k));
   const brand = () => h('img', { src: 'ember/icon.png', alt: '' });
@@ -214,7 +216,7 @@ const DSFrame = (() => {
     document.body.append(sback); inp.focus(); draw();
   }
 
-  return { init, update, context, icon, txt, openSide, closeSide, toggleSide, closePop, search, AREAS, PLACE, areaOf, placeIcon, get side() { return side; } };
+  return { init, update, context, icon, txt, openSide, closeSide, toggleSide, closePop, search, AREAS, PLACE, areaOf, placeIcon, addPlace, get side() { return side; } };
 })();
 // js/table.js opens History through Frame.openSide (its "Show in History" button)
 Frame.openSide = k => DSFrame.openSide(k);

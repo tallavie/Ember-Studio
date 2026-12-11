@@ -41,6 +41,8 @@ const DSItems = (() => {
     ['evSpd', 20, 0, 1], ['friend1', 20, 1, 1], ['friend2', 20, 2, 1], ['friend3', 20, 3, 1],
     ['evHpN', 21, 0, 8, true], ['evAtkN', 22, 0, 8, true], ['evDefN', 23, 0, 8, true], ['evSpeN', 24, 0, 8, true], ['evSpaN', 25, 0, 8, true], ['evSpdN', 26, 0, 8, true],
     ['hpN', 27, 0, 8], ['ppN', 28, 0, 8], ['friend1N', 29, 0, 8, true], ['friend2N', 30, 0, 8, true], ['friend3N', 31, 0, 8, true],
+    // an item not used on a Pokémon (balls, mail, rods) has its number among its kind in byte 14 instead
+    ['kindNo', 14, 0, 8],
   ];
   const FIELD = Object.fromEntries(FIELDS.map(f => [f[0], f]));
   const word = f => f[1] === 0 || f[1] === 8;
@@ -93,6 +95,7 @@ const DSItems = (() => {
     const f = FIELD[key]; if (!f) throw new Error('No item field ' + key);
     if (!used(g, i)) throw new Error('This item number is not used by the game');
     g.t.items.edit(dataOf(g, i), a => putF(a, f, v));
+    for (const k of Object.keys(g.cache)) if (k.startsWith('itemsShare')) delete g.cache[k];
   }
   // the items that have the same value as item i in a field (to name an effect number by what uses it)
   function sharers(g, key) {

@@ -117,7 +117,7 @@ const DSMapsUI = (() => {
     B = Board.create(host, { pad: Board.pad, onZoom: z => { if (B) B.world.style.setProperty('--inv', 1 / z); host.classList.toggle('mp-far', z < .5); } });
     S.B = B;
     R.cv.style.width = R.Wt * SC + 'px'; R.cv.style.height = R.Ht * SC + 'px';
-    B.put(R.cv, 0, 0);
+    R.cv.remove(); B.put(R.cv, 0, 0);                         // the same canvas as the last board: put() keeps a placed element where it was
     // place names: one a name, in the middle of all its chunks (towns stay when zoomed out)
     const by = new Map();
     for (const hd of m.headers()) {

@@ -29,6 +29,9 @@
 //   DSGfx.trainerCanvas(trainerClass, 80)     a trainer class's battle picture (80x80)
 //   DSGfx.monCanvas(species, { back, shiny, female, size })
 // They draw from the game open in DS (DS.g). A picture that cannot be read gives an empty canvas, never an error.
+//   DSGfx.trainerPic(g, cls), DSGfx.monIcon(g, species, form), DSGfx.monPic(g, species, form)
+//                                             the same for a given game, at the game's size; null when there is no
+//                                             picture (the names the trainers screen calls)
 'use strict';
 
 const DSGfx = (() => {
@@ -354,6 +357,12 @@ const DSGfx = (() => {
   function monCanvas(sp, o = {}) { const g = G(); return canvas(g && safe(() => mon(g, sp, o)), o.size || 160, 'ds-mon'); }
   function iconCanvas(sp, size = 32, form = 0) { const g = G(); return canvas(g && safe(() => icon(g, sp, { form })), size, 'ds-icon'); }
   function trainerCanvas(cls, size = 80) { const g = G(); return canvas(g && safe(() => trainer(g, cls)), size, 'ds-trainer'); }
+  // the names the trainers screen calls (ds-trainers, js/ds/trboard.js): the game is given, null when there is no
+  // picture (the screen then draws its own placeholder); the canvas is at the game's size, the screen's CSS sizes it
+  const orNull = (g, f, cls) => { const pic = g && safe(f); return pic ? canvas(pic, 0, cls) : null; };
+  function trainerPic(g, cls) { return orNull(g, () => trainer(g, cls), 'ds-trainer'); }              // 80x80
+  function monIcon(g, sp, form = 0) { return orNull(g, () => icon(g, sp, { form }), 'ds-icon'); }      // 32x32
+  function monPic(g, sp, form = 0) { return orNull(g, () => mon(g, sp, { form }), 'ds-mon'); }         // 80x80, front
   // the picture as a PNG file (its own size), for "Save as PNG"
   function savePNG(pic, name) {
     if (!pic) return;
@@ -389,7 +398,7 @@ const DSGfx = (() => {
   }
 
   return { GAMES, SPECIES, ICON0, FORM_ICONS, FORM_ICONS_HGSS, ncgr, nclr, rgba, unscramble, pixels, blz, arm9, narc, mon, animation, animFrames, hasFemale, icon, iconNumber, iconPals, findIconPals, trainer, trainerCount,
-    toRGBA, canvas, monCanvas, iconCanvas, trainerCanvas, savePNG, monHead, view };
+    toRGBA, canvas, monCanvas, iconCanvas, trainerCanvas, trainerPic, monIcon, monPic, savePNG, monHead, view };
 })();
 
 if (typeof module !== 'undefined') module.exports = DSGfx;

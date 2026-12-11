@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ember Studio DS</title>
+<link rel="icon" href="ember/icon.png">
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/frame.css">
+<link rel="stylesheet" href="css/ds.css">
+</head>
+<body class="ds">
+<header class="ds-top">
+  <div class="ds-brand"><img src="ember/icon.png" alt=""><b>Ember Studio DS</b><span class="ds-tag">Preview</span></div>
+  <nav id="dsNav" class="ds-nav"></nav>
+  <div class="ds-game" id="dsGame"></div>
+  <div class="ds-acts">
+    <button id="dsUndo" title="Undo (Ctrl+Z)" disabled>↶</button>
+    <button id="dsRedo" title="Redo (Ctrl+Y)" disabled>↷</button>
+    <button id="dsOpen">Open a game</button>
+    <button id="dsSave" class="primary" disabled>Download as .nds</button>
+    <button id="dsLang" title="Language">עברית</button>
+  </div>
+</header>
+<main id="main"></main>
+<div id="toasts"></div>
+<input type="file" id="dsFile" accept=".nds" hidden>
+<script src="js/i18n.js"></script>
+<script src="js/ds/i18n_ds_he.js"></script>
+<script src="js/rom.js"></script>
+<script src="js/host.js"></script>
+<script src="js/ds/nds.js"></script>
+<script src="js/ds/text.js"></script>
+<script src="js/ds/game.js"></script>
+<script src="js/ds/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,74 @@
+/* Ember Studio DS (ds.html): one bar on top, a list and an editor under it. Colours and fonts come from frame.css. */
+body.ds { --ds-top: 58px; }
+.ds-top { position: fixed; inset: 0 0 auto 0; height: var(--ds-top); display: flex; align-items: center; gap: 14px; padding: 0 16px;
+  background: rgba(20, 22, 24, .92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--edge); z-index: 20; }
+.ds-brand { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.ds-brand img { width: 22px; height: 22px; }
+.ds-tag { font-size: 11px; font-weight: 600; color: var(--acc); border: 1px solid rgba(var(--acc-rgb), .5); border-radius: 999px; padding: 1px 8px; }
+.ds-nav { display: flex; gap: 4px; flex: 1; min-width: 0; overflow-x: auto; }
+.ds-nav button { background: transparent; border-color: transparent; color: var(--ink2); white-space: nowrap; }
+.ds-nav button.sel { background: var(--on); color: var(--ink); border-color: var(--on2); }
+.ds-game { color: var(--ink2); font-size: 13px; white-space: nowrap; }
+.ds-game b { color: var(--ink); }
+.ds-acts { display: flex; gap: 6px; white-space: nowrap; }
+.ds-acts button { min-width: 34px; }
+body.ds main { padding: calc(var(--ds-top) + 16px) 16px 40px; }
+
+/* start */
+.ds-start { max-width: 760px; margin: 40px auto; }
+.ds-drop { border: 2px dashed var(--wire); border-radius: 14px; padding: 36px; text-align: center; margin: 18px 0; }
+.ds-drop.on { border-color: var(--acc); background: rgba(var(--acc-rgb), .06); }
+.ds-games { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 10px; }
+.ds-games span { background: var(--on); border-radius: 999px; padding: 3px 12px; font-size: 13px; }
+.ds-note { border-inline-start: 3px solid var(--warn); padding: 6px 12px; color: var(--ink2); background: var(--card2); border-radius: 6px; }
+
+/* list + editor */
+.ds-split { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 16px; align-items: start; }
+.ds-list { position: sticky; top: calc(var(--ds-top) + 16px); max-height: calc(100vh - var(--ds-top) - 40px); display: flex; flex-direction: column; padding: 10px; }
+.ds-list input[type=search] { width: 100%; box-sizing: border-box; margin-bottom: 8px; }
+.ds-items { overflow-y: auto; flex: 1; min-height: 0; }
+.ds-items div { padding: 4px 8px; border-radius: 6px; cursor: pointer; display: flex; gap: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ds-items div:hover { background: var(--on); }
+.ds-items div.sel { background: var(--on2); color: var(--ink); }
+.ds-items .n { color: var(--ink3); font-variant-numeric: tabular-nums; min-width: 34px; text-align: end; }
+.ds-items .s { color: var(--ink3); font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
+.ds-ed h2 { margin: 0 0 4px; display: flex; align-items: center; gap: 10px; }
+.ds-ed h2 .n { color: var(--ink3); font-weight: 400; }
+.ds-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 12px; align-items: start; }
+.ds-cards .panel { margin: 0; }
+.ds-cards .panel.wide { grid-column: 1 / -1; }
+.ds-cards h3 { font-size: 14px; color: var(--ink2); font-weight: 600; letter-spacing: .02em; }
+.ds-f { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 6px 10px; align-items: center; }
+.ds-f > label { color: var(--ink2); font-size: 13px; }
+.ds-f input[type=number] { width: 84px; }
+.ds-f select, .ds-f input[type=text] { max-width: 100%; }
+.ds-stats { display: grid; grid-template-columns: 80px 64px 1fr; gap: 4px 10px; align-items: center; }
+.ds-stats label { color: var(--ink2); font-size: 13px; }
+.ds-stats input { width: 64px; }
+.ds-bar { height: 8px; border-radius: 4px; background: var(--acc); opacity: .85; }
+.ds-total { color: var(--ink2); font-size: 13px; margin-top: 6px; }
+.ds-evs { display: flex; gap: 6px; flex-wrap: wrap; }
+.ds-evs label { display: flex; flex-direction: column; font-size: 12px; color: var(--ink2); gap: 2px; }
+.ds-evs input { width: 46px; }
+table.ds-t { border-collapse: collapse; width: 100%; }
+table.ds-t th { text-align: start; color: var(--ink3); font-weight: 500; font-size: 12px; padding: 2px 6px; }
+table.ds-t td { padding: 2px 6px; border-top: 1px solid var(--edge); }
+table.ds-t input[type=number] { width: 62px; }
+table.ds-t td.x { width: 1%; white-space: nowrap; }
+.ds-mini { padding: 2px 8px; font-size: 12px; }
+.ds-tm { display: flex; flex-wrap: wrap; gap: 4px; }
+.ds-tm span { font-size: 12px; background: var(--on); border-radius: 4px; padding: 1px 6px; color: var(--ink2); }
+.ds-mon { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
+.ds-mon .panel { margin: 0; padding: 10px; }
+.ds-mon .row { flex-wrap: wrap; }
+.ds-mon select { max-width: 100%; }
+.ds-lines textarea { width: 100%; box-sizing: border-box; resize: vertical; min-height: 34px; font: 13px/1.4 "Instrument Sans", "Heebo", system-ui, sans-serif; }
+.ds-lines .ln { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 8px; align-items: start; padding: 4px 0; border-top: 1px solid var(--edge); }
+.ds-lines .ln .n { color: var(--ink3); text-align: end; padding-top: 6px; font-variant-numeric: tabular-nums; }
+.ds-lines .ln.ch textarea { border-color: var(--acc); }
+.ds-hits div { padding: 5px 8px; border-top: 1px solid var(--edge); cursor: pointer; }
+.ds-hits div:hover { background: var(--on); }
+.ds-hits .n { color: var(--ink3); font-size: 12px; margin-inline-end: 8px; }
+.ds-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--acc); margin-inline-start: 6px; vertical-align: middle; }
+.ds-rate { color: var(--ink3); font-size: 12px; }
+@media (max-width: 1100px) { .ds-split { grid-template-columns: 230px minmax(0, 1fr); } .ds-game { display: none; } }

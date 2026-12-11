@@ -139,13 +139,13 @@ const DSGfx = (() => {
       if (!st.arm9 || st.arm9.u8 !== u8) st.arm9 = { u8, packed: !!img.codePacked };
       return st.arm9;
     }
-    if (st.arm9Raw) return st.arm9Raw;
+    if (st.arm9Raw) { if (st.arm9Raw.error) throw st.arm9Raw.error; return st.arm9Raw; }   // a failed unpack is not tried again
     const a = img.u8.subarray(img.arm9.off, img.arm9.off + img.arm9.size);
     let out = { u8: a, packed: false };
     for (let i = 0; i + 8 <= Math.min(a.length, 0x8000); i += 4) {
       if (u32(a, i) !== 0xDEC00621 || u32(a, i + 4) !== 0x2106C0DE) continue;
       const end = u32(a, i - 8);                        // compressed static end, as a RAM address; 0 = not packed
-      if (end) out = { u8: blz(a, end - img.arm9.ram), packed: true };
+      if (end) { try { out = { u8: blz(a, end - img.arm9.ram), packed: true }; } catch (err) { st.arm9Raw = { error: err }; throw err; } }
       break;
     }
     return (st.arm9Raw = out);
@@ -230,6 +230,12 @@ const DSGfx = (() => {
   }
 
   // does this Pokémon look different as a female (its own female pictures, not the male ones again)?
+  // the two pictures the animation swaps: a second frame with no pixels (Unown, Burmy and Wormadam keep theirs with
+  // the forms) is the first one again, so the picture does not vanish while it plays
+  function animFrames(g, sp, o = {}) {
+    const f0 = mon(g, sp, Object.assign({}, o, { frame: 0 })), f1 = mon(g, sp, Object.assign({}, o, { frame: 1 }));
+    return [f0, f1 && f1.px.some(v => v) ? f1 : f0];
+  }
   function hasFemale(g, sp) {
     const P = GAMES[g.key]; if (!P || !(sp > 0 && sp < SPECIES)) return false;
     const e = narc(g.img, P.mons); if (!e || !e.files) return false;
@@ -366,7 +372,7 @@ const DSGfx = (() => {
     const draw = () => {
       const o = opts(), c = monCanvas(sp, Object.assign({ size: 160 }, o));
       box.replaceChildren(c);
-      safe(() => player(c, mon(g, sp, o), mon(g, sp, Object.assign({ frame: 1 }, o)), animation(g, sp, o.back), 2));
+      safe(() => player(c, ...animFrames(g, sp, o), animation(g, sp, o.back), 2));
       segs.replaceChildren(...[
         seg([['Front', !view.back, () => { view.back = false; }], ['Back', view.back, () => { view.back = true; }]]),
         seg([['Normal', !view.shiny, () => { view.shiny = false; }], ['Shiny', view.shiny, () => { view.shiny = true; }]]),
@@ -382,7 +388,7 @@ const DSGfx = (() => {
       h('div', { class: 'ds-mhead-main' }, ...kids));
   }
 
-  return { GAMES, SPECIES, ICON0, FORM_ICONS, FORM_ICONS_HGSS, ncgr, nclr, rgba, unscramble, pixels, blz, arm9, narc, mon, animation, hasFemale, icon, iconNumber, iconPals, findIconPals, trainer, trainerCount,
+  return { GAMES, SPECIES, ICON0, FORM_ICONS, FORM_ICONS_HGSS, ncgr, nclr, rgba, unscramble, pixels, blz, arm9, narc, mon, animation, animFrames, hasFemale, icon, iconNumber, iconPals, findIconPals, trainer, trainerCount,
     toRGBA, canvas, monCanvas, iconCanvas, trainerCanvas, savePNG, monHead, view };
 })();
 

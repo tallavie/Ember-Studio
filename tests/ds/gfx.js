@@ -108,6 +108,15 @@ for (const f of process.argv.slice(2)) {
     check(steps(10, false) === '1:6 0:6', 'Caterpie front, a loop with count 1 does not go back: ' + steps(10, false));
   }
   check(DSGfx.animation(g, 0) === null && DSGfx.animation(g, 494) === null, 'no animation for species 0 or out of range');
+  // the two pictures it swaps both have pixels (a picture never vanishes while it plays): Burmy's empty second frame
+  // is its first one again
+  let blank = [];
+  for (let sp = 1; sp < 494; sp++) for (const back of [false, true]) {
+    const fr = DSGfx.animFrames(g, sp, { back });
+    if (!fr[0] || !fr[1] || !painted(fr[0]) || !painted(fr[1])) blank.push(sp + (back ? ' back' : ''));
+  }
+  check(!blank.length, 'animations that would show an empty picture: ' + blank.slice(0, 6).join(', '));
+  check(DSGfx.animFrames(g, 412)[1] === DSGfx.mon(g, 412) && DSGfx.animFrames(g, 1)[1] === DSGfx.mon(g, 1, { frame: 1 }), 'an empty second frame is the first; a real one is kept');
 
   // ---- the game code and the icon palette table
   const a9 = DSGfx.arm9(img);

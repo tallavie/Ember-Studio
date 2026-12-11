@@ -52,9 +52,9 @@ const DSMapsUI = (() => {
   }
 
   // ---------- what this place remembers (not the page: it is drawn again on every Undo) ----------
-  const S = { g: null, sel: null, rsel: null, views: {}, tool: 'coll', block: true, size: 1, beh: 0, ev: null, hide: {}, B: null, keep: null, center: null };
+  const S = { g: null, sel: null, rsel: null, click: { i: -1, t: 0 }, views: {}, tool: 'coll', block: true, size: 1, beh: 0, ev: null, hide: {}, B: null, keep: null, center: null };
   const M = () => DSMaps.of(DS.g);
-  function reset() { Object.assign(S, { g: DS.g, sel: null, rsel: null, views: {}, tool: 'coll', block: true, size: 1, beh: 0, ev: null, hide: {}, B: null, keep: null, center: null }); W = null; RC = null; }
+  function reset() { Object.assign(S, { g: DS.g, sel: null, rsel: null, click: { i: -1, t: 0 }, views: {}, tool: 'coll', block: true, size: 1, beh: 0, ev: null, hide: {}, B: null, keep: null, center: null }); W = null; RC = null; }
   const home = m => { const id = m.kind === 'pt' ? 'T01' : 'T20'; const h0 = m.headers().find(h => h.id === id); return h0 ? h0.i : 0; };
   const label = (m, i) => m.placeName(i) + ' ' + m.header(i).id;
   const evName = (m, k, e) => k === 'obj' ? (DSMapSprites[m.kind][e.gfx] || 'Sprite ' + e.gfx) : k === 'warp' ? '→ ' + (m.header(e.header) ? label(m, e.header) : '#' + e.header)
@@ -138,7 +138,8 @@ const DSMapsUI = (() => {
     // a click picks a map, a second click on it opens it; the tip says which map is under the pointer
     const tip = h('div', { class: 'mp-tip', hidden: true }); host.append(tip);
     const tileAt = e => { const r = R.cv.getBoundingClientRect(); return [Math.floor((e.clientX - r.left) / r.width * R.Wt), Math.floor((e.clientY - r.top) / r.height * R.Ht)]; };
-    let down = null, last = { i: -1, t: 0 };
+    let down = null;
+    const last = S.click;                                    // kept here: the first click draws the board again
     B.view.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; tip.hidden = true; }, true);
     B.view.addEventListener('pointermove', e => {
       if (e.buttons) return;
@@ -153,8 +154,8 @@ const DSMapsUI = (() => {
       const [x, z] = tileAt(e), i = regionHdr(m, x, z);
       if (i < 0 || !m.header(i)) return;
       const now = Date.now();
-      if (last.i === i && now - last.t < 400) { openBench(i); return; }
-      last = { i, t: now };
+      if (last.i === i && now - last.t < 450) { last.i = -1; openBench(i); return; }
+      last.i = i; last.t = now;
       if (rs !== i) { S.sel = i; DS.sel.maps = i; DS.show('maps'); }
     });
     // where it looks: as before (an edit, Undo, back from the editor), else the whole region; a map found is centred

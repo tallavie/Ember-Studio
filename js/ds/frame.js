@@ -195,7 +195,7 @@ const DSFrame = (() => {
     const draw = () => {
       box.replaceChildren();
       list.forEach((e, k) => box.append(h('div', { class: 'sr-row' + (k === cur ? ' sel' : ''), onmousedown: ev => ev.preventDefault(), onclick: () => go(e) },
-        h('span', { class: 'sr-ic' }, icon(e.tab)), h('span', { class: 'sr-title', dir: 'auto' }, txt(e.title)), h('span', { class: 'sr-sub muted', dir: 'auto' }, e.sub))));
+        h('span', { class: 'sr-ic' + (e.pic ? ' ds-pic-ic' : '') }, e.pic ? e.pic() : icon(e.tab)), h('span', { class: 'sr-title', dir: 'auto' }, txt(e.title)), h('span', { class: 'sr-sub muted', dir: 'auto' }, e.sub))));
       const q = inp.value.trim();
       if (q && !list.length) box.append(h('div', { class: 'muted', style: { padding: '14px' } }, T('Nothing found.')));
       foot.replaceChildren();

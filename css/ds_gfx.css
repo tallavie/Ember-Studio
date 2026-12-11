@@ -1,0 +1,34 @@
+/* Ember Studio DS: the pictures of the game (js/ds/gfx.js), in the 0.7 Board design. Every picture is a <canvas> of the
+   picture's own size, drawn bigger with sharp pixels. */
+
+.ds-pic { image-rendering: pixelated; image-rendering: crisp-edges; flex: none; }
+
+/* the Pokémon card: the picture box at the start of the head, as the 0.7 card (.tr-pic.monpic), the fields beside it */
+.ds-mhead { display: flex; gap: 18px; align-items: flex-start; }
+.ds-mhead-main { flex: 1; min-width: 0; }
+.ds-mhead-main > .tr-sec:first-of-type { margin-top: 14px; }
+.ds-mpic-col { display: flex; flex-direction: column; gap: 8px; align-items: stretch; flex: none; width: 184px; }
+.ds-mpic { height: 184px; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--edge); display: flex; align-items: center; justify-content: center;
+  background: repeating-conic-gradient(color-mix(in srgb, var(--sel) 70%, transparent) 0 25%, transparent 0 50%) 0 0/16px 16px, var(--well); }
+.ds-mpic canvas { width: 160px; height: 160px; }
+.ds-mpic canvas.none { opacity: 0; }
+.ds-mpic-segs { display: flex; flex-direction: column; gap: 4px; }
+.ds-mpic-segs .seg { display: flex; height: 28px; border-radius: 9px; background: var(--well); padding: 2px; gap: 2px; box-shadow: inset 0 0 0 1px var(--edge); }
+.ds-mpic-segs .seg button { flex: 1; height: 24px; border-radius: 7px; padding: 0 8px; font: inherit; font-size: 12px; border: 0; background: none; color: var(--ink2); cursor: pointer; }
+.ds-mpic-segs .seg button:hover { color: var(--ink); }
+.ds-mpic-segs .seg button.on { background: var(--on2); box-shadow: 0 0 0 1px #4A5057; color: var(--ink); font-weight: 600; }
+.ds-mpic-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ds-mpic-icon { display: inline-flex; align-items: center; gap: 4px; color: var(--ink3); font-size: 11px; }
+.ds-mpic-icon canvas { width: 32px; height: 32px; margin: -4px 0; }
+.ds-mpic-foot .ds-mini svg { width: 13px; height: 13px; }
+@media (max-width: 1000px) { .ds-mhead { flex-direction: column; } }
+
+/* the list of a card with a picture first (the Pokémon); the icon's empty top and bottom do not make the rows taller */
+.tr-list.ds-pics .tr-item { align-items: center; padding-block: 1px; }
+.tr-list.ds-pics .tr-item canvas { width: 32px; height: 32px; margin: -3px -2px -5px -4px; }
+
+/* the table: the 0.7 icon column (css/frame.css .dt .ic) */
+.dt td.ic canvas.none { visibility: hidden; }
+
+/* Search: an icon in place of the place's line icon */
+.sr-ic.ds-pic-ic canvas { display: block; width: 32px; height: 32px; margin: -9px -5px -7px; }

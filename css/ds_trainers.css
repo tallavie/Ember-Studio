@@ -3,7 +3,7 @@
 
 /* the node: the class picture, or an empty tile until the pictures are there */
 .ds-tr-tile .ds-tr-none { width: 150px; height: 150px; fill: none; stroke: var(--ink3); stroke-width: 2.2; opacity: .55; }
-.ds-tr-tile canvas { width: 240px; height: 240px; }
+.ds-tr-tile canvas { width: 240px; height: 240px; image-rendering: pixelated; }
 
 /* What they say: one line per kind, as the game shows it */
 .bd-card:has(.ds-tls) { width: 440px; }
@@ -34,7 +34,7 @@
 
 /* the team: a Pokémon with no picture shows its number */
 .bd-tm-go .ds-tr-no { color: var(--ink3); font-size: 12px; font-variant-numeric: tabular-nums; }
-.bd-tm-go canvas { width: 64px; height: 64px; }
+.bd-tm-go canvas { width: 64px; height: 64px; image-rendering: pixelated; }
 .bd-tm-ft [data-ab] { max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* a long item in a menu (how smart: the rules of each kind of trainer) wraps */

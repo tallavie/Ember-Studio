@@ -20,7 +20,14 @@ const DSTrBoard = (() => {
   const PERSON = '<svg class="ds-tr-none" viewBox="0 0 64 64"><circle cx="32" cy="21" r="10"/><path d="M14 54c0-11 8-18 18-18s18 7 18 18"/></svg>';
   const FILTERS = [['map', 'On the maps'], ['all', 'All'], ['free', 'Not on maps']];
   const GENDER = ['Any', 'Male', 'Female'];        // HeartGold / SoulSilver: 0 = the game picks
-  const X = DSTrainers, G = () => DS.g, gfx = () => typeof DSGfx !== 'undefined' ? DSGfx : null;
+  const X = DSTrainers, G = () => DS.g;
+  // a picture from ds-mons' DSGfx (js/ds/gfx.js: trainerPic, monPic, monIcon), at the game's size for the CSS to
+  // size; null when there is none or DSGfx is not loaded, and the screen draws its own placeholder
+  const picOf = (kind, ...a) => {
+    const Gx = typeof DSGfx !== 'undefined' ? DSGfx : null, g = G();
+    if (!Gx || !g || typeof Gx[kind] !== 'function') return null;
+    try { const c = Gx[kind](g, ...a); return c && !c.classList.contains('none') ? c : null; } catch (e) { console.error(e); return null; }
+  };
 
   const P = Board.keeper();
   let B = null, cur = 1, mode = 'board', filter = 'map', rulesOpen = false;   // mode: 'board', 'all' or 'editor'
@@ -72,15 +79,15 @@ const DSTrBoard = (() => {
 
   // ---------- the node: class picture, name, number, class ----------
   function node(id, t) {
-    const g = G(), cls = g.trClasses.map(X.shown), Gx = gfx();
-    const pic = Gx && Gx.trainerCanvas ? Gx.trainerCanvas(t.cls, 240) : svg(PERSON);
-    const tile = h('div', { class: 'bd-tile ds-tr-tile', title: Gx ? T('The picture of the class') : T('Pictures come with the Pokémon pictures (js/ds/gfx.js)') }, pic);
+    const g = G(), cls = g.trClasses.map(X.shown), drawn = picOf('trainerPic', t.cls);
+    const pic = drawn || svg(PERSON);
+    const tile = h('div', { class: 'bd-tile ds-tr-tile', title: drawn ? T('The picture of the class') : T('No picture: pictures come with js/ds/gfx.js') }, pic);
     const name = g.trainerName(id) || '', max = g.maxLen(g.def.banks.trNames);
     const nm = Board.textEdit('name', name, { cls: 'bd-name g', max, title: 'Click to rename',
       set: v => edit(Tf('Name {a}', { a: ltr(name + ' → ' + v) }), () => { if (v.length > max) throw new Error(Tf('{n} letters at most', { n: max })); g.setLine(g.def.banks.trNames, id, v); }) });
     const clsBtn = h('button', { class: 'bd-type bd-cls', type: 'button', title: 'Change the class (its picture and prize money come with it)' }, h('bdi', { dir: 'auto' }, txt(cls[t.cls] || '#' + t.cls)), svg(DOWN));
     clsBtn.onclick = () => Board.menu(clsBtn, cls.map((c, i) => real(c) ? { label: c, game: true, end: '#' + i, find: c + ' ' + i, on: i === t.cls,
-      pic: Gx && Gx.trainerCanvas ? Gx.trainerCanvas(i, 24) : '',
+      pic: picOf('trainerPic', i) || '',
       go: () => i !== t.cls && save(T('Class') + ' ' + ltr((cls[t.cls] || '#' + t.cls) + ' → ' + c), c2 => { c2.cls = i; }) } : null).filter(Boolean), { find: true });
     const full = h('button', { class: 'bd-btn', type: 'button', title: T('Every field of this trainer, as a form'), onclick: () => { mode = 'editor'; DS.show('trainers'); } }, Frame.icon('card'), T('Full editor'));
     return h('div', { class: 'bd-node', 'data-tr': id },
@@ -177,9 +184,9 @@ const DSTrBoard = (() => {
       warnBox(warn));
   }
   function member(t, i) {
-    const g = G(), m = t.team[i], sp = m.species, n = t.team.length, mv = g.moveNames, items = g.itemNames, types = g.types, Gx = gfx();
+    const g = G(), m = t.team[i], sp = m.species, n = t.team.length, mv = g.moveNames, items = g.itemNames, types = g.types;
     const ok = sp > 0 && sp < g.monCount, info = ok ? g.mon(sp) : null;
-    const pic = ok && Gx && Gx.monCanvas ? Gx.monCanvas(sp, { size: 64 }) : h('span', { class: 'ds-tr-no' }, txt('#' + String(sp).padStart(3, '0')));
+    const pic = (ok && picOf('monPic', sp, m.form)) || h('span', { class: 'ds-tr-no' }, txt('#' + String(sp).padStart(3, '0')));
     const goEl = h('button', { class: 'bd-tm-go', type: 'button', 'data-sp': sp, title: 'Open this Pokémon', disabled: !ok, onclick: () => DS.open('pokemon', sp) }, pic, h('span', { class: 'go' }, svg(CHEV)));
     const team = (what, fn) => save(what, c => fn(c.team, c));
     const spBtn = h('button', { class: 'bd-txt g bd-tm-sp', type: 'button', 'data-pick': 'sp' + i, title: 'Change the Pokémon' }, h('bdi', { dir: 'auto' }, txt(mon(sp))), svg(DOWN));

@@ -9,7 +9,14 @@
 const DSTrsBoard = (() => {
   const txt = s => document.createTextNode(s == null ? '' : String(s));
   const ltr = s => '⁦' + s + '⁩';
-  const X = DSTrainers, G = () => DS.g, gfx = () => typeof DSGfx !== 'undefined' ? DSGfx : null;
+  const X = DSTrainers, G = () => DS.g;
+  // a picture from ds-mons' DSGfx (js/ds/gfx.js: trainerPic, monPic, monIcon), at the game's size for the CSS to
+  // size; null when there is none or DSGfx is not loaded, and the screen draws its own placeholder
+  const picOf = (kind, ...a) => {
+    const Gx = typeof DSGfx !== 'undefined' ? DSGfx : null, g = G();
+    if (!Gx || !g || typeof Gx[kind] !== 'function') return null;
+    try { const c = Gx[kind](g, ...a); return c && !c.classList.contains('none') ? c : null; } catch (e) { console.error(e); return null; }
+  };
   const MAX_NAMES = 80;                      // more lit trainers than this: no names under them (the callout has them)
 
   const P = Board.keeper();
@@ -62,9 +69,8 @@ const DSTrsBoard = (() => {
   // ---------- drawing ----------
   let thumbs = new Map(), thumbG = null;
   function thumb(cls) {
-    const Gx = gfx(); if (!Gx || !Gx.trainerCanvas) return '';
     if (thumbG !== G()) { thumbs = new Map(); thumbG = G(); }
-    if (!thumbs.has(cls)) { let u = ''; try { const cv = Gx.trainerCanvas(cls, 80); if (cv && !cv.classList.contains('none')) u = cv.toDataURL(); } catch (e) { console.error(e); } thumbs.set(cls, u); }
+    if (!thumbs.has(cls)) { const cv = picOf('trainerPic', cls); thumbs.set(cls, cv ? cv.toDataURL() : ''); }
     return thumbs.get(cls);
   }
   const initials = s => s.split(/[\s&]+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('');
@@ -103,14 +109,14 @@ const DSTrsBoard = (() => {
 
   // ---------- the callout: the trainer under the pointer, closer ----------
   function teamRow(t) {
-    const g = G(), Gx = gfx();
+    const g = G();
     return h('div', { class: 'bd-tct' }, ...t.team.map(m => h('div', { class: 'm' },
-      Gx && Gx.iconCanvas ? Gx.iconCanvas(m.species, 32, m.form) : h('span', { class: 'ds-tct-n' }, h('bdi', { dir: 'auto' }, txt(g.species[m.species] || '#' + m.species))),
+      picOf('monIcon', m.species, m.form) || h('span', { class: 'ds-tct-n' }, h('bdi', { dir: 'auto' }, txt(g.species[m.species] || '#' + m.species))),
       h('small', {}, txt(ltr(T('Lv') + ' ' + m.level))))));
   }
   function fillCall(p) {
-    const g = G(), t = g.trainer(p.first), cls = X.className(g, t.cls), Gx = gfx();
-    const pic = Gx && Gx.trainerCanvas ? Gx.trainerCanvas(t.cls, 64) : h('span', { class: 'ds-tt-l' }, txt(initials(cls)));
+    const g = G(), t = g.trainer(p.first), cls = X.className(g, t.cls);
+    const pic = picOf('trainerPic', t.cls) || h('span', { class: 'ds-tt-l' }, txt(initials(cls)));
     const rows = [h('div', { class: 'bd-tcr' }, p.n > 1 ? h('span', { class: 'lab' }, T('First battle')) : '', teamRow(t))];
     if (p.n > 1) rows.push(h('div', { class: 'bd-tcr' }, h('span', { class: 'lab' }, T('Last rematch')), teamRow(g.trainer(p.last))));
     call.replaceChildren(

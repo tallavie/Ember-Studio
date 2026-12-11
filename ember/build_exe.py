@@ -1,5 +1,5 @@
 # Builds dist/EmberStudio-<version>.exe (one file) with PyInstaller, then signs it.
-#   Z:\Projects\Pokemon Editor\.venv-ember\Scripts\python ember\build_exe.py [--no-mgba] [--no-sign]
+#   Z:\Projects\Pokemon Editor\.venv-ember\Scripts\python ember\build_exe.py [--no-mgba] [--no-sign] [--ds]
 # The EXE holds the editor (index.html, js, css, lib, data), the Python backend (ember/*.py), the ROM tools
 # (tools/kl/*.py, run by the bundled Python), mGBA (copied to %LOCALAPPDATA%\EmberStudio\mgba on first start) and
 # the icon. Every module the tools import is bundled too (found by reading their import lines).
@@ -43,7 +43,7 @@ def main():
     no_mgba, no_sign = '--no-mgba' in sys.argv, '--no-sign' in sys.argv
     stage = os.path.join(ROOT, 'build_exe'); shutil.rmtree(stage, ignore_errors=True); os.makedirs(stage)
     # mGBA, with a version stamp (the EXE reinstalls it only when the stamp changes)
-    datas = [(os.path.join(APP, 'index.html'), '.'), (os.path.join(APP, 'css'), 'css'), (os.path.join(APP, 'js'), 'js'),
+    datas = [(os.path.join(APP, 'index.html'), '.'), (os.path.join(APP, 'ds.html'), '.'), (os.path.join(APP, 'css'), 'css'), (os.path.join(APP, 'js'), 'js'),
              (os.path.join(APP, 'lib'), 'lib'), (public_data(stage), 'data'),
              (os.path.join(APP, 'tools', 'kl', '*.py'), os.path.join('tools', 'kl')), (os.path.join(HERE, '*.py'), 'ember'),
              (os.path.join(HERE, 'icon.png'), 'ember')]
@@ -70,14 +70,18 @@ def main():
         subprocess.call(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', os.path.join(ROOT, 'tools', 'signing', 'sign.ps1'), exe])
 
 
+DS = '--ds' in sys.argv                                         # Ember Studio DS: EmberStudio-DS-0.1.0-preview.exe opens ds.html
+
+
 def exe_name():                                                  # the version in the file name: EmberStudio-0.4.0.exe
     import server
-    return 'EmberStudio-' + server.VERSION
+    return 'EmberStudio-DS-' + server.DS_VERSION if DS else 'EmberStudio-' + server.VERSION
 
 
 def write_version(stage):
     import server
-    v = server.VERSION.split('-')[0].split('.') + ['0'] * 4          # 0.6.0-beta -> (0, 6, 0, 0)
+    ver = server.DS_VERSION if DS else server.VERSION
+    v = ver.split('-')[0].split('.') + ['0'] * 4          # 0.6.0-beta -> (0, 6, 0, 0)
     t = tuple(int(x) for x in v[:4])
     p = os.path.join(stage, 'version.txt')
     open(p, 'w', encoding='utf8').write('''VSVersionInfo(
@@ -86,7 +90,7 @@ def write_version(stage):
     StringStruct('FileDescription', 'Ember Studio - Pokemon FireRed game editor'), StringStruct('FileVersion', '%s'),
     StringStruct('InternalName', 'EmberStudio'), StringStruct('LegalCopyright', 'GPL-3.0'), StringStruct('OriginalFilename', '%s.exe'),
     StringStruct('ProductName', 'Ember Studio'), StringStruct('ProductVersion', '%s')])]), VarFileInfo([VarStruct('Translation', [1033, 1200])])])
-''' % (t, t, server.VERSION, exe_name(), server.VERSION))
+''' % (t, t, ver, exe_name(), ver))
     return p
 
 

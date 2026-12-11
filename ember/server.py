@@ -12,6 +12,7 @@ import project as P                                          # noqa: E402
 import tools as T                                            # noqa: E402
 
 VERSION = '0.7.3-beta'
+DS_VERSION = '0.1.0-preview'                                  # Ember Studio DS (ds.html), its own version line
 TEST_DIR = os.path.join(os.path.dirname(APP), 'tools', 'test')
 MGBA_DIRS = [os.path.join(os.environ.get('LOCALAPPDATA', ''), 'EmberStudio', 'mgba'), os.path.join(APP, 'mgba'), os.path.join(os.path.dirname(APP), 'tools', 'mgba_nightly')]
 

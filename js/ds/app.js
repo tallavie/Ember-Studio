@@ -293,17 +293,20 @@ DS.screens.trainers = function (root) {
 // ---------- wild Pokémon ----------
 DS.screens.wild = function (root) {
   const g = this.g, sp = g.species, cur = this.sel.wild;
-  const items = [];
+  const items = [], places = g.areaNames();
   for (let i = 0; i < g.encCount; i++) {
     const e = g.encounters(i), first = [];
     for (const gr of e.groups) for (const s of gr.slots) if (s.species && s.species < sp.length && !first.includes(sp[s.species]) && first.length < 3) first.push(sp[s.species]);
-    if (first.length) items.push([i, first.join(', '), '']);
+    const pl = places && places.get(i);
+    if (first.length) items.push(pl ? [i, pl.join(' / '), first.join(', ')] : [i, first.join(', '), '']);
   }
   const ed = h('div', { class: 'ds-ed' });
   root.append(h('div', { class: 'ds-split' }, this.list(items, cur, i => { this.sel.wild = i; this.show('wild'); }, 'wild'), ed));
   const e = g.encounters(cur), L = 'Wild Pokémon · #' + cur, names = this.speciesNames();
   const setAt = (label, at, redraw) => v => this.step(L + ': ' + T(label), () => g.setSlot(cur, at, v), redraw);
-  ed.append(h('h2', {}, h('span', { class: 'n' }, D('#' + cur)), T('Wild Pokémon area')), h('p', { class: 'muted' }, T('Area numbers are the game\'s own; the list shows the first Pokémon of each area. Which map uses an area is in the map headers (next version).')));
+  const pl = places && places.get(cur);
+  ed.append(h('h2', {}, h('span', { class: 'n' }, D('#' + cur)), pl ? h('bdi', {}, D(pl.join(' / '))) : T('Wild Pokémon area')));
+  if (!places) ed.append(h('p', { class: 'muted' }, T('Area numbers are the game\'s own; the list shows the first Pokémon of each area. Which map uses an area is in the map headers (next version).')));
   const cards = h('div', { class: 'ds-cards' }); ed.append(cards);
   for (const gr of e.groups) {
     if (!gr.slots.some(s => s.species) && !(e.rates[gr.label] && e.rates[gr.label].v)) continue;
@@ -347,6 +350,8 @@ DS.screens.text = function (root) {
     ta.onchange = () => {
       try { DSText.textLine(ta.value); }                // a letter the game does not have: say so, keep the line
       catch (e) { toast(T(e.message), 'err'); ta.value = L[i]; return; }
+      // a name is copied into a fixed-size place in the game: no longer than the longest one it came with
+      if (known[cur] && known[cur] !== 'trNames' && DSText.fromText(ta.value).length > g.maxLen(cur)) { toast(Tf('A name here can be {n} letters at most', { n: g.maxLen(cur) }), 'err'); ta.value = L[i]; return; }
       this.step('Text · #' + cur + '.' + i, () => g.setLine(cur, i, ta.value));
       ta.parentNode.classList.toggle('ch', ta.value !== orig[i]);
     };

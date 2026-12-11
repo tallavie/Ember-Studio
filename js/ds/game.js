@@ -192,6 +192,27 @@ const DSGame = (() => {
       const a = this.t.enc.get(i);
       return this.def.enc === 'pt' ? encPt(a) : encHG(a);
     }
+    // Platinum: the place names of each wild area, from the map headers in the game code (24 bytes a map: music day /
+    // night at +10/+12, wild area at +14, place name at +18; found by shape, 593 maps). HeartGold / SoulSilver keep
+    // their code packed: no names there yet. -> Map(area -> [names])
+    areaNames() {
+      if (this.cache.areas !== undefined) return this.cache.areas;
+      let out = null;
+      if (this.key === 'pt') {
+        const i9 = this.img.arm9, a = this.img.u8.subarray(i9.off, i9.off + i9.size), r = o => a[o] | a[o + 1] << 8, mus = v => v >= 1000 && v <= 1300;
+        let best = null;
+        for (let s = 0; s + 24 * 100 < a.length; s += 2) {
+          if (!mus(r(s + 10))) continue;
+          let n = 0; while (s + (n + 1) * 24 <= a.length) { const o = s + n * 24, w = r(o + 14); if (mus(r(o + 10)) && mus(r(o + 12)) && (w === 0xFFFF || w < this.encCount)) n++; else break; }
+          if (n >= 400 && (!best || n > best.n)) best = { s, n };
+        }
+        if (best) {
+          const loc = this.lines(433); out = new Map();
+          for (let k = 0; k < best.n; k++) { const o = best.s + k * 24, w = r(o + 14), nm = loc[a[o + 18]]; if (w === 0xFFFF || !nm) continue; if (!out.has(w)) out.set(w, []); if (!out.get(w).includes(nm)) out.get(w).push(nm); }
+        }
+      }
+      return (this.cache.areas = out);
+    }
     setSlot(i, at, v) {                                 // at = a field address from encounters(): [offset, bytes]
       this.t.enc.edit(i, a => { if (at[1] === 4) w32(a, at[0], v); else if (at[1] === 2) w16(a, at[0], v); else a[at[0]] = v; });
     }

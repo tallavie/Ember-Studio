@@ -75,5 +75,6 @@ Object.assign(I18N.dicts.he, {
   'Find in all the text…': 'חיפוש בכל הטקסט…', '{n} lines found': 'נמצאו {n} שורות', 'Text bank': 'קובץ טקסט', '{n} lines': '{n} שורות',
   "\\n is a new line, \\r goes on to the next box after a button press, \\f clears the box. [0100 …] are the game's codes (names, numbers, colours): keep them as they are.":
     'מעבר שורה הוא שורה חדשה, ‎\\r ממשיך לחלון הבא אחרי לחיצה, ‎\\f מנקה את החלון. [0100 …] הם קודים של המשחק (שמות, מספרים, צבעים): השאירו אותם כמו שהם.',
+  'A name here can be {n} letters at most': 'שם כאן יכול להיות עד {n} אותיות',
   'Showing the first {n} lines. Use Find to reach the others.': 'מוצגות {n} השורות הראשונות. לשאר אפשר להגיע עם החיפוש.',
 });

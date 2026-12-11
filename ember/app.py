@@ -2,7 +2,7 @@
 # window (pywebview, Microsoft Edge WebView2) showing the editor. File dialogs use the window's own dialogs.
 #   EmberStudio.exe                     the editor
 #   EmberStudio.exe --run-script x.py   run a Python script with the bundled Python (custom build steps of a project)
-import os, sys, threading, socket, shutil, runpy
+import os, re, sys, threading, socket, shutil, runpy
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 BUNDLE = getattr(sys, '_MEIPASS', None) or os.path.dirname(HERE)
@@ -97,13 +97,15 @@ def main():
     ready = threading.Event()
     threading.Thread(target=server.serve, args=(port, lambda srv: ready.set()), daemon=True).start()
     ready.wait(10)
-    url = 'http://127.0.0.1:%d/index.html' % port
+    # Ember Studio DS: the same program, opening ds.html (EmberStudio-DS-<version>.exe, or --ds)
+    ds = '--ds' in sys.argv or bool(re.search(r'(^|[-_ ])DS([-_ .]|$)', os.path.basename(sys.executable), re.I))
+    url = 'http://127.0.0.1:%d/%s' % (port, 'ds.html' if ds else 'index.html')
     if '--selftest' in sys.argv:                  # EmberStudio.exe --selftest result.json [--rom game.gba]: checks the window itself
         import urllib.parse
         i = sys.argv.index('--selftest'); q = {'selftest': sys.argv[i + 1]}
         if '--rom' in sys.argv: q['rom'] = sys.argv[sys.argv.index('--rom') + 1]
         url += '?' + urllib.parse.urlencode(q)
-    win = webview.create_window('Ember Studio', url, width=1440, height=900, min_size=(1000, 650), text_select=True)
+    win = webview.create_window('Ember Studio DS' if ds else 'Ember Studio', url, width=1440, height=900, min_size=(1000, 650), text_select=True)
 
     def dialog(a):
         kind = a.get('kind')

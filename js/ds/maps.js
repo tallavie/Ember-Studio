@@ -120,8 +120,26 @@ const DSMapsUI = (() => {
     setTimeout(pump, 0);
     return items;
   }
-  const evName = (m, k, e) => k === 'obj' ? (DSMapSprites[m.kind][e.gfx] || 'Sprite ' + e.gfx) : k === 'warp' ? '→ ' + (m.header(e.header) ? label(m, e.header) : '#' + e.header)
-    : k === 'bg' ? (DSMaps.BGTYPE[e.type] || 'Type ' + e.type) + ' · script ' + e.script : 'Script ' + e.script + ' · ' + e.w + '×' + e.l;
+  // what an item ball or a hidden item gives (js/ds/mapitems.js), or null
+  const ballOf = (m, e) => { try { return typeof DSMapItems !== 'undefined' ? DSMapItems.ball(m, e) : null; } catch (x) { return null; } };
+  const hiddenOf = (m, e) => { try { return typeof DSMapItems !== 'undefined' ? DSMapItems.hidden(m, e) : null; } catch (x) { return null; } };
+  const itName = (m, i, n) => (m.g.itemNames[i] || '#' + i) + (n > 1 ? ' ×' + n : '');
+  const itIcon = (m, i) => { try { return typeof DSItems !== 'undefined' && DSItems.iconCanvas ? DSItems.iconCanvas(m.g, i) : null; } catch (x) { return null; } };
+  // a trainer person's class and name ("Youngster Tristan"), as js/ds/trainers.js shows them, or ''
+  const trName = (m, id) => {
+    try { const g = m.g, X = typeof DSTrainers !== 'undefined' ? DSTrainers : null, sh = s => X ? X.shown(s) : (s || '');
+      return (sh(g.trClasses[g.trainer(id).cls]) + ' ' + sh(g.trainerName(id))).trim(); } catch (x) { return ''; }
+  };
+  const evName = (m, k, e) => {
+    if (k === 'obj') {
+      const b = ballOf(m, e); if (b) return T('Item ball') + ': ' + itName(m, b.item, b.qty);
+      const t = trainerOf(m, e), tn = t && trName(m, t); if (tn) return T('Trainer') + ': ' + tn;
+      return DSMapSprites[m.kind][e.gfx] || 'Sprite ' + e.gfx;
+    }
+    if (k === 'bg' && e.type === 2) { const x = hiddenOf(m, e); if (x) return T('Hidden item') + ': ' + itName(m, x.item, x.qty); }
+    return k === 'warp' ? '→ ' + (m.header(e.header) ? label(m, e.header) : '#' + e.header)
+      : k === 'bg' ? (DSMaps.BGTYPE[e.type] || 'Type ' + e.type) + ' · script ' + e.script : 'Script ' + e.script + ' · ' + e.w + '×' + e.l;
+  };
 
   // ========== the region (matrix 0) ==========
   const K = 2, SC = 4, RT = 4;                                 // overlay pixels a tile; board pixels a tile; map pixels a tile
@@ -313,7 +331,7 @@ const DSMapsUI = (() => {
     const inside = m.headers().filter(h0 => h0.loc === hd.loc && h0.matrix !== 0);
     card.append(h('div', { class: 'bd-ct' }, h('b', {}, T('This map')), h('small', {}, txt(hd.id + ' · #' + i))),
       h('div', { class: 'mp-name' }, h('bdi', { dir: 'auto' }, txt(m.placeName(i)))),
-      h('div', { class: 'mp-counts' }, ...ORDER.map(k => h('span', { title: T(EVN[k][1]) }, h('i', { style: { background: EVC[k] } }), txt(E[k].length + ' '), T(EVN[k][E[k].length === 1 ? 0 : 1].toLowerCase())))),
+      h('div', { class: 'mp-counts' }, ...kindCounts(m, E).map(([k, base, n]) => h('span', { title: T(KINDS.find(x => x[0] === k)[1]) }, h('i', { style: { background: EVC[base] } }), txt(n + ' '), T(n === 1 ? KIND1[k] : k === 'item' ? 'Item balls' : KINDS.find(x => x[0] === k)[1]).toLowerCase()))),
       kv('Weather', txt(DSMaps.weatherName(m.kind, hd.weather))),
       kv('Music', txt(hd.musicDay === hd.musicNight ? '#' + hd.musicDay : '#' + hd.musicDay + ' / #' + hd.musicNight)),
       kv('Wild Pokémon', hd.wild < 0 ? T('none') : h('button', { class: 'mp-link', onclick: () => DS.open('wild', hd.wild) }, txt(T('area') + ' #' + hd.wild), ico(IC.go))),
@@ -885,13 +903,58 @@ const DSMapsUI = (() => {
     benchUpdate();
     return true;
   }
+  // a new item ball (as 0.7's + Item ball): a script and a flag of its own (js/ds/mapitems.js), a Potion to start with;
+  // never a copy of another ball, which would share its script and flag
+  function addBall() {
+    const m = M(), hd = m.header(S.sel); if (hd.events >= m.eventCount) return no('This map has no events file.');
+    const E = m.events(hd.events), [x, z] = newTile(clone(E)), id = E.obj.reduce((a, o) => Math.max(a, o.id), -1) + 1;
+    if (E.obj.length >= 56 || id >= 0xF0) return no('The game cannot show more people on one map.');
+    if (!DSMapItems.freeFlags(m).length) return no('No free flag is left for a new item ball.');
+    const o = { id, x, z }, y = groundAt(m, x, z); if (y === y) o.y = Math.round(y * 4096);
+    let k = -1;
+    if (DS.step(label(m, S.sel) + ': ' + T('new item ball'), () => { k = DSMapItems.addBall(m, hd.events, o, { item: 17, qty: 1 }); }) && k >= 0) { S.ev = { k: 'obj', i: k }; S.kindF = null; }
+    benchUpdate();
+    return true;
+  }
+  // a new trainer person (as 0.7's + Trainer): the trainer is picked from a menu; the person copies how the game shows
+  // that trainer elsewhere (or another of its class, or the first trainer), standing still, never hidden by a flag
+  function addTrainer(btn) {
+    const m = M(), hd = m.header(S.sel); if (hd.events >= m.eventCount) return no('This map has no events file.');
+    Board.menu(btn, trainerItems(m, 0, t => {
+      const E = m.events(hd.events), N = clone(E), two = isDouble(m, t), [x, z] = newTile(clone(E));
+      let id = E.obj.reduce((a, o) => Math.max(a, o.id), -1) + 1;
+      if (E.obj.length + (two ? 2 : 1) > 56 || id + (two ? 1 : 0) >= 0xF0) return no('The game cannot show more people on one map.');
+      const U = DSMapItems.users(m).trainers, cls = tid => { try { return m.g.trainer(tid).cls; } catch (x) { return -1; } };
+      // how the game shows this trainer (each of a pair: the 3000 one and the 5000 one), else another of the class
+      const like = second => {
+        const all = [...(U.get(t) || [])], mineOf = l => l.find(a => (m.events(a.file).obj[a.i].script >= 5000) === second) || l[0];
+        if (all.length) return mineOf(all);
+        for (const [tid, l] of U) if (cls(tid) === cls(t)) return mineOf(l);
+        return U.values().next().value[0];
+      };
+      const make = (second, dx) => {
+        const at = like(second), o = Object.assign(clone(m.events(at.file).obj[at.i]), { id: id++, x: x + dx, z, flag: 0, script: (second ? 5000 : 3000) + t - 1, rx: 0, rz: 0 });
+        if (!o.trainer) o.trainer = 1; if (!o.p0) o.p0 = 3;
+        const y = groundAt(m, o.x, z); if (y === y) o.y = Math.round(y * 4096);
+        N.obj.push(o);
+      };
+      make(false, 0); if (two) make(true, 1);
+      if (DS.step(label(m, S.sel) + ': ' + Tf('new trainer: {who}', { who: trName(m, t) }), () => m.setEvents(hd.events, N))) { S.ev = { k: 'obj', i: E.obj.length }; S.kindF = null; }
+      benchUpdate();
+    }), { find: true });
+    return true;
+  }
   // a door other doors lead to is not taken away (they would lead nowhere); doors past it are renumbered in the same step
   function doorsInto(m, i, n) { const hd = m.header(i); return m.incoming(hd.events, n).filter(r => r.anchor === n && !(r.file === hd.events && r.index === n)); }
   function deleteEv() {
     const m = M(), hd = m.header(S.sel), { k, i } = S.ev, E = clone(m.events(hd.events)), what = T(EVN[k][0]).toLowerCase() + ' ' + (i + 1);
     const files = new Map([[hd.events, E]]);
     if (k === 'warp' && doorsInto(m, S.sel, i).length) return no('Other doors lead to this one. Point them somewhere else first.');
-    E[k].splice(i, 1);
+    // a double battle's two people go together: one left alone crashes the game when it spots the player
+    const tid = k === 'obj' ? trainerOf(m, E.obj[i]) : 0, pair = tid && isDouble(m, tid) ? pairOf(E, tid) : [i];
+    if (!pair.includes(i)) pair.push(i);
+    for (const j of pair.sort((a, b) => b - a)) E[k].splice(j, 1);
+    const also = pair.length > 1 ? ' · ' + T('and its double battle partner') : '';
     if (k === 'warp') {
       for (const r of m.incoming(hd.events, i + 1)) {
         let j = r.index; if (r.file === hd.events) { if (j === i) continue; if (j > i) j--; }
@@ -900,7 +963,7 @@ const DSMapsUI = (() => {
       }
     }
     const more = files.size - 1;
-    if (DS.step(label(m, S.sel) + ': ' + Tf('{what} deleted', { what }) + (more ? ' · ' + Tf('doors of {n} other maps renumbered', { n: more }) : ''), () => { for (const [f, F] of files) m.setEvents(f, F); })) S.ev = null;
+    if (DS.step(label(m, S.sel) + ': ' + Tf('{what} deleted', { what }) + also + (more ? ' · ' + Tf('doors of {n} other maps renumbered', { n: more }) : ''), () => { for (const [f, F] of files) m.setEvents(f, F); })) S.ev = null;
     benchUpdate();
     return true;
   }
@@ -973,7 +1036,7 @@ const DSMapsUI = (() => {
       users.length ? h('div', { class: 'wb-hint warn' }, ico(IC.warn), txt(' '), Tf('These are also the people and doors of {maps}: a change here is a change there.', { maps: users.map(i => label(m, i)).join(', ') })) : null,
       E.obj.length + E.warp.length + E.bg.length + E.trig.length ? list : h('div', { class: 'wb-hint' }, T('Nobody and nothing here.')),
       h('div', { class: 'wb-hint' }, T('Click one to see what it is, drag it to move it. A new one copies the chosen one (or the first of its kind) and stands next to it. A save made on this map keeps its people as they were: changes show after leaving the map and coming back.')),
-      h('div', { class: 'mp-adds' }, ...[['obj', 'Person'], ['bg', 'Sign'], ['warp', 'Door'], ['trig', 'Trigger']].map(([k, l]) => h('button', { class: 'fr-btn', type: 'button', 'data-act': 'add-' + k, onclick: () => addEv(k) }, '+ ', T(l)))));
+      h('div', { class: 'mp-adds' }, ...[['obj', 'Person'], ['trainer', 'Trainer'], ['ball', 'Item ball'], ['bg', 'Sign'], ['warp', 'Door'], ['trig', 'Trigger']].map(([k, l]) => h('button', { class: 'fr-btn', type: 'button', 'data-act': 'add-' + k, onclick: ev => k === 'ball' ? addBall() : k === 'trainer' ? addTrainer(ev.currentTarget) : addEv(k) }, '+ ', T(l)))));
   }
   function centreOn(gx, gz) {
     const v = view(), A = W.A, bw = W.box.clientWidth, bh = W.box.clientHeight, x = v.x + (gx - A.x0 * 32 + .5) * v.z, y = v.y + (gz - A.y0 * 32 + .5) * v.z;
@@ -992,6 +1055,8 @@ const DSMapsUI = (() => {
     const set = (f, what) => v => setEv(k, i, { [f]: v }, T(EVN[k][0]).toLowerCase() + ' ' + (i + 1) + ': ' + T(what));
     const num = (f, what, min, max) => DS.num(e[f], min, max, set(f, what), 'ev-' + f);
     const rows = [];
+    const it = k === 'obj' ? ballOf(m, e) : k === 'bg' ? hiddenOf(m, e) : null;
+    if (it) rows.push(...itemRows(m, hd, k, i, e, it));
     if (k === 'obj') {
       const nm = DSMapSprites[m.kind][e.gfx] || 'Sprite ' + e.gfx;
       const btn = h('button', { class: 'mp-pickbtn', 'data-k': 'ev-gfx', onclick: () => Board.menu(btn, spriteItems(m, e.gfx, v => set('gfx', 'sprite')(v)), { find: true }) },
@@ -1001,7 +1066,9 @@ const DSMapsUI = (() => {
         row('Faces', sel(DSMaps.DIRS.map((d, n) => [n, T(d)]), e.dir, set('dir', 'direction'), 'ev-dir')),
         row('Script', num('script', 'script', 0, 65535)),
         row('Hidden by flag', num('flag', 'flag', 0, 65535)),
-        row('Trainer sight', num('trainer', 'trainer', 0, 65535)),
+        ...(trainerOf(m, e) ? trainerRows(m, hd, i, e) : []),
+        row('Trainer type', num('trainer', 'trainer type', 0, 65535)),
+        ...(e.trainer || trainerOf(m, e) ? [row('Sees you from', num('p0', 'sight', 0, 15), T('tiles'))] : []),
         row('Walks within', num('rx', 'range', -32768, 32767), txt('×'), num('rz', 'range', -32768, 32767)));
     } else if (k === 'warp') {
       const to = m.header(e.header);
@@ -1031,6 +1098,86 @@ const DSMapsUI = (() => {
     return Workbench.card(EVN[k][0] + ' ' + (i + 1), txt(k === 'obj' ? 'id ' + e.id : ''), evHead(m, k, e), ...rows,
       ...notes.map(t => h('div', { class: 'wb-hint mp-warn' }, txt(t))),
       h('div', { class: 'mp-adds' }, h('button', { class: 'fr-btn danger', type: 'button', 'data-act': 'delete', disabled: !canDel, onclick: () => deleteEv() }, T('Delete'))));
+  }
+  // what an item ball or hidden item gives: the item (a menu of every item, with its icon) and how many; then whether
+  // its flag or script is its own. A ball's numbers are in the item scripts' file; a hidden item's in the game code
+  // (Platinum; HeartGold and SoulSilver keep that packed, so there it is read only, like the map headers)
+  // which trainer a trainer person battles (script 3000 + id - 1, 5000 + id - 1 for a double battle's second), as 0.7's
+  // Trainer row; the game remembers a beaten trainer by its number, so the same trainer on two maps is beaten on both
+  // A trainer the game can show on a map has the texts its battle reads (pokeplatinum / pokeheartgold trainer_data.c):
+  // 0, 1, 2 (before, during, after) for one trainer; 3 to 6 and 7 to 10 for a double battle, which is two people: script
+  // 3000 + id - 1 and its partner 5000 + id - 1 on the same map (without the partner the game crashes when it spots
+  // the player). Every trainer the game itself stands on a map passes; the others are rematches, story battles, unused.
+  const isDouble = (m, t) => { try { return !!m.g.trainer(t).double; } catch (x) { return false; } };
+  function trainerOK(m, t) {
+    if (typeof DSTrainers === 'undefined' || !DSTrainers.lines) return DSMapItems.users(m).trainers.has(t);
+    try { const ks = new Set(DSTrainers.lines(m.g, t).map(x => x.kind)); return (isDouble(m, t) ? [3, 4, 5, 6, 7, 8, 9, 10] : [0, 1, 2]).every(k => ks.has(k)); } catch (x) { return false; }
+  }
+  // the menu of trainers: only those that can stand on a map; dbl true / false keeps to double / single battles. Those
+  // on no map yet are marked: mostly trainers the game never uses (no other person shares their number)
+  function trainerItems(m, cur, go, dbl) {
+    const n = m.g.trainerCount || 0, out = [], on = DSMapItems.users(m).trainers;
+    for (let t = 1; t < n; t++) {
+      if (t !== cur && (!trainerOK(m, t) || (dbl != null && isDouble(m, t) !== dbl))) continue;
+      const nm = trName(m, t) || '#' + t;
+      out.push({ label: nm + (isDouble(m, t) ? ' · ' + T('double battle') : '') + (on.has(t) ? '' : ' · ' + T('on no map')), game: true, end: '#' + t, find: nm + ' ' + t, on: t === cur, go: () => go(t) });
+    }
+    return out;
+  }
+  // the people on this map who battle as trainer id (a double battle's two)
+  const pairOf = (E, id) => E.obj.map((o, j) => [o, j]).filter(([o]) => DSMapItems.trainerOf(o) === id).map(([, j]) => j);
+  function trainerRows(m, hd, i, e) {
+    const id = trainerOf(m, e), dbl = isDouble(m, id), E = m.events(hd.events), mine = dbl ? pairOf(E, id) : [i];
+    const pick = t => {
+      if (t === id) return;
+      const N = clone(E); for (const j of mine) N.obj[j].script = (N.obj[j].script >= 5000 ? 5000 : 3000) + t - 1;
+      DS.step(label(m, S.sel) + ': ' + T('Person') + ' ' + (i + 1) + ': ' + ltr(trName(m, id) + ' → ' + trName(m, t)), () => m.setEvents(hd.events, N));
+      benchUpdate();
+    };
+    const btn = h('button', { class: 'mp-pickbtn', 'data-k': 'ev-trainer', onclick: () => Board.menu(btn, trainerItems(m, id, pick, dbl), { find: true }) },
+      h('bdi', { dir: 'auto' }, txt(trName(m, id) || '#' + id)), h('small', {}, txt('#' + id)));
+    const others = (DSMapItems.users(m).trainers.get(id) || []).filter(x => !(x.file === hd.events && mine.includes(x.i)));
+    const maps = [...new Set(others.flatMap(x => m.eventUsers(x.file)))].map(x => label(m, x)).join(', '), who = trName(m, id);
+    const hint = (cls, msg) => h('div', { class: 'wb-hint' + (cls ? ' ' + cls : '') }, cls ? ico(IC.warn) : '', cls ? txt(' ') : '', msg);
+    return [row('Trainer', btn),
+      dbl ? (mine.length === 2 ? hint('', Tf('A double battle: people {a} and {b} on this map battle together, and change together.', { a: mine[0] + 1, b: mine[1] + 1 }))
+        : hint('warn', T('A double battle needs its two people on this map (scripts 3000 + and 5000 + the number): with one alone the game crashes when it spots the player.'))) : null,
+      others.length ? hint('', Tf('{who} also stands on {maps}: the game remembers a beaten trainer by number, so beating one counts for both.', { who, maps }))
+        : null].filter(Boolean);
+  }
+  function itemRows(m, hd, k, i, e, it) {
+    const MI = DSMapItems, ball = k === 'obj', ro = !ball && !MI.hiddenWritable(m);
+    const what = (ball ? T('Item ball') : T('Hidden item')) + ' ' + (i + 1);
+    const put = (v, words) => { DS.step(label(m, S.sel) + ': ' + what + ': ' + words, () => ball ? MI.setBall(m, e, v) : MI.setHidden(m, e, v)); benchUpdate(); };
+    const ids = typeof DSItems !== 'undefined' && DSItems.ids ? DSItems.ids(m.g) : m.g.itemNames.map((n, j) => j).filter(j => j > 0 && m.g.itemNames[j] && !/^\?+$/.test(m.g.itemNames[j].trim()));
+    const btn = h('button', { class: 'mp-pickbtn', 'data-k': 'ev-item', disabled: ro, onclick: () => Board.menu(btn, ids.filter(j => j > 0).map(j => ({ label: m.g.itemNames[j] || '#' + j, game: true,
+      pic: itIcon(m, j) || '', end: '#' + j, find: (m.g.itemNames[j] || '') + ' ' + j, on: j === it.item,
+      go: () => j !== it.item && put({ item: j }, ltr(itName(m, it.item) + ' → ' + itName(m, j))) })), { find: true }) },
+      itIcon(m, it.item) || '', h('bdi', { dir: 'auto' }, txt(itName(m, it.item))), h('small', {}, txt('#' + it.item)));
+    const qty = DS.num(it.qty, 1, 99, v => put({ qty: v }, Tf('how many: {a} → {b}', { a: it.qty, b: v })), 'ev-qty');
+    if (ro) qty.disabled = true;
+    const out = [row('Item', btn), row('How many', qty)];
+    const u = MI.users(m), mapsOf = list => [...new Set(list.flatMap(x => m.eventUsers(x.file)))].map(x => label(m, x)).join(', ');
+    const others = ((ball ? u.balls : u.hidden).get(e.script) || []).filter(x => !(x.file === hd.events && x.i === i));
+    if (ball) {
+      const mates = (u.flags.get(e.flag) || []).filter(x => !(x.file === hd.events && x.i === i));
+      out.push(!e.flag ? h('div', { class: 'wb-hint warn' }, ico(IC.warn), txt(' '), T('It has no picked-up flag: it comes back every time the map is entered.'))
+        : mates.length ? h('div', { class: 'wb-hint warn' }, ico(IC.warn), txt(' '), Tf('Remembers it was picked up with flag {f}, which {n} other people use too ({maps}): picking one up hides the others.', { f: e.flag, n: mates.length, maps: mapsOf(mates) }))
+        : h('div', { class: 'wb-hint' }, Tf('Remembers it was picked up with flag {f} (only this ball uses it).', { f: e.flag })));
+      // a flag of its own (from the flags the game leaves unused), or a script of its own (one more at the end of the
+      // item scripts' file, giving what it gives now), each one History step
+      const own = (words, fn) => { DS.step(label(m, S.sel) + ': ' + what + ': ' + words, fn); benchUpdate(); };
+      if (!e.flag || mates.length) out.push(h('button', { class: 'fr-btn', type: 'button', 'data-act': 'own-flag', onclick: () => {
+        const f = MI.freeFlags(m)[0]; if (f == null) return no('No free flag is left for a new item ball.');
+        own(Tf('flag {a} → {b}', { a: e.flag, b: f }), () => { const E = clone(m.events(hd.events)); E.obj[i].flag = f; m.setEvents(hd.events, E); });
+      } }, T('Give it its own flag')));
+      if (others.length) out.push(h('button', { class: 'fr-btn', type: 'button', 'data-act': 'own-script', onclick: () =>
+        own(T('a script of its own'), () => { const n = MI.addBallScript(m, it.item, it.qty), E = clone(m.events(hd.events)); E.obj[i].script = MI.BALL + n; m.setEvents(hd.events, E); })
+      }, T('Give it its own script')));
+    } else out.push(h('div', { class: 'wb-hint' }, Tf('Number {n} of the game\'s hidden items: the game remembers it was found by that number.', { n: it.n })));
+    if (others.length) out.push(h('div', { class: 'wb-hint warn' }, ico(IC.warn), txt(' '), Tf('{maps} give the same, from the same script: a change here is a change there.', { maps: mapsOf(others) })));
+    if (ro) out.push(h('div', { class: 'wb-hint warn' }, ico(IC.warn), txt(' '), T('HeartGold and SoulSilver keep their game code packed, and the hidden items are in it: here they can only be read.')));
+    return out;
   }
   function headerCard(m) {
     const i = S.sel, hd = m.header(i), ro = !m.writable;
@@ -1241,18 +1388,27 @@ const DSMapsUI = (() => {
   const evKind = (m, k, e) => {
     if (k !== 'obj') return k === 'warp' ? 'door' : k === 'bg' ? (e.type === 2 ? 'hidden' : 'sign') : 'trigger';
     const nm = (DSMapSprites[m.kind][e.gfx] || '').toLowerCase();
-    return /item ball|poke ball|pokeball/.test(nm) ? 'item' : /sign|board|post|mailbox/.test(nm) ? 'sign' : e.trainer || trainerOf(m, e) ? 'trainer' : 'person';
+    return ballOf(m, e) || /item ball|poke ?ball|monstarball/.test(nm) ? 'item' : /sign|board|post|mailbox/.test(nm) ? 'sign' : e.trainer || trainerOf(m, e) ? 'trainer' : 'person';
   };
   const KINDS = [['person', 'People'], ['trainer', 'Trainers'], ['item', 'Items'], ['sign', 'Signs'], ['hidden', 'Hidden items'], ['door', 'Doors'], ['trigger', 'Triggers']];
   const KIND1 = { person: 'Person', trainer: 'Trainer', item: 'Item ball', sign: 'Sign', hidden: 'Hidden item', door: 'Door', trigger: 'Trigger' };
+  // how many of each kind a map has (the region's This map card, as 0.7 counts trainers and item balls apart):
+  // [kind, its event type for the colour, n], only the kinds it has; nobody at all reads as 0 people
+  function kindCounts(m, E) {
+    const n = new Map();
+    for (const k of ORDER) for (const e of E[k]) { const kd = evKind(m, k, e), c = n.get(kd); if (c) c[1]++; else n.set(kd, [k, 1]); }
+    const out = KINDS.filter(([kd]) => n.has(kd)).map(([kd]) => [kd, n.get(kd)[0], n.get(kd)[1]]);
+    return out.length ? out : [['person', 'obj', 0]];
+  }
   // the top of the chosen event's card (as 0.7): its picture, what kind it is, its name and what it says
   function evHead(m, k, e) {
-    const kind = evKind(m, k, e);
-    const pic = k === 'obj' ? owThumb(m, e.gfx, e.dir, 'head') : null;
-    const name = k === 'obj' ? (DSMapSprites[m.kind][e.gfx] || 'Sprite ' + e.gfx)
+    const kind = evKind(m, k, e), it = k === 'obj' ? ballOf(m, e) : k === 'bg' ? hiddenOf(m, e) : null;
+    const pic = k === 'obj' ? owThumb(m, e.gfx, e.dir, 'head') : it ? itIcon(m, it.item) : null;
+    const tr = k === 'obj' && !it ? trainerOf(m, e) : 0, tn = tr ? trName(m, tr) : '';
+    const name = it ? itName(m, it.item, it.qty) : tn ? tn : k === 'obj' ? (DSMapSprites[m.kind][e.gfx] || 'Sprite ' + e.gfx)
       : k === 'warp' ? '→ ' + (m.header(e.header) ? label(m, e.header) : '#' + e.header)
       : k === 'bg' ? T(DSMaps.BGTYPE[e.type] || 'Sign') + ' · ' + Tf('script {n}', { n: e.script }) : Tf('{w} × {l} tiles · script {n}', { w: e.w, l: e.l, n: e.script });
-    let say = ''; if (k === 'obj' || k === 'bg') { try { say = (m.says(S.sel, e.script) || '').replace(/\\[rnf]|[\r\n\f]+/g, ' ').replace(/\s+/g, ' ').trim(); } catch (x) { say = ''; } }
+    let say = ''; if (!it && (k === 'obj' || k === 'bg')) { try { say = (m.says(S.sel, e.script) || '').replace(/\\[rnf]|[\r\n\f]+/g, ' ').replace(/\s+/g, ' ').trim(); } catch (x) { say = ''; } }
     return h('div', { class: 'mp-evhead' },
       h('div', { class: 'mp-evpic' }, pic || ico(k === 'warp' ? IC.door : k === 'obj' ? IC.person : IC.go)),
       h('div', { class: 'mp-evtx' }, h('small', { class: 'mp-evk' }, T(KIND1[kind] || 'Person')), h('bdi', { class: 'mp-evn', dir: 'auto' }, txt(name)),

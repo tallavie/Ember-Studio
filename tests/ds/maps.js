@@ -9,6 +9,7 @@ const NDS = require(path.join(root, 'nds.js')), DSText = require(path.join(root,
 global.NDS = NDS; global.DSText = DSText;
 const DSGame = require(path.join(root, 'game.js'));
 const DSMaps = require(path.join(root, 'mapdata.js'));
+const DSMapItems = require(path.join(root, 'mapitems.js')), DSMapSprites = require(path.join(root, 'mapsprites.js'));
 
 let fails = 0;
 const check = (ok, what) => { if (!ok) { fails++; console.log('  FAIL ' + what); } return ok; };
@@ -124,6 +125,95 @@ for (const f of process.argv.slice(2)) {
   } else {
     let threw = false; try { g.change('weather', () => M.setHeader(home, 'weather', 2)); } catch (x) { threw = true; }
     check(threw && !img.overrides.size, 'HeartGold / SoulSilver headers are read-only');
+  }
+  // ---------- item balls and hidden items: every one found, an edit changes only its own bytes ----------
+  {
+    const I = DSMapItems, SC = img.id(DSMaps.FILES[kind].scripts);
+    let balls = 0, ballMiss = 0, hid = 0, hidMiss = 0, nameNoData = 0, dataNoName = 0, firstBall = null, firstHid = null;
+    const isBallName = gfx => /item ball|poke ?ball|monstarball/i.test(DSMapSprites[kind][gfx] || '');
+    for (let f = 0; f < M.eventCount; f++) {
+      let E; try { E = M.events(f); } catch (x) { continue; }
+      for (const o of E.obj) {
+        const b = I.ball(M, o);
+        if (o.script >= I.BALL && o.script < I.HIDDEN) { balls++; if (!b) ballMiss++; else if (!firstBall) firstBall = { f, o }; }
+        if (isBallName(o.gfx) && !b) nameNoData++; if (b && !isBallName(o.gfx)) dataNoName++;
+      }
+      for (const bg of E.bg) if (bg.type === 2) { hid++; const x = I.hidden(M, bg); if (!x) hidMiss++; else if (!firstHid) firstHid = { f, bg, x }; }
+    }
+    const T9 = I.hiddenTable(M);
+    check(balls > 200 && ballMiss === 0, `item balls: ${ballMiss} of ${balls} people with an item script not read`);
+    check(hid > 200 && hidMiss === 0 && T9, `hidden items: ${hidMiss} of ${hid} not in the table`);
+    // a ball gives something else: only its two numbers in the scripts' file change; Undo takes it back
+    const b0 = I.ball(M, firstBall.o), it = b0.item === 17 ? 18 : 17;
+    g.change('ball', () => I.setBall(M, firstBall.o, { item: it, qty: 3 }));
+    const b1 = I.ball(M, firstBall.o);
+    check(b1.item === it && b1.qty === 3, 'the ball gives the new item');
+    const d4 = diff(img.build().u8, img.u8);
+    check(d4.length >= 1 && inFile(img, SC, d4) && d4.reduce((a, [s, t]) => a + t - s, 0) <= 4, 'a ball edit changes only its item and count: ' + JSON.stringify(d4.slice(0, 4)));
+    g.back();
+    check(I.ball(M, firstBall.o).item === b0.item && !img.overrides.size && diff(img.build().u8, img.u8).length === 0, 'Undo takes the ball back');
+    g.goTo(0);
+    // a hidden item: Platinum writes the table entry in the game code; HeartGold / SoulSilver keep it packed (read only)
+    if (I.hiddenWritable(M)) {
+      const x0 = firstHid.x, it2 = x0.item === 17 ? 18 : 17;
+      g.change('hidden', () => I.setHidden(M, firstHid.bg, { item: it2, qty: 2 }));
+      const x1 = I.hidden(M, firstHid.bg), d5 = diff(img.build().u8, img.u8), at = img.arm9.off + x0.at;
+      check(x1.item === it2 && x1.qty === 2, 'the hidden item gives the new item');
+      check(d5.length >= 1 && d5.every(([s, t]) => s >= at && t <= at + 3), 'a hidden item edit changes only its entry: ' + JSON.stringify(d5));
+      g.back();
+      check(I.hidden(M, firstHid.bg).item === x0.item && diff(img.build().u8, img.u8).length === 0, 'Undo takes the hidden item back');
+      g.goTo(0);
+    } else {
+      let threw = false; try { g.change('hidden', () => I.setHidden(M, firstHid.bg, { item: 18, qty: 2 })); } catch (x) { threw = true; }
+      check(threw && !img.overrides.size, 'HeartGold / SoulSilver hidden items are read-only');
+    }
+    // the fullest events file takes new item balls until the game's limit (2048 bytes, the buffer the game reads it
+    // into): then it refuses, and the refused step leaves nothing behind (its new script neither)
+    {
+      const A = M.arcOf('events'); let big = 0; A.forEach((d, f) => { if (d.length > A[big].length) big = f; });
+      const fill = (what, add) => {
+        let threw = null, fitted = 0, clean = true;
+        for (let n = 0; n < 60 && !threw; n++) {
+          const before = new Map(img.overrides);
+          try { g.change('fill', () => add(n)); fitted++; }
+          catch (e) { threw = e; clean = before.size === img.overrides.size && [...before].every(([k, v]) => img.overrides.get(k) === v); }
+        }
+        g.goTo(0);
+        return { threw, fitted, clean: clean && !img.overrides.size };
+      };
+      const p = fill('people', n => { const E = JSON.parse(JSON.stringify(M.events(big))); E.obj.push(Object.assign({}, E.obj[0], { id: 100 + n, flag: 0, script: 0xFFFF })); M.setEvents(big, E); });
+      check(p.threw && /cannot load/.test(p.threw.message) && p.clean, 'the fullest map (' + A[big].length + ' bytes) refuses a person after ' + p.fitted + ' more, and keeps nothing of the refused one');
+      const free = I.freeFlags(M).length, b = fill('balls', n => I.addBall(M, hs[home].events, { id: 100 + n, x: n, z: 0 }, { item: 17, qty: 1 }));
+      check(b.threw && /free flag/.test(b.threw.message) && b.fitted === free && b.clean, 'new balls stop when the ' + free + ' free flags are used, leaving nothing behind');
+    }
+    // the trainers on the maps (People & doors' Trainer row and + Trainer): every one is a trainer of the game
+    {
+      const T = I.users(M).trainers; let people = 0; for (const l of T.values()) people += l.length;
+      check(T.size > 300 && [...T.keys()].every(t => t > 0 && t < g.trainerCount), 'trainers on the maps: ' + T.size + ' trainers, ' + people + ' people');
+    }
+    // a new item ball: a script of its own at the end of the item scripts' file and a free flag; every old ball still
+    // gives what it gave; the built game reads the same; Undo takes all of it back
+    {
+      const before = []; for (let f = 0; f < M.eventCount; f++) for (const o of M.events(f).obj) { const b = I.ball(M, o); if (b) before.push(b.item * 100 + b.qty); }
+      const free = I.freeFlags(M), ef = hs[home].events, n0 = M.events(ef).obj.length;
+      check(free.length > 0 && free.every(f => I.FREE[kind].includes(f)), 'free flags for a new ball: ' + free.length);
+      let k = -1;
+      g.change('new ball', () => { k = I.addBall(M, ef, { id: 200, x: 5, z: 5 }, { item: 50, qty: 2 }); });
+      const nb = M.events(ef).obj[k], b = I.ball(M, nb);
+      check(k === n0 && b && b.item === 50 && b.qty === 2 && nb.flag === free[0] && nb.gfx === 87, 'the new ball gives 2 Rare Candy with flag ' + nb.flag + ' (script ' + nb.script + ')');
+      const after = []; for (let f = 0; f < M.eventCount; f++) for (const o of M.events(f).obj) { const x = I.ball(M, o); if (x && o !== nb) after.push(x.item * 100 + x.qty); }
+      check(after.length === before.length && after.every((v, j) => v === before[j]), 'every old ball still gives what it gave');
+      check(!I.freeFlags(M).includes(nb.flag), 'its flag is no longer offered');
+      const out = img.build().u8, img2 = new NDS.Image(out, 'built.nds'), g2 = DSGame.detect(img2), M2 = DSMaps.of(g2), b2 = I.ball(M2, M2.events(ef).obj[k]);
+      check(b2 && b2.item === 50 && b2.qty === 2, 'the built game has the new ball and its script');
+      const EVF = img.id(DSMaps.FILES[kind].events); let other = 0;
+      for (let id = 0; id < img.fat.length; id++) if (id !== SC && id !== EVF && !same(img2.file(id), img.file(id))) other++;
+      check(other === 0 && same(img2.arm9Code(), img.arm9Code()), 'only the scripts and events files change: ' + other + ' other files differ');
+      g.back();
+      check(!img.overrides.size && diff(img.build().u8, img.u8).length === 0, 'Undo takes the new ball back');
+      g.goTo(0);
+    }
+    console.log(`  items: ${balls} item balls (file ${I.ballFile(M)}), ${hid} hidden items (table at arm9+0x${T9.at.toString(16)}, ${T9.count} entries); sprite named a ball without an item script ${nameNoData}, item script on another sprite ${dataNoName}`);
   }
   console.log(`  edits: permissions, events and headers change only their own bytes; Undo and Redo work (${noCells} maps have no cell of their own) · ${((Date.now() - t0) / 1000).toFixed(1)} s`);
 }

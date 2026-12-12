@@ -23,8 +23,8 @@ const DSMaps = (() => {
 
   const FILES = {
     pt: { matrix: 'fielddata/mapmatrix/map_matrix.narc', land: 'fielddata/land_data/land_data.narc', events: 'fielddata/eventdata/zone_event.narc',
-      area: 'fielddata/areadata/area_data.narc', mapname: 'fielddata/maptable/mapname.bin', loc: 433 },
-    hgss: { matrix: 'a/0/4/1', land: 'a/0/6/5', events: 'a/0/3/2', area: 'a/0/4/2', mapname: 'fielddata/maptable/mapname.bin', loc: 279 },
+      area: 'fielddata/areadata/area_data.narc', mapname: 'fielddata/maptable/mapname.bin', scripts: 'fielddata/script/scr_seq.narc', loc: 433 },
+    hgss: { matrix: 'a/0/4/1', land: 'a/0/6/5', events: 'a/0/3/2', area: 'a/0/4/2', mapname: 'fielddata/maptable/mapname.bin', scripts: 'a/0/1/2', loc: 279 },
   };
   const kindOf = img => img.code.startsWith('CPU') ? 'pt' : /^IP[KG]/.test(img.code) ? 'hgss' : null;
   const PERM = 'maps:perm';
@@ -306,8 +306,7 @@ const DSMaps = (() => {
     // (numbers past the map's own) and scripts that only talk through other commands give ''
     says(i, script) {
       const h = this.header(i); if (!h || !script || !this.g.lines) return '';
-      const S = this._scr || (this._scr = N.NARC.parse(this.img.file(this.kind === 'pt' ? 'fielddata/script/scr_seq.narc' : 'a/0/1/2')).files);
-      const d = S[h.script]; if (!d) return '';
+      const d = this.arcOf('scripts')[h.script]; if (!d) return '';
       const v = new DataView(d.buffer, d.byteOffset, d.byteLength), at = [];
       for (let p = 0; p + 4 <= d.length && v.getUint16(p, true) !== 0xFD13; p += 4) at.push(p + 4 + v.getInt32(p, true));
       if (script > at.length) return '';
@@ -396,10 +395,18 @@ const DSMaps = (() => {
     // how many times the scripts of map i move the person with this id (command 0x5E, the id, then where the steps are)
     movesOf(i, id) {
       const h = this.header(i); if (!h) return 0;
-      this.says(i, 1); const d = this._scr && this._scr[h.script]; if (!d) return 0;
+      const d = this.arcOf('scripts')[h.script]; if (!d) return 0;
       let n = 0;
       for (let p = 0; p + 8 <= d.length; p++) if (d[p] === 0x5E && d[p + 1] === 0 && (d[p + 2] | d[p + 3] << 8) === id) { const t = p + 8 + (d[p + 4] | d[p + 5] << 8 | d[p + 6] << 16 | d[p + 7] << 24); if (t > 0 && t < d.length) n++; }
       return n;
+    }
+    // file f of the scripts written back (a changed copy). Call inside a History step. -> changed or not
+    setScriptFile(f, b) {
+      const files = this.arcOf('scripts');
+      if (same(b, files[f])) return false;
+      const c = this._arcs.scripts, next = files.slice(); next[f] = b;
+      this.img.set(c.id, N.NARC.build(next, c.opts));
+      return true;
     }
     // the maps that use events file e (one file can serve two maps)
     eventUsers(e) { return this.headers().filter(h => h.events === e).map(h => h.i); }

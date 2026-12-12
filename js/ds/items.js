@@ -119,7 +119,9 @@
       const fr = h('div', { class: 'ds-evs ds-fr' }, ...[[1, 'When low (0–99)'], [2, 'When middle (100–199)'], [3, 'When high (200–255)']].map(([k, l]) => this.field(l, this.num(r['friend' + k + 'N'], -128, 127, setPair('friend' + k, 'friend' + k + 'N', 'friendship'), 'fr' + k))));
       const stages = h('div', { class: 'ds-evs' }, ...[['atkStages', 'Attack'], ['defStages', 'Defense'], ['spaStages', 'Sp. Atk'], ['spdStages', 'Sp. Def'], ['speStages', 'Speed'], ['accStages', 'Accuracy']].map(([k, l]) => this.field(l, num(k, 'stat stages', -8, 7))),
         this.field('Critical hits', num('critStages', 'critical-hit stages', 0, 3)));
+      const words = effectWords(r);
       party = this.sec('What it does to a Pokémon',
+        words.length ? h('p', { class: 'ds-says' }, D(words.join(' '))) : null,
         h('div', { class: 'ds-itrow' }, h('span', { class: 'lab' }, T('Heals')), ...heals.map(([k, l]) => sw(k, l))),
         h('div', { class: 'row wrap ds-sws' }, sw('revive', 'Revives it from fainting'), sw('reviveAll', 'Revives the whole party'), sw('levelUp', 'Raises its level by one'), sw('evolve', 'Makes it evolve'), sw('ppUp', 'PP Up'), sw('ppMax', 'PP Max')),
         h('div', { class: 'fields' },
@@ -167,6 +169,30 @@
           this.field('Plural', text(B.plural, 'plural'))),
         h('div', { class: 'row wrap ds-sws' }, sw('partyUse', 'Used on a Pokémon (opens the party)'), sw('registrable', 'Can be registered to Select'), sw('noToss', 'Cannot be thrown away')),
         h('p', { class: 'muted ds-help' }, D(Tf('Data record #{d} · icon {ic} · palette {p}', { d: r.data, ic: I.iconOf(g, cur), p: I.palOf(g, cur) })))));
+  }
+
+  // ---------- what it does, in words (0.7's "What it does"): read from the same fields the switches below change ----------
+  const STATS = [['Hp', 'HP'], ['Atk', 'Attack'], ['Def', 'Defense'], ['Spa', 'Sp. Atk'], ['Spd', 'Sp. Def'], ['Spe', 'Speed']];
+  function effectWords(r) {
+    const out = [], list = l => l.length < 3 ? l.join(' and ') : l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1];
+    if (r.reviveAll) out.push(T('Revives every fainted Pokémon in the party.')); else if (r.revive) out.push(T('Revives it from fainting.'));
+    if (r.hpRestore) out.push(r.hpN === 255 ? T('Restores all its HP.') : r.hpN === 254 ? T('Restores half its HP.') : Tf('Restores {n} HP.', { n: r.hpN }));
+    const st = [['sleep', 'sleep'], ['poison', 'poison'], ['burn', 'a burn'], ['freeze', 'freezing'], ['paralysis', 'paralysis']].filter(([k]) => r[k]).map(x => T(x[1]));
+    if (st.length === 5) out.push(T('Cures any status problem.')); else if (st.length) out.push(Tf('Cures {what}.', { what: list(st) }));
+    if (r.confusion) out.push(T('Snaps it out of confusion.'));
+    if (r.attraction) out.push(T('Cures infatuation.'));
+    if (r.ppRestore || r.ppRestoreAll) out.push(r.ppN >= 127 ? T(r.ppRestoreAll ? 'Restores all the PP of all its moves.' : 'Restores all the PP of one move.')
+      : Tf(r.ppRestoreAll ? 'Restores {n} PP of each of its moves.' : 'Restores {n} PP of one move.', { n: r.ppN }));
+    if (r.ppUp) out.push(T('Raises the most PP of one move a little.'));
+    if (r.ppMax) out.push(T('Raises the most PP of one move to its limit.'));
+    if (r.levelUp) out.push(T('Raises its level by one.'));
+    if (r.evolve) out.push(T('Makes some Pokémon evolve.'));
+    for (const [k, l] of STATS) if (r['ev' + k] && r['ev' + k + 'N']) { const n = r['ev' + k + 'N']; out.push(Tf(n > 0 ? 'Raises its {stat} effort points by {n}.' : 'Lowers its {stat} effort points by {n}.', { stat: T(l), n: Math.abs(n) })); }
+    const stg = [['atkStages', 'Attack'], ['defStages', 'Defense'], ['spaStages', 'Sp. Atk'], ['spdStages', 'Sp. Def'], ['speStages', 'Speed'], ['accStages', 'accuracy']];
+    for (const [k, l] of stg) if (r[k]) { const n = Math.abs(r[k]), up = r[k] > 0; out.push(Tf(n === 1 ? (up ? 'In battle, raises its {stat} by one stage.' : 'In battle, lowers its {stat} by one stage.') : (up ? 'In battle, raises its {stat} by {n} stages.' : 'In battle, lowers its {stat} by {n} stages.'), { stat: T(l), n })); }
+    if (r.critStages) out.push(T('In battle, makes critical hits likelier.'));
+    if (r.guardSpec) out.push(T('In battle, its team\'s stats cannot be lowered for a while.'));
+    return out;
   }
 
   // ---------- how it looks: the item's icon in 0.7's pixel editor (js/pixeleditor.js), 32 × 32 in 16 colours ----------

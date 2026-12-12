@@ -85,6 +85,63 @@ const DSItems = (() => {
   const used = (g, i) => i > 0 && i < count(g) && dataOf(g, i) > 0 && !unusedName(g.itemNames[i]);
   function ids(g) { const out = []; for (let i = 1; i < count(g); i++) if (used(g, i)) out.push(i); return out; }
 
+  // ---------- icons: 32×32, 4 bits a pixel in 8×8 tiles (NCGR) and 16 colours in BGR555 (NCLR, colour 0 clear) ----------
+  // The item map names each item's picture and palette in the icon archive (ICONS). Read only: nothing is kept.
+  const iconArcs = new WeakMap();
+  const magic = (a, s) => a && a.length > 16 && String.fromCharCode(a[0], a[1], a[2], a[3]) === s;
+  // { w, h, px: Uint8Array (a colour number a pixel, 0 = clear), pal: [[r, g, b] × 16] } or null
+  function icon(g, i) {
+    if (!ok(g) || !(i >= 0 && i < count(g))) return null;
+    let c = iconArcs.get(g);
+    if (!c) { c = {}; try { c.files = N.NARC.parse(g.img.file(ICONS[g.key])).files; } catch (e) { c.files = null; } iconArcs.set(g, c); }
+    if (!c.files) return null;
+    const chr = c.files[iconOf(g, i)], pl = c.files[palOf(g, i)];
+    if (!magic(chr, 'RGCN') || !magic(pl, 'RLCN')) return null;
+    try {
+      const s = u16(chr, 12), p = u16(pl, 12), data = s + 8 + N.u32(chr, s + 28), cols = p + 8 + N.u32(pl, p + 20);
+      if (data + 512 > chr.length || cols + 32 > pl.length) return null;
+      const px = new Uint8Array(1024), pal = [];
+      for (let t = 0; t < 16; t++) for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+        const b = chr[data + t * 32 + y * 4 + (x >> 1)];
+        px[((t >> 2) * 8 + y) * 32 + (t & 3) * 8 + x] = x & 1 ? b >> 4 : b & 15;
+      }
+      for (let k = 0; k < 16; k++) { const v = u16(pl, cols + k * 2); pal.push([(v & 31) * 255 / 31 | 0, (v >> 5 & 31) * 255 / 31 | 0, (v >> 10 & 31) * 255 / 31 | 0]); }
+      return { w: 32, h: 32, px, pal };
+    } catch (e) { return null; }
+  }
+  // in the page: the icon as a canvas (class "pixel ds-pic ds-iticon", the game's size: CSS sets the size shown), an
+  // image address (cached per picture and palette, for <img>), or an <img> (an empty box when there is none)
+  const drawn = new WeakMap();
+  function iconData(g, i) {
+    if (!ok(g) || !(i > 0 && i < count(g))) return null;
+    let c = drawn.get(g); if (!c) drawn.set(g, c = new Map());
+    const key = iconOf(g, i) + ':' + palOf(g, i);
+    if (!c.has(key)) {
+      const ic = icon(g, i); let im = null;
+      if (ic) {
+        im = new ImageData(32, 32);
+        for (let k = 0; k < 1024; k++) { const v = ic.px[k]; if (!v) continue; const [r, gr, b] = ic.pal[v]; im.data.set([r, gr, b, 255], k * 4); }
+      }
+      c.set(key, { im, url: null });
+    }
+    return c.get(key);
+  }
+  function iconCanvas(g, i) {
+    const d = iconData(g, i); if (!d || !d.im) return null;
+    const cv = document.createElement('canvas'); cv.width = cv.height = 32; cv.className = 'pixel ds-pic ds-iticon';
+    cv.getContext('2d').putImageData(d.im, 0, 0);
+    return cv;
+  }
+  function iconURL(g, i) {
+    const d = iconData(g, i); if (!d || !d.im) return '';
+    if (d.url == null) d.url = iconCanvas(g, i).toDataURL();
+    return d.url;
+  }
+  function iconImg(g, i) {
+    const u = iconURL(g, i);
+    return u ? h('img', { class: 'ds-iticon', src: u, alt: '', draggable: 'false' }) : h('span', { class: 'ds-iticon' });
+  }
+
   // ---------- the record ----------
   function item(g, i) {
     const a = g.t.items.get(dataOf(g, i)), r = { i, data: dataOf(g, i) };
@@ -190,7 +247,7 @@ const DSItems = (() => {
     arc.save();
   }
 
-  return { ICONS, POCKETS, BATTLE, FIELDS, FIELD, FIRST_TM, TMS, HMS, locate, ok, count, dataOf, iconOf, palOf, used, ids, item, setItem, sharers,
+  return { ICONS, POCKETS, BATTLE, FIELDS, FIELD, FIRST_TM, TMS, HMS, locate, ok, count, dataOf, iconOf, palOf, used, ids, icon, iconCanvas, iconURL, iconImg, item, setItem, sharers,
     banks, name, desc, setName, setDesc, tmName, tmItem, tmOfItem, isHM, tmMove, tmMoves, typePalettes, setTmMove, wrapForBag, moveDesc,
     canLearn, learners, setLearn, getF, putF };
 })();

@@ -10,40 +10,20 @@
   DSFrame.addPlace('things', 'tms', 'TMs & HMs', '<svg class="i" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><circle cx="8" cy="8" r="1.7"/><path d="M8 2v2.6M12.2 3.8 10.4 5.6"/></svg>');
   const notFound = () => h('div', { class: 'panel err' }, T('The item tables were not found in this game\'s code (a hack that moved them?): items cannot be shown.'));
 
-  // ---------- item icons: 32x32, 4 bits a pixel in 8x8 tiles (NCGR) with a 16-colour palette (NCLR) ----------
-  const icons = new WeakMap();
-  function iconURL(g, i) {
-    let c = icons.get(g);
-    if (!c) { c = new Map(); icons.set(g, c); try { c.arc = NDS.NARC.parse(g.img.file(I.ICONS[g.key])).files; } catch (e) { c.arc = null; } }
-    const ic = I.iconOf(g, i), pal = I.palOf(g, i), key = ic + ':' + pal;
-    if (c.has(key)) return c.get(key);
-    let url = '';
-    try {
-      const chr = c.arc[ic], pl = c.arc[pal], s = NDS.u16(chr, 12), p = NDS.u16(pl, 12);
-      const data = s + 8 + NDS.u32(chr, s + 28), cols = p + 8 + NDS.u32(pl, p + 20);
-      const cv = document.createElement('canvas'); cv.width = cv.height = 32;
-      const cx = cv.getContext('2d'), im = cx.createImageData(32, 32);
-      for (let t = 0; t < 16; t++) for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
-        const b = chr[data + t * 32 + y * 4 + (x >> 1)], v = x & 1 ? b >> 4 : b & 15;
-        if (!v) continue;
-        const col = NDS.u16(pl, cols + v * 2), o = (((t >> 2) * 8 + y) * 32 + (t & 3) * 8 + x) * 4;
-        im.data[o] = (col & 31) * 255 / 31; im.data[o + 1] = (col >> 5 & 31) * 255 / 31; im.data[o + 2] = (col >> 10 & 31) * 255 / 31; im.data[o + 3] = 255;
-      }
-      cx.putImageData(im, 0, 0); url = cv.toDataURL();
-    } catch (e) { url = ''; }
-    c.set(key, url);
-    return url;
-  }
-  const itemIcon = (g, i) => { const u = iconURL(g, i); return u ? h('img', { class: 'ds-iticon', src: u, alt: '', draggable: 'false' }) : h('span', { class: 'ds-iticon' }); };
+  // item icons: read from the ROM by js/ds/itemdata.js (I.iconImg: an <img>, an empty box when there is none)
+  const itemIcon = (g, i) => I.iconImg(g, i);
+  const COIN = '<svg class="i ds-coin" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M8 5.3v5.4"/></svg>';
+  const coin = () => { const t = document.createElement('template'); t.innerHTML = COIN; return t.content.firstChild; };
 
   // the list on the start side of a card, with a picture or a label of its own in front of each name
-  function list(items, cur, onpick, key) {
+  function list(items, cur, onpick, key, price) {
     const box = h('div', { class: 'tr-list ds-itlist' });
     const fill = q => {
       box.replaceChildren(); q = (q || '').trim().toLowerCase().replace(/^#/, '');
       for (const [id, label, sub, lead] of items) {
         if (q && !(String(id) === q || label.toLowerCase().includes(q) || (sub || '').toLowerCase().includes(q))) continue;
-        box.append(h('button', { class: 'tr-item' + (id === cur ? ' sel' : ''), onclick: () => onpick(id) }, lead, h('bdi', { class: 'tr-name' }, D(label)), sub ? h('span', { class: 'muted' }, D(sub)) : null));
+        box.append(h('button', { class: 'tr-item' + (id === cur ? ' sel' : ''), onclick: () => onpick(id) }, lead, h('bdi', { class: 'tr-name' }, D(label)),
+          sub ? h('span', { class: 'muted' + (price ? ' ds-price' : '') }, price ? coin() : null, D(sub)) : null));
       }
     };
     const s = h('input', { type: 'search', placeholder: 'Find…', value: DS.q[key] || '', oninput: () => { DS.q[key] = s.value; fill(s.value); } });
@@ -97,7 +77,7 @@
     let cur = this.sel.items;
     if (!I.used(g, cur)) cur = this.sel.items = I.ids(g)[0];
     const items = I.ids(g).filter(i => pk < 0 || it(i).pocket === pk || i === cur).map(i => [i, nm(i), it(i).price ? String(it(i).price) : '', itemIcon(g, i)]);
-    root.append(this.split(list(items, cur, i => { this.sel.items = i; this.show('items'); }, 'items'), itemCard.call(this, g, cur)));
+    root.append(this.split(list(items, cur, i => { this.sel.items = i; this.show('items'); }, 'items', true), itemCard.call(this, g, cur)));
   };
 
   function itemCard(g, cur) {
@@ -201,6 +181,7 @@
         what: n => Tf('{n} TMs and HMs', { n }), count: (n, all) => Tf('{n} of {all} TMs and HMs', { n, all }),
         after: k => { counts.delete(k); descs.delete(k); },
         cols: [
+          { k: 'ic', name: 'Disc', head: '', w: 44, cls: 'ic', nosort: true, get: () => '', cell: k => itemIcon(g, I.tmItem(k)) },
           { k: 'tm', name: 'TM', w: 66, get: k => k, cell: k => h('b', { class: 'ds-tmno' + (I.isHM(k) ? ' hm' : '') }, D(I.tmName(k))) },
           { k: 'move', name: 'Move', w: 160, get: k => mv[I.tmMove(g, k)] || '', cell: k => DataTable.nameLink(mv[I.tmMove(g, k)] || '?', () => this.open('tms', k)) },
           { k: 'type', name: 'Type', w: 96, get: k => g.types[M(k).type] || '', sortv: k => M(k).type, cell: k => this.typePill(M(k).type) },
@@ -219,7 +200,7 @@
     }
     DSFrame.context([...this.viewSwitch('tms'), DataTable.dv(), toItems(), lockHint]);
     const cur = Math.max(0, Math.min(I.TMS - 1, this.sel.tms | 0)), hm = I.isHM(cur);
-    const items = [...Array(I.TMS).keys()].map(k => { const m = I.tmMove(g, k); return [k, mv[m] || '?', g.types[g.move(m).type] || '', h('span', { class: 'tr-id ds-tmno' + (I.isHM(k) ? ' hm' : '') }, D(I.tmName(k)))]; });
+    const items = [...Array(I.TMS).keys()].map(k => { const m = I.tmMove(g, k); return [k, mv[m] || '?', g.types[g.move(m).type] || '', h('span', { class: 'ds-tmlead' }, itemIcon(g, I.tmItem(k)), h('span', { class: 'ds-tmno' + (I.isHM(k) ? ' hm' : '') }, D(I.tmName(k))))]; });
     const m = I.tmMove(g, cur), M = g.move(m), item = I.tmItem(cur), r = I.item(g, item), L = T('TMs & HMs') + ' · ' + I.tmName(cur);
     const setMove = v => {
       const nd = I.wrapForBag(g, I.moveDesc(g, v));
@@ -277,7 +258,7 @@
       const b = h('button', { class: 'ds-tmchip' + (I.canLearn(g, sp, k) ? ' on' : '') + (I.isHM(k) ? ' hm' : ''), onclick: () => {
         const now = !b.classList.contains('on');
         if (this.step(L + ': ' + (now ? Tf('can learn {tm}', { tm: I.tmName(k) }) : Tf('cannot learn {tm}', { tm: I.tmName(k) })), () => I.setLearn(g, [[sp, k, now]]))) { b.classList.toggle('on', now); count(); }
-      } }, h('b', {}, D(I.tmName(k))), h('span', {}, D(g.moveNames[moves[k]] || '#' + moves[k])));
+      } }, itemIcon(g, I.tmItem(k)), h('b', {}, D(I.tmName(k))), h('span', {}, D(g.moveNames[moves[k]] || '#' + moves[k])));
       box.append(b);
     }
     count();
@@ -292,9 +273,20 @@
     const upto = Math.min(g.monCount, 494);
     return h('div', {}, ...ks.flatMap(k => {
       const who = I.learners(g, k, upto);
-      return [h('div', { class: 'muted ds-itrow' }, D(Tf('By {tm} ({n}):', { tm: I.tmName(k), n: who.length })), this.mini('Open ' + I.tmName(k), () => this.open('tms', k))),
+      return [h('div', { class: 'muted ds-itrow' }, itemIcon(g, I.tmItem(k)), D(Tf('By {tm} ({n}):', { tm: I.tmName(k), n: who.length })), this.mini('Open ' + I.tmName(k), () => this.open('tms', k))),
         h('div', { class: 'mv-who' }, ...who.map(s => h('button', { class: 'chip', onclick: () => this.open('pokemon', s) }, D(g.species[s]))))];
     }));
+  };
+
+  // ---------- every item picker (held items, a trainer's battle items, items in the wild) shows the item's icon ----------
+  const pick0 = DS.pick;
+  DS.pick = function (names, v, onset, k, opts) {
+    const g = this.g;
+    if (!g || names !== g.itemNames || !I.ok(g)) return pick0.call(this, names, v, onset, k, opts);
+    const ic = h('span', { class: 'ds-itpick-ic' });
+    const put = x => ic.replaceChildren(I.iconCanvas(g, x) || '');
+    put(v);
+    return h('span', { class: 'ds-itpick' }, ic, pick0.call(this, names, v, x => { put(x); return onset(x); }, k, opts));
   };
 
   // ---------- the board and Search ----------
@@ -304,11 +296,11 @@
     const g = DS.g; if (!I.ok(g)) return;
     for (const i of I.ids(g)) {
       if (I.tmOfItem(i) >= 0) continue;               // TM01… are found as TMs below
-      const s = score(I.name(g, i)); if (s >= 0 || String(i) === q) add((s < 0 ? 0 : s) + .15, { tab: 'items', title: I.name(g, i), sub: '#' + i + ' · ' + T('Item'), go: () => DS.open('items', i) });
+      const s = score(I.name(g, i)); if (s >= 0 || String(i) === q) add((s < 0 ? 0 : s) + .15 + i / 1e6, { tab: 'items', title: I.name(g, i), sub: '#' + i + ' · ' + T('Item'), pic: () => I.iconCanvas(g, i) || DSFrame.icon('items'), go: () => DS.open('items', i) });
     }
     for (let k = 0; k < I.TMS; k++) {
       const t = I.tmName(k), mvn = g.moveNames[I.tmMove(g, k)] || '', st = score(t), sm = score(mvn), s = st >= 0 ? st : sm >= 0 ? sm + 1 : -1;
-      if (s >= 0) add(s + .12, { tab: 'tms', title: t + ' ' + mvn, sub: T('TM / HM'), go: () => DS.open('tms', k) });
+      if (s >= 0) add(s + .12 + k / 1e4, { tab: 'tms', title: t + ' ' + mvn, sub: T('TM / HM'), pic: () => I.iconCanvas(g, I.tmItem(k)) || DSFrame.icon('tms'), go: () => DS.open('tms', k) });
     }
   });
 })();

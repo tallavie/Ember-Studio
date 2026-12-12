@@ -4,6 +4,7 @@
 //    size, unpacking the same; an unchanged arm9 is never packed again.
 // 2) every item record, the TM table and the TM bits written back from what was read = the same bytes; build() = the
 //    original image.
+// icons: every item's picture reads; a TM disc is one picture in its type's colour.
 // 3) edits change only the bytes they should: a price (the item file), a TM's move (the arm9 in place: its table and
 //    the disc colour), a Pokémon learning a TM (the personal file); Undo brings the image back; the built game reads
 //    back with the edits.
@@ -86,6 +87,14 @@ for (const f of process.argv.slice(2)) {
   for (const i of I.ids(g).slice(0, 60)) I.setName(g, i, I.name(g, i));
   check(same(img.build().u8, img.u8), 'the ROM built after writing items, TMs and TM bits back is not the same');
   img.overrides = before; g.reload();
+
+  // ---------- icons: every item has a picture, a TM disc is one picture in the colour of its type ----------
+  let noIcon = 0, blank = 0;
+  for (const i of I.ids(g)) { const ic = I.icon(g, i); if (!ic) noIcon++; else if (!ic.px.some(v => v)) blank++; }
+  check(noIcon === 0, 'items without an icon: ' + noIcon);
+  check(blank === 0, 'items with an empty icon: ' + blank);
+  const d0 = I.icon(g, I.tmItem(0)), d34 = I.icon(g, I.tmItem(34));
+  check(d0 && d34 && same(d0.px, d34.px) && JSON.stringify(d0.pal) !== JSON.stringify(d34.pal), 'TM01 and TM35: the same disc in two colours');
 
   // ---------- 3) edits ----------
   const potion = g.itemNames.indexOf('Potion'), tm = 0, mv = g.moveNames.indexOf('Flamethrower');

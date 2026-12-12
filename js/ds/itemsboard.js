@@ -2,9 +2,9 @@
 // icon, in bands by the bag's pockets (the game's own eight); the Items pocket in groups: evolution stones, held by
 // Pokémon and the rest. Pointing at an item shows it closer: its price, what it is, the shops that sell it (in the order
 // of the board of all the shops), the wild Pokémon that hold it and the trainers that use it. A click opens its card.
-// Highlight lights up the items sold in shops, held by wild Pokémon, used by trainers, or none of these. 0.7 also lights
-// the items lying on the maps and given in the story: in these games item balls and gifts are scripts the program does
-// not read yet, so they are not offered. Nothing is edited here.
+// Highlight lights up the items sold in shops, held by wild Pokémon, used by trainers, lying on the maps (item balls and
+// hidden items, read by js/ds/mapitems.js), or none of these. 0.7 also lights the items given in the story: gifts are
+// scripts the program does not read yet, so that is not offered. Nothing is edited here.
 'use strict';
 
 const DSItemsBoard = (() => {
@@ -14,7 +14,7 @@ const DSItemsBoard = (() => {
   const svg = s => { const t = document.createElement('template'); t.innerHTML = s; return t.content.firstChild; };
   const DOWN = '<svg class="i" viewBox="0 0 16 16"><path d="m4.5 6.5 3.5 3.5 3.5-3.5"/></svg>';
   const GROUPS = [['stone', 'Evolution stones'], ['held', 'Held by Pokémon'], ['other', 'Other items']];
-  const LIGHT = [['sold', 'Sold in shops'], ['wild', 'Held by wild Pokémon'], ['trainer', 'Used by trainers'], ['none', 'None of these']];
+  const LIGHT = [['sold', 'Sold in shops'], ['wild', 'Held by wild Pokémon'], ['trainer', 'Used by trainers'], ['maps', 'Lying on the maps'], ['none', 'None of these']];
   const MAX_NAMES = 60;                      // more lit items than this: no names under them (the callout has them)
   const LAST_MON = 493;                      // the personal records after it are forms
 
@@ -52,13 +52,23 @@ const DSItemsBoard = (() => {
         if (tr.held) tr.team.forEach(p => add(trainer, p.item, t));
       }
     } catch (e) { console.error(e); }
+    // item balls (a person running item script n) and hidden items (a sign whose number is looked up in the game code)
+    const maps = new Map();
+    try {
+      if (typeof DSMapItems !== 'undefined' && typeof DSMaps !== 'undefined') {
+        const M = DSMaps.of(g), U = DSMapItems.users(M), place = f => M.eventUsers(f).map(x => M.placeName(x));
+        const put = (it, users, kind) => { if (!(it > 0)) return; for (const u of users) for (const pl of place(u.file)) add(maps, it, pl + kind); };
+        for (const users of U.balls.values()) { const u = users[0], b = DSMapItems.ball(M, M.events(u.file).obj[u.i]); if (b) put(b.item, users, ''); }
+        for (const users of U.hidden.values()) { const u = users[0], b = DSMapItems.hidden(M, M.events(u.file).bg[u.i]); if (b) put(b.item, users, ' ' + T('(hidden)')); }
+      }
+    } catch (e) { console.error(e); }
     srcG = g; srcKey = k;
-    return src = { sold, wild, trainer, shops, order };
+    return src = { sold, wild, trainer, maps, shops, order };
   }
 
   function collect() {
     const g = G(), s = sources();
-    return I.ids(g).map(i => { const r = I.item(g, i); return { i, name: itName(i), pocket: r.pocket, kind: kindOf(r), sold: s.sold.get(i) || [], wild: s.wild.get(i) || [], trainer: s.trainer.get(i) || [] }; });
+    return I.ids(g).map(i => { const r = I.item(g, i); return { i, name: itName(i), pocket: r.pocket, kind: kindOf(r), sold: s.sold.get(i) || [], wild: s.wild.get(i) || [], trainer: s.trainer.get(i) || [], maps: s.maps.get(i) || [] }; });
   }
 
   // ---------- drawing ----------
@@ -93,7 +103,7 @@ const DSItemsBoard = (() => {
     const k = I.tmOfItem(i), says = k >= 0 ? [Tf('Teaches {move}', { move: g.moveNames[I.tmMove(g, k)] || '?' })] : [];
     const sold = typeof DSShopsAll !== 'undefined' && DSShopsAll.soldIn ? DSShopsAll.soldIn(i, s.shops, s.order) : [];
     const wild = (s.wild.get(i) || []).map(sp => g.species[sp] || '#' + sp);
-    const trs = uniq((s.trainer.get(i) || []).map(t => g.trainerName(t) || '#' + t));
+    const trs = uniq((s.trainer.get(i) || []).map(t => g.trainerName(t) || '#' + t)), lying = uniq(s.maps.get(i) || []);
     // up to four (game text, kept apart from the words around it), then "and 3 more"
     const row = (lab, list) => h('div', { class: 'bd-icw' }, h('span', { class: 'lab' }, T(lab)), h('span', { class: 'v' },
       ...list.slice(0, 4).flatMap((x, j) => [j ? txt(' · ') : '', h('bdi', { dir: 'auto' }, txt(x))]),
@@ -102,7 +112,8 @@ const DSItemsBoard = (() => {
     if (sold.length) where.push(row('Sold in', sold));
     if (wild.length) where.push(row('Held by', wild));
     if (trs.length) where.push(row('Trainers', trs));
-    if (!where.length) where.push(h('div', { class: 'bd-icw none' }, T('Not in a shop, not held by a wild Pokémon, no trainer uses it (item balls and gifts are not read yet)')));
+    if (lying.length) where.push(row('On the maps', lying));
+    if (!where.length) where.push(h('div', { class: 'bd-icw none' }, T('Not in a shop, not held by a wild Pokémon, no trainer uses it, not on the maps (gifts in the story are not read yet)')));
     el.replaceChildren(
       h('div', { class: 'bd-tch' }, h('div', { class: 'gr' }, I.iconCanvas(g, i) || ''), h('div', { class: 'tx' },
         h('small', { class: 'c' }, txt(T(pk || 'No pocket') + (kind ? ' · ' + T(kind) : ''))),
@@ -132,8 +143,8 @@ const DSItemsBoard = (() => {
     if (!hl && !q) return null;
     const on = new Set();
     for (const x of items) {
-      const any = x.sold.length || x.wild.length || x.trainer.length;
-      if (hl === 'sold' && !x.sold.length || hl === 'wild' && !x.wild.length || hl === 'trainer' && !x.trainer.length || hl === 'none' && any) continue;
+      const any = x.sold.length || x.wild.length || x.trainer.length || x.maps.length;
+      if (hl === 'sold' && !x.sold.length || hl === 'wild' && !x.wild.length || hl === 'trainer' && !x.trainer.length || hl === 'maps' && !x.maps.length || hl === 'none' && any) continue;
       if (q && String(x.i) !== q && !x.name.toLowerCase().includes(q)) continue;
       on.add(x.i);
     }

@@ -64,8 +64,16 @@ const DSMapsUI = (() => {
   }
   const home = m => { const id = m.kind === 'pt' ? 'T01' : 'T20'; const h0 = m.headers().find(h => h.id === id); return h0 ? h0.i : 0; };
   const label = (m, i) => m.placeName(i) + ' ' + m.header(i).id;
-  // a person's look as the game draws it (js/ds/overworld.js), or null (a sign, a berry patch, a look set by a variable)
-  const owSprite = (m, gfx, dir) => (typeof DSOverworld !== 'undefined' ? DSOverworld.canvas(m.g, gfx, { dir }) : null) || owModel(m, gfx);
+  // a person's look as the game draws it (ds-mons' DSGfx.overworld, js/ds/gfx.js: the one overworld reader), else a 3D
+  // model below, else null (berry soil, a look set by a variable). A canvas is made once per frame DSGfx gives (it gives
+  // the same object until the model archive changes)
+  const OWC = new WeakMap();
+  const owPic = (m, gfx, dir) => { try { return typeof DSGfx !== 'undefined' && DSGfx.overworld ? DSGfx.overworld(m.g, gfx, { dir: dir & 3 }) : null; } catch (e) { return null; } };
+  const owSprite = (m, gfx, dir) => {
+    const pic = owPic(m, gfx, dir); if (!pic) return owModel(m, gfx);
+    let c = OWC.get(pic); if (!c) { c = DSGfx.canvas(pic, 0, 'ds-ow'); OWC.set(pic, c); }
+    return c;
+  };
   // Platinum's signs, the book and the Elite Four door are 3D models in mmodel.narc (board_a–f, book, door) reached by a
   // table of their own: drawn with the map's rasterizer, slanted as the map, into a canvas laid out like a sprite's (the
   // tile's centre 8 pixels above the bottom middle)

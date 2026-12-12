@@ -13,7 +13,8 @@ const DSGame = require(path.join(root, 'game.js'));
 const DSMaps = require(path.join(root, 'mapdata.js')); global.DSMaps = DSMaps;
 const Nitro = require(path.join(root, 'nitro.js')); global.Nitro = Nitro;
 const R = require(path.join(root, 'maprender.js'));
-const OW = require(path.join(root, 'overworld.js')), SP = require(path.join(root, 'mapsprites.js'));
+global.BLZ = require(path.join(root, 'blz.js'));
+const DSGfx = require(path.join(root, 'gfx.js')), SP = require(path.join(root, 'mapsprites.js'));   // the one overworld reader (ds-mons)
 
 let fails = 0;
 const check = (ok, what) => { if (!ok) { fails++; console.log('  FAIL ' + what); } return ok; };
@@ -153,13 +154,13 @@ for (const f of process.argv.slice(2)) {
   check(flatless < M.landCount * 0.1, `${flatless} of ${M.landCount} chunks without a height anywhere`);
   console.log(`  ground heights: ${grounds} chunks read, ${flatless} without any plate`);
   // the people: the game's table is found; every person whose id it knows draws, unless the member is a 3D model
-  const OT = OW.table(g); let people = 0, drawn = 0, model3d = 0; const unknown = new Map(), bad = [];
-  check(OT.table.size > 400, `the overworld table (${OT.table.size} ids) is found`);
-  const arc = NDS.NARC.parse(img.file(OW.KIND[M.kind].arc)).files;
+  const OT = DSGfx.owTable(g), OG = DSGfx.GAMES[g.key].ow; let people = 0, drawn = 0, model3d = 0; const unknown = new Map(), bad = [];
+  check(OT && OT.map.size > 400, `the overworld table (${OT ? OT.map.size : 0} ids) is found`);
+  const arc = NDS.NARC.parse(img.file(OG.arc)).files;
   for (let i = 0; i < M.eventCount; i++) for (const e of M.events(i).obj) {
     people++;
-    if (OW.sprite(g, e.gfx, { dir: e.dir })) { drawn++; continue; }
-    const mi = OW.modelOf(g, e.gfx);
+    if (DSGfx.overworld(g, e.gfx, { dir: e.dir & 3 })) { drawn++; continue; }
+    const mi = OT.map.get(e.gfx);
     if (mi == null) unknown.set(e.gfx, (unknown.get(e.gfx) || 0) + 1);
     else if (arc[mi] && String.fromCharCode(...arc[mi].subarray(0, 4)) === 'BMD0') model3d++;
     else bad.push(e.gfx + ' → ' + mi);
@@ -167,7 +168,7 @@ for (const f of process.argv.slice(2)) {
   check(!bad.length, `people whose sprite file does not read: ${bad.slice(0, 6).join(', ')}`);
   check(drawn / people > (M.kind === 'pt' ? 0.85 : 0.98), `people drawn ${drawn} of ${people}`);
   const names = SP[M.kind];
-  console.log(`  people: table in overlay ${OT.overlay} (${OT.table.size} ids); ${drawn} of ${people} drawn as their sprite` +
+  console.log(`  people: table in overlay ${OG.ov} +0x${OT.at.toString(16)} (${OT.map.size} ids); ${drawn} of ${people} drawn as their sprite` +
     `, not in the table (signs, berry soil, looks set by a variable): ${[...unknown.keys()].map(k => names[k] || k).slice(0, 8).join(', ')}${unknown.size > 8 ? '…' : ''}`);
 }
 console.log(fails ? fails + ' failed' : 'all good');

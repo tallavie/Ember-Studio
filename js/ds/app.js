@@ -563,7 +563,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   document.addEventListener('dragover', e => e.preventDefault());
   document.addEventListener('drop', async e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (!f) return; App.busy(T('Opening…')); try { await DS.openBytes(new Uint8Array(await f.arrayBuffer()), f.name); } finally { App.busy(); } });
   window.addEventListener('keydown', e => {
-    if (!(e.ctrlKey || e.metaKey) || e.altKey || !DS.g) return;
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || !DS.g || e.defaultPrevented) return;   // taken already (the pixel editor's own Undo)
     const t = e.target, tag = t && t.tagName;
     if (tag === 'TEXTAREA' || (tag === 'INPUT' && t.type !== 'checkbox')) return;
     if (e.code === 'KeyZ' && !e.shiftKey) { e.preventDefault(); DS.undo(); }

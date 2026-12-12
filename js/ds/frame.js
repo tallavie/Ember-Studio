@@ -10,6 +10,7 @@
 const History = {
   step(label, fn) { DS.step(label, fn); },              // a change the game refuses is said by DS.step (a toast) and not kept
   back() { DS.undo(); },
+  forward() { DS.redo(); },                              // the pixel workbench's Redo (js/pixeleditor.js)
   labelText: s => s,
 };
 

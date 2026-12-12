@@ -532,13 +532,13 @@ const DSMapsUI = (() => {
     // people, doors, signs and triggers (all of them in People & doors; dimmer under the paint tools)
     const hd = m.header(S.sel), E = hd.events < m.eventCount ? m.events(hd.events) : null, ox = A.x0 * 32, oz = A.y0 * 32;
     if (E) {
-      ctx.globalAlpha = S.tool === 'events' || S.tool === 'header' ? 1 : .55;
+      const a0 = S.tool === 'events' || S.tool === 'header' ? 1 : .55;
       for (const k of ['trig', 'bg', 'warp', 'obj']) {
-        if (S.hide[k]) continue;
         const at = E[k].map((e, n) => (S.drag && S.drag.k === k && S.drag.i === n) ? [S.drag.at[0], S.drag.at[1], n] : [e.x, e.z, n]);
         if (k === 'obj') at.sort((a, b) => a[1] - b[1] || a[2] - b[2]);    // people further south stand in front
         for (const [ex, ez, n] of at) {
           const x = v.x + (ex - ox) * z, y = v.y + (ez - oz - liftAt(ex - ox, ez - oz)) * z, sel = S.ev && S.ev.k === k && S.ev.i === n;
+          ctx.globalAlpha = S.kindF && evKind(m, k, E[k][n]) !== S.kindF && !sel ? a0 * .25 : a0;     // a chip chosen: the others dimmed
           mark(ctx, k, E[k][n], x, y, z, sel, m);
         }
       }
@@ -792,12 +792,15 @@ const DSMapsUI = (() => {
     const hd = m.header(S.sel);
     if (hd.events >= m.eventCount) return Workbench.card('People & doors', '', h('div', { class: 'wb-hint' }, T('This map has no events file.')));
     const E = m.events(hd.events), users = m.eventUsers(hd.events).filter(i => i !== S.sel);
-    const list = h('div', { class: 'mp-scroll mp-evs' });
-    for (const k of ORDER) E[k].forEach((e, n) => list.append(h('button', { class: 'mp-ev' + (S.ev && S.ev.k === k && S.ev.i === n ? ' on' : '') + (S.hide[k] ? ' off' : ''), onclick: () => { S.ev = { k, i: n }; centreOn(e.x, e.z); cards(); draw(); } },
-      (k === 'obj' && owThumb(m, e.gfx, 1)) || h('i', { class: 'k-' + k, style: { background: EVC[k] } }), h('span', {}, h('bdi', { dir: 'auto' }, txt(evName(m, k, e)))), h('small', {}, txt(e.x + ', ' + e.z)))));
-    return Workbench.card('People & doors', T(TOOL_NOTE.events),
-      h('div', { class: 'mp-kinds' }, ...ORDER.map(k => h('button', { class: S.hide[k] ? 'off' : 'on', title: S.hide[k] ? T('Show them') : T('Hide them'), onclick: () => { S.hide[k] = !S.hide[k]; if (S.ev && S.ev.k === k) S.ev = null; cards(); draw(); } },
-        h('i', { style: { background: EVC[k] } }), txt(E[k].length + ' '), T(EVN[k][E[k].length === 1 ? 0 : 1].toLowerCase())))),
+    const list = h('div', { class: 'mp-scroll mp-evs' }), all = [];
+    for (const k of ORDER) E[k].forEach((e, n) => all.push({ k, n, e, kind: evKind(m, k, e) }));
+    const count = t => all.filter(x => x.kind === t).length;
+    if (S.kindF && !count(S.kindF)) S.kindF = null;
+    const chip = (t, l, n) => h('button', { class: 'bd-pdp' + (S.kindF === t ? ' on' : ''), type: 'button', onclick: () => { S.kindF = t; cards(); draw(); } }, T(l), h('b', {}, txt(n)));
+    const chips = h('div', { class: 'bd-pdk mp-chips' }, chip(null, 'All', all.length), ...KINDS.filter(([t]) => count(t)).map(([t, l]) => chip(t, l, count(t))));
+    for (const { k, n, e } of all.filter(x => !S.kindF || x.kind === S.kindF)) list.append(h('button', { class: 'mp-ev' + (S.ev && S.ev.k === k && S.ev.i === n ? ' on' : ''), onclick: () => { S.ev = { k, i: n }; centreOn(e.x, e.z); cards(); draw(); } },
+      (k === 'obj' && owThumb(m, e.gfx, 1)) || h('i', { class: 'k-' + k, style: { background: EVC[k] } }), h('span', {}, h('bdi', { dir: 'auto' }, txt(evName(m, k, e)))), h('small', {}, txt(e.x + ', ' + e.z))));
+    return Workbench.card('People & doors', T(TOOL_NOTE.events), chips,
       users.length ? h('div', { class: 'wb-hint warn' }, ico(IC.warn), txt(' '), Tf('These are also the people and doors of {maps}: a change here is a change there.', { maps: users.map(i => label(m, i)).join(', ') })) : null,
       E.obj.length + E.warp.length + E.bg.length + E.trig.length ? list : h('div', { class: 'wb-hint' }, T('Nobody and nothing here.')),
       h('div', { class: 'wb-hint' }, T('Click one to see what it is, drag it to move it. Adding and removing them comes in a later version.')));

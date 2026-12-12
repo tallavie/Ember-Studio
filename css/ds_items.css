@@ -89,3 +89,9 @@
 .ds-shs .bd-shi { width: 28px; height: 28px; }
 .ds-shs .bd-shi canvas { width: 28px; height: 28px; }
 .ds-tgn { font-weight: 400; color: var(--ink3); letter-spacing: 0; }
+
+/* Move tutors (js/ds/tutors.js): the cost as shard icons with a count, or Battle Points */
+.ds-tucost { display: inline-flex; align-items: center; gap: 10px; }
+.ds-shard { display: inline-flex; align-items: center; gap: 2px; }
+.ds-shard img, .ds-shard canvas { width: 24px; height: 24px; image-rendering: pixelated; }
+.ds-shard b { font-variant-numeric: tabular-nums; font-weight: 600; }

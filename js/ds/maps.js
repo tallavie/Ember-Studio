@@ -829,7 +829,9 @@ const DSMapsUI = (() => {
       if (E.obj.length >= 56 || id >= 0xF0) return no('The game cannot show more people on one map.');
       const src = (ch && plain(ch) ? ch : null) || E.obj.find(plain);
       // nobody to copy: a person with no script (0xFFFF, as some of the game's own) in the first person-like sprite
-      const gfx = +(Object.entries(DSMapSprites[m.kind]).find(([, n]) => /\b(boy|girl|man|woman|lass|youngster)\b/i.test(n)) || [0])[0];
+      const all = Object.entries(DSMapSprites[m.kind]);
+      let gfx = 0;
+      for (const w of ['youngster', 'lass', 'woman', 'man', 'girl', 'boy']) { const f = all.find(([id, n]) => new RegExp(w + '\\d*$', 'i').test(n) && !/baby|follower|\bmon\b/i.test(n) && owSprite(m, +id, 1)); if (f) { gfx = +f[0]; break; } }
       e = Object.assign(src ? clone(src) : { gfx, move: 0, script: 0xFFFF, dir: 1, p0: 0, p1: 0, p2: 0, rx: 0, rz: 0, y: 0 }, { id, flag: 0, trainer: 0, x, z });
       const y = groundAt(m, x, z); if (y === y) e.y = Math.round(y * 4096);
     } else if (k === 'bg') {
@@ -1111,12 +1113,19 @@ const DSMapsUI = (() => {
       else { ctx.fillStyle = EVC.obj; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.beginPath(); ctx.arc(x + 8, y + 8, 5.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
     }
   }
-  // what is at a tile of the map: a person (or the head of the one below), a door, a sign, a trigger
-  function eventOn(m, i, gx, gz) {
+  // what is under a point of the picture, by where each is drawn (lifted by the ground's height): a person by its
+  // sprite or tile (the one in front first), a door or sign by its tile, a trigger by its rectangle
+  function eventAtPx(m, i, J, px, py) {
     const hd = m.header(i); if (hd.events >= m.eventCount) return null;
-    const E = m.events(hd.events), find = (k, f) => { const n = E[k].findIndex(f); return n < 0 ? null : { k, i: n }; };
-    return find('obj', e => e.x === gx && e.z === gz) || find('warp', e => e.x === gx && e.z === gz) || find('bg', e => e.x === gx && e.z === gz)
-      || find('obj', e => e.x === gx && e.z === gz + 1) || find('trig', e => gx >= e.x && gz >= e.z && gx < e.x + Math.max(1, e.w) && gz < e.z + Math.max(1, e.l));
+    const E = m.events(hd.events), inR = (x, y, w, hh) => px >= x && py >= y && px < x + w && py < y + hh;
+    const objs = E.obj.map((e, n) => [e, n]).sort((a, b) => b[0].z - a[0].z);
+    for (const [e, n] of objs) {
+      const [x, y] = picAt(m, J, e.x, e.z), sp = owSprite(m, e.gfx, e.dir);
+      if (inR(x, y, 16, 16) || (sp && inR(x + 8 - sp.width / 2, y + 16 - sp.height, sp.width, sp.height))) return { k: 'obj', i: n };
+    }
+    for (const k of ['warp', 'bg']) { const n = E[k].findIndex(e => { const [x, y] = picAt(m, J, e.x, e.z); return inR(x, y, 16, 16); }); if (n >= 0) return { k, i: n }; }
+    const t = E.trig.findIndex(e => { const [x, y] = picAt(m, J, e.x, e.z); return inR(x, y, Math.max(1, e.w) * 16, Math.max(1, e.l) * 16); });
+    return t >= 0 ? { k: 'trig', i: t } : null;
   }
   const toBench = (i, tool, ev) => { S.tool = tool; if (ev !== undefined) S.ev = ev; openBench(i); };
   const goMap = i => { S.level = 'map'; S.sel = i; DS.sel.maps = i; DS.show('maps'); };
@@ -1133,10 +1142,10 @@ const DSMapsUI = (() => {
     };
     J.ons.add(paint); paint();
     let down = null;
-    const tile = e => { const b = cv.getBoundingClientRect(), px = (e.clientX - b.left) / b.width * cv.width, py = (e.clientY - b.top) / b.height * cv.height; return [C.tx0 + Math.floor(px / 16), C.tz0 + Math.floor((py - J.top) / 16)]; };
+    const at = e => { const b = cv.getBoundingClientRect(); return eventAtPx(m, i, J, (e.clientX - b.left) / b.width * cv.width, (e.clientY - b.top) / b.height * cv.height); };
     cv.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
-    cv.addEventListener('click', e => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4) return; const ev = eventOn(m, i, ...tile(e)); if (ev) toBench(i, 'events', ev); });
-    cv.addEventListener('mousemove', e => { const ev = eventOn(m, i, ...tile(e)); cv.classList.toggle('on-ev', !!ev); cv.title = ev ? T(EVN[ev.k][0]) + ': ' + evName(m, ev.k, m.events(hd.events)[ev.k][ev.i]) : ''; });
+    cv.addEventListener('click', e => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4) return; const ev = at(e); if (ev) toBench(i, 'events', ev); });
+    cv.addEventListener('mousemove', e => { const ev = at(e); cv.classList.toggle('on-ev', !!ev); cv.title = ev ? T(EVN[ev.k][0]) + ': ' + evName(m, ev.k, m.events(hd.events)[ev.k][ev.i]) : ''; });
     const more = h('button', { class: 'bd-btn sq', type: 'button', title: T('More') }, '⋯');
     more.onclick = () => Board.menu(more, [
       hd.matrix === 0 && m.cells(i).length ? { label: T('Show it on the region'), go: () => { S.level = 'region'; S.center = i; DS.show('maps'); } } : null,

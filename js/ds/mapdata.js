@@ -357,15 +357,15 @@ const DSMaps = (() => {
       for (let p = 0; p + 4 <= d.length && v.getUint16(p, true) !== 0xFD13; p += 4) at.push(p + 4 + v.getInt32(p, true));
       if (script > at.length) return '';
       let o = at[script - 1];
-      const stop = Math.min(d.length - 5, o + 400, ...at.filter(x => x > o));       // the next script starts there
+      const stop = Math.min(d.length, o + 400, ...at.filter(x => x > o));       // the next script starts there
       for (let k = 0; k < 8 && o >= 0 && o + 6 <= d.length; k++) {        // the usual opening (a sound, lock, face the player), then a jump
         const c = v.getUint16(o, true);
         if (c === 0x49 || c === 0x4B) o += 4; else if (c === 0x60 || c === 0x61 || c === 0x68) o += 2; else if (c === 0x16) o += 6 + v.getInt32(o + 2, true); else break;
       }
       if (o < 0 || o >= d.length) return '';
-      const end = o < at[script - 1] || o > stop ? Math.min(d.length - 5, o + 400, ...at.filter(x => x > o)) : stop, op = this.kind === 'pt' ? 0x2C : 0x2D, wait = op + 5;
+      const end = o < at[script - 1] || o > stop ? Math.min(d.length, o + 400, ...at.filter(x => x > o)) : stop, op = this.kind === 'pt' ? 0x2C : 0x2D, wait = op + 5;
       let lines; try { lines = this.g.lines(h.text); } catch (e) { return ''; }
-      for (let p = o; p <= end; p++) {
+      for (let p = o; p + 5 <= end; p++) {                  // a whole pattern before the end
         if (d[p] === op && d[p + 1] === 0 && d[p + 3] === wait && d[p + 4] === 0 && d[p + 2] < lines.length) return lines[d[p + 2]];
         // a sign's board text: 0x3A then 0x3B and the line (Platinum one lower: 0x39, 0x3A)
         if (d[p] === op + 13 && d[p + 1] === 0 && d[p + 2] === op + 14 && d[p + 3] === 0 && d[p + 4] < lines.length) return lines[d[p + 4]];
@@ -455,7 +455,7 @@ const DSMaps = (() => {
       const users = new Set(this.eventUsers(e)), out = [];
       for (let f = 0; f < this.eventCount; f++) {
         let E; try { E = this.events(f); } catch (er) { continue; }
-        E.warp.forEach((w, j) => { if (users.has(w.header) && w.anchor >= from) out.push({ file: f, index: j, anchor: w.anchor }); });
+        E.warp.forEach((w, j) => { if (users.has(w.header) && w.anchor >= from && w.anchor < 0x100) out.push({ file: f, index: j, anchor: w.anchor }); });
       }
       return out;
     }

@@ -136,6 +136,8 @@
       this.mini('Open ' + I.tmName(tm), () => this.open('tms', tm)),
       h('span', { class: 'muted' }, T('The move and who can learn it are on TMs & HMs.')))) : null;
 
+    const looks = typeof PixelEditor !== 'undefined' ? h('details', { class: 'tr-sec ds-itlooks', open: iconOpen, ontoggle: e => { iconOpen = e.target.open; } },
+      h('summary', {}, T('How it looks (icon)')), iconSection(this, g, cur, L)) : null;
     const shopsOf = typeof DSShopsUI !== 'undefined' ? DSShopsUI.sellersOf(g, cur) : [];
     const soldIn = shopsOf.length ? this.sec('Sold in', h('div', { class: 'ds-itrow' }, ...shopsOf.map(s => this.mini(null, s.go, { title: T('Open the shop') })).map((b, k) => { b.append(D(shopsOf[k].title)); return b; }))) : null;
     return this.card(h('bdi', {}, D(nm)), h('span', { class: 'ds-sub' }, D(' #' + cur + ' · '), T(I.POCKETS[r.pocket] || '?')),
@@ -144,7 +146,7 @@
           this.field('Name', this.textIn(nm, v => this.step(L + ': ' + T('name'), () => I.setName(g, cur, v), true), 'name', g.maxLen(B.name))),
           this.field('Price', num('price', 'price', 0, 65535), Tf('Players sell it back for half: {n}', { n: r.price >> 1 })),
           this.field('Pocket in the bag', pocket))),
-      teaches, soldIn,
+      looks, teaches, soldIn,
       this.sec('Description in the bag', desc, h('p', { class: 'muted' }, T('Three lines in the bag. A new line: Enter.'))),
       party,
       this.sec('When a Pokémon holds it', h('div', { class: 'fields' },
@@ -165,6 +167,61 @@
           this.field('Plural', text(B.plural, 'plural'))),
         h('div', { class: 'row wrap ds-sws' }, sw('partyUse', 'Used on a Pokémon (opens the party)'), sw('registrable', 'Can be registered to Select'), sw('noToss', 'Cannot be thrown away')),
         h('p', { class: 'muted ds-help' }, D(Tf('Data record #{d} · icon {ic} · palette {p}', { d: r.data, ic: I.iconOf(g, cur), p: I.palOf(g, cur) })))));
+  }
+
+  // ---------- how it looks: the item's icon in 0.7's pixel editor (js/pixeleditor.js), 32 × 32 in 16 colours ----------
+  // Nothing goes into the game until Save. A picture or a palette other items share (Potion, Super Potion and Hyper
+  // Potion one picture; the TMs of a type one palette): Save gives this item a copy of its own, as 0.7 does (Platinum:
+  // the item map is in its game code), or "Save for all" changes it for every item that uses it (HeartGold and
+  // SoulSilver: the only way, their game code is packed). One History step.
+  let iconOpen = true;
+  function iconSection(ds, g, cur, L) {
+    const ic = I.icon(g, cur);
+    if (!ic) return h('p', { class: 'muted' }, T('This item has no icon.'));
+    const ed = PixelEditor({ w: 32, h: 32, px: ic.px.slice(), pal: ic.raw.slice(), zoom: 10, transparent: true, name: 'item_' + cur });
+    const U = I.iconUsers(g, cur), nm = k => I.name(g, k), can = g.arm9Writable;
+    const list = ks => names(g, ks, 4);
+    // what the change in the editor would also change, and the buttons that fit it
+    const note = h('p', { class: 'muted ds-icshare' }), acts = h('span', { class: 'row wrap ds-icacts' });
+    const save = own => {
+      const d = I.iconDiff(g, cur, ed.px, ed.pal);
+      if (!d.dots && !d.colours) { toast(T('Nothing to save: the icon is as the game has it')); return; }
+      ds.step(L + ': ' + T(own ? 'icon (its own copy)' : 'icon'), () => I.iconWrite(g, cur, ed.px, ed.pal, own), true);
+    };
+    const refresh = () => {
+      const d = I.iconDiff(g, cur, ed.px, ed.pal);
+      const others = [...new Set([...(d.dots ? U.picUsers : []), ...(d.colours ? U.palUsers : [])])].filter(k => k !== cur);
+      acts.replaceChildren();
+      if (!others.length) acts.append(h('button', { class: 'primary', disabled: !(d.dots || d.colours) || null, onclick: () => save(false) }, T('Save icon')));
+      else {
+        if (can) acts.append(h('button', { class: 'primary', title: T('A copy of the picture and its colours for this item alone: the others keep theirs'), onclick: () => save(true) }, T('Save icon')));
+        acts.append(h('button', { class: can ? '' : 'primary', title: T('Changes the icon of every item that uses this picture or these colours'), onclick: () => save(false) }, Tf('Save for all {n} that share it', { n: others.length + 1 })));
+      }
+      const shared = [];
+      if (U.picUsers.length > 1) shared.push(Tf('Its picture is shared with {items}', { items: list(U.picUsers.slice(1)) }));
+      if (U.palUsers.length > 1) shared.push(Tf('its colours with {items}', { items: list(U.palUsers.slice(1)) }));
+      note.textContent = !shared.length ? T('Its picture and its colours are its own.')
+        : shared.join('; ') + '. ' + (!others.length ? '' : can ? T('Save gives this item a copy of its own; Save for all changes them too.') : T('HeartGold and SoulSilver: a change here changes them too.'));
+    };
+    ed.onChange(refresh); refresh();                    // while drawing too, and when a colour changes
+    const others = h('select', {}, h('option', { value: '' }, T('Copy the icon of another item…')),
+      ...I.ids(g).filter(k => k !== cur).map(k => h('option', { value: k }, D(k + ' · ' + nm(k)))));
+    others.onchange = () => { const k = +others.value; others.value = ''; const o = k && I.icon(g, k); if (o) { ed.setPx(o.px.slice()); ed.setPal(o.raw.slice()); refresh(); } };
+    const importPic = async () => {
+      const f = await ImgTools.pick(); if (!f) return;
+      try {
+        const cv = ImgTools.fit(ImgTools.removeBackground(await ImgTools.load(f)), 32, 32), id = ImgTools.data(cv);
+        const pal = [ic.raw[0], ...ImgTools.medianCut(id, 15)]; while (pal.length < 16) pal.push(0);
+        ed.setPx(ImgTools.quantize(id, pal, 1)); ed.setPal(pal); refresh();
+        toast(T('Picture imported: check it, then press Save icon'));
+      } catch (x) { toast(x.message, 'err'); }
+    };
+    return h('div', { class: 'ds-itlook' },
+      h('div', { class: 'row wrap ds-icbar' }, acts,
+        h('button', { onclick: () => { const o = I.icon(g, cur); ed.setPx(o.px.slice()); ed.setPal(o.raw.slice()); refresh(); } }, T('Back to the saved icon')),
+        h('button', { onclick: importPic }, T('Import a picture…')), others),
+      note, ed.el,
+      h('p', { class: 'muted' }, T('Colour 0 is see-through. Double-click a colour to change it: the whole icon changes with it. A picture is fitted into 32 × 32 and gets 15 colours of its own.')));
   }
 
   // ---------- Things › TMs & HMs ----------

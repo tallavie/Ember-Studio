@@ -345,7 +345,18 @@ const DSTrainers = (() => {
     });
   }
 
-  return { AI, KINDS, kind, shown, className, pairs, offsets, lines, setLine, lineBank, aiRules, aiMasks, aiName, unpack, arm9, headers, where, rematches, meetings, movesAt, DEF };
+  // the kind of a trainer, as 0.7 groups them: 'elite' (the Elite Four, the champion), 'leader', 'rival' (the class says
+  // so, or a person met in versions by starter: Platinum's Barry is a "PKMN Trainer") or 'other'
+  function kindOf(g, id) {
+    const c = className(g, g.trainer(id).cls);
+    if (/elite four|champion/i.test(c)) return 'elite';
+    if (/leader/i.test(c)) return 'leader';
+    if (/rival/i.test(c)) return 'rival';
+    const m = meetings(g).get(id);
+    return m && m.m.versions ? 'rival' : 'other';
+  }
+
+  return { AI, KINDS, kind, shown, className, pairs, offsets, lines, setLine, lineBank, aiRules, aiMasks, aiName, unpack, arm9, headers, where, rematches, meetings, kindOf, movesAt, DEF };
 })();
 
 if (typeof module !== 'undefined') module.exports = DSTrainers;

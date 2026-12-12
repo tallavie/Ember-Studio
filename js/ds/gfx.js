@@ -653,9 +653,12 @@ const DSGfx = (() => {
     const name = () => (g.species[sp] || 'pokemon' + sp).toLowerCase().replace(/[^a-z0-9]+/g, '_') + '_' + (view.back ? 'back' : 'front') + (view.shiny ? '_shiny' : '') + (view.female && fem ? '_female' : '') + '.png';
     const ic = h('div', { class: 'ds-mpic-icon', title: T('Menu icon') }, iconCanvas(sp, 32), h('small', {}, T('Icon')));
     const save = h('button', { class: 'fr-btn ds-mini', title: T('The picture as it is shown, 80 × 80, as a PNG file'), onclick: () => savePNG(safe(() => mon(g, sp, opts())), name()) }, Frame.icon('down'), T('Save as PNG'));
+    // Draw: the pixel workbench on the picture shown (js/ds/monpix.js), as 0.7's "Draw on this picture"
+    const drawBtn = typeof DSMonPix !== 'undefined' ? h('button', { class: 'fr-btn ds-mini ds-mpic-draw', title: T('The pixel workbench, on the picture shown'),
+      onclick: () => DSMonPix.open(sp, (view.back ? 'back' : 'front') + (view.female && fem ? 'F' : '') + (view.shiny ? 'S' : '')) }, T('Draw on this picture')) : null;
     draw();
     return h('div', { class: 'ds-mhead' },
-      h('div', { class: 'ds-mpic-col' }, box, segs, h('div', { class: 'ds-mpic-foot' }, ic, save), follow),
+      h('div', { class: 'ds-mpic-col' }, box, segs, h('div', { class: 'ds-mpic-foot' }, ic, save, drawBtn), follow),
       h('div', { class: 'ds-mhead-main' }, ...kids));
   }
 

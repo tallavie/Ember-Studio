@@ -178,6 +178,45 @@ for (const f of process.argv.slice(2)) {
       DSGfx.monWrite(g, 3, {}, r.px, null);
     }
     check(!img.overrides.has(id), 'every test write undone: the archive is the original');
+    // the archive patched in place is what building it again would give
+    {
+      const r = DSGfx.monRaw(g, 7), q = r.px.slice(); q[160 * 50 + 50] = (q[160 * 50 + 50] + 1) & 15;
+      DSGfx.monWrite(g, 7, {}, q, null);
+      const cur = img.file(id), n = NDS.NARC.parse(cur);
+      check(same(cur, NDS.NARC.build(n.files, { fnt: n.fnt, pad: n.pad, flags: n.flags })), 'the archive patched in place is the same as built again');
+      DSGfx.monWrite(g, 7, {}, r.px, null);
+    }
+    // a Pokémon with only the female files: its Front is that file
+    {
+      const fo = [...Array(493).keys()].map(i => i + 1).find(s => mons[s * 6 + 2].length && !mons[s * 6 + 3].length);
+      if (fo) {
+        const r = DSGfx.monRaw(g, fo), q = r.px.slice(); q[160 * 50 + 50] = (q[160 * 50 + 50] + 1) & 15;
+        DSGfx.monWrite(g, fo, {}, q, null);
+        check(r.file === fo * 6 + 2 && !same(DSGfx.narc(img, P.mons).files[fo * 6 + 2], mons[fo * 6 + 2]), 'Front of #' + fo + ' (only the female files) is its female file');
+        DSGfx.monWrite(g, fo, {}, r.px, null);
+      } else console.log('  (no Pokémon with only the female files in this game)');
+    }
+    // Undo of a stroke keeps the bytes it changed, not two copies of the 11.8 MB archive (game.js); back, forward, goTo
+    {
+      const r = DSGfx.monRaw(g, 4), q = r.px.slice();
+      for (let x = 10; x < 70; x++) q[160 * 30 + x] = 2;
+      g.change('stroke 1', () => DSGfx.monWrite(g, 4, {}, q, r.pal, false));
+      const s1 = g.undo[g.undo.length - 1], v1 = img.file(id);
+      check(s1 && s1.runs && s1.runs.length === 1 && s1.runs[0][0] === id && !s1.before.has(id) && !s1.after.has(id), 'a stroke: one step with the changed bytes, no copy of the archive');
+      check(s1.runs[0][1].reduce((n, x) => n + x[1].length, 0) < 200, 'a stroke keeps only a few bytes: ' + s1.runs[0][1].reduce((n, x) => n + x[1].length, 0));
+      const q2 = q.slice(); for (let x = 10; x < 70; x++) q2[160 * 32 + x] = 3;
+      g.change('stroke 2', () => DSGfx.monWrite(g, 4, {}, q2, r.pal, false));
+      const v2 = img.file(id), n0 = g.undo.length;
+      g.change('nothing', () => DSGfx.monWrite(g, 4, {}, q2, r.pal, false));
+      check(g.undo.length === n0, 'a stroke that changes nothing is no step');
+      g.back(); check(same(img.file(id), v1), 'Undo: the archive as after stroke 1');
+      g.back(); check(!img.overrides.has(id), 'Undo again: the original');
+      g.forward(); g.forward(); check(same(img.file(id), v2), 'Redo twice: as after stroke 2');
+      g.goTo(0); check(!img.overrides.has(id), 'History: back to the start');
+      g.goTo(2); check(same(img.file(id), v2) && same(DSGfx.monRaw(g, 4).px.subarray(160 * 32 + 10, 160 * 32 + 70), q2.subarray(160 * 32 + 10, 160 * 32 + 70)), 'History: to the last step');
+      g.goTo(0); g.undo.length = 0; g.redo.length = 0;
+      check(!img.overrides.size, 'all undone');
+    }
     console.log(`  writing: ${n} pictures scramble back to the same bytes; one picture written in ${ms} ms (twin #${twinSp})`);
   }
 
@@ -296,7 +335,7 @@ for (const f of process.argv.slice(2)) {
     console.log(`  overworld: ${ids.length} sprites (${[...sizes].join(', ')}), table at overlay ${O.ov} +0x${t.at.toString(16)}`);
   }
 
-  // ---- an edited picture file is read again; Undo / Redo read what was kept (the same objects)
+  // ---- an edited picture file is read again; Undo reads what was kept (the same object), Redo the same picture
   const before = DSGfx.mon(g, 1);
   check(DSGfx.mon(g, 1) === before, 'a picture is read once');
   const arc = new NDS.Arc(img, P.mons);
@@ -306,7 +345,9 @@ for (const f of process.argv.slice(2)) {
   g.back();
   check(DSGfx.mon(g, 1) === before, 'Undo shows the picture as it was (what was read is kept)');
   g.forward();
-  check(DSGfx.mon(g, 1) === edited, 'Redo shows the edited picture again (kept too)');
+  // Redo of the 11.8 MB archive builds it again from the bytes the step kept (game.js), so it is read again: the same picture
+  const redone = DSGfx.mon(g, 1);
+  check(redone && same(redone.px, edited.px) && same(redone.pal, edited.pal), 'Redo shows the edited picture again');
   g.back(); img.overrides = new Map(); g.reload();
   firstPics.push({ g, pic: DSGfx.mon(g, 1), icon: DSGfx.icon(g, 1), at: tp && tp.at });
   console.log(`  ${((Date.now() - t0) / 1000).toFixed(1)} s`);

@@ -242,15 +242,19 @@ const DSMonBoard = (() => {
   }
 
   // ---------- Pictures: the four battle pictures, the icon, and (HeartGold / SoulSilver) the Pokémon following you ----------
+  // a battle picture opens the pixel workbench on it (js/ds/monpix.js, as 0.7); the icon and the follower the Editor
   function pictures(sp) {
-    const g = G();
-    const cell = (c, label, o) => h('button', { class: 'bd-pic', type: 'button', title: T('In the Editor: every picture, its animation, Save as PNG'),
-      onclick: () => { if (o) Object.assign(DSGfx.view, o); goMode('editor'); } }, h('span', { class: 'bx' }, c || ''), h('span', {}, T(label)));
+    const g = G(), pix = typeof DSMonPix !== 'undefined';
+    const cell = (c, label, o) => {
+      const k = o && pix ? (o.back ? 'back' : 'front') + (o.shiny ? 'S' : '') : null;
+      return h('button', { class: 'bd-pic', type: 'button', 'data-pic': k || '', title: T(k ? 'Draw on it in the workbench' : 'In the Editor: every picture, its animation, Save as PNG'),
+        onclick: () => { if (k) { DSMonPix.open(sp, k); return; } if (o) Object.assign(DSGfx.view, o); goMode('editor'); } }, h('span', { class: 'bx' }, c || ''), h('span', {}, T(label)));
+    };
     // six pictures (with the follower) in the width of 0.7's five: smaller cells
     let fid = null; try { fid = g.key !== 'pt' ? DSGfx.followerId(g, sp) : null; } catch (e) { console.error(e); }
     const follow = fid != null ? pic('owCanvas', fid, { size: 52 }) : null, px = follow ? 52 : 64;
     const big = o => pic('monCanvas', sp, Object.assign({ size: px }, o));
-    return Board.card('Pictures', '',
+    return Board.card('Pictures', pix ? h('button', { class: 'bd-link', type: 'button', onclick: () => DSMonPix.open(sp, 'front') }, T('Pixel editor'), svg(CHEV)) : '',
       h('div', { class: 'bd-pics' + (follow ? ' ds-six' : '') },
         cell(big({}), 'Front', { back: false, shiny: false }), cell(big({ back: true }), 'Back', { back: true, shiny: false }),
         cell(big({ shiny: true }), 'Shiny front', { back: false, shiny: true }), cell(big({ back: true, shiny: true }), 'Shiny back', { back: true, shiny: true }),

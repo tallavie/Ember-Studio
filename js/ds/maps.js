@@ -1,0 +1,716 @@
+// World › Maps (Ember Studio DS): the region of the game on the 0.7 board, and one map on the 0.7 workbench.
+//   Region   matrix 0 (the whole region) drawn from the game: every tile coloured by its ground type, blocked tiles dark,
+//            the borders between maps, people and doors as dots, the place names. Pan and zoom like every board. A click
+//            picks a map (the floating "This map" card), a double click or the ladder's Editor opens it.
+//   Editor   the workbench: the map's chunks and a dimmed ring of its neighbours. Tools: Collision and Ground types
+//            (paint; one stroke = one History step), People & doors (drag to move, edit what each one is), Map header
+//            (name, music, weather, wild area; Platinum only, HeartGold / SoulSilver keep their game code packed).
+// The data is js/ds/mapdata.js. A chunk can be shared by several maps and an events file by two: the cards say so.
+// Where you look (pan, zoom, tool, selection) lives here, not in the page: DS.redraw empties the screen on every Undo.
+'use strict';
+
+const DSMapsUI = (() => {
+  const txt = s => document.createTextNode(s == null ? '' : String(s));
+  const svg = s => { const t = document.createElement('template'); t.innerHTML = s.trim(); return t.content.firstChild; };
+  const ico = p => svg('<svg class="i" viewBox="0 0 16 16">' + p + '</svg>');
+  const IC = {
+    coll: '<circle cx="8" cy="8" r="5.5"/><path d="m4.2 11.8 7.6-7.6"/>',
+    beh: '<path d="M2 13.5h12M4 13.5c0-3 .6-5.5 2-7.5M8 13.5c0-3.5.4-6.5 1.6-9M12 13.5c0-2.6-.8-4.8-2.2-6.6"/>',
+    person: '<circle cx="8" cy="5" r="2.5"/><path d="M3 13.5c.6-2.6 2.6-4 5-4s4.4 1.4 5 4"/>',
+    header: '<path d="M3.5 2.5h6l3 3v8h-9z"/><path d="M6 7.5h4.5M6 10h4.5M6 12.5h2.5"/>',
+    fit: '<path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/>',
+    door: '<path d="M4 14V2.5h8V14M2.5 14h11"/><circle cx="9.6" cy="8.4" r=".7"/>',
+    go: '<path d="M6 3.5 10.5 8 6 12.5"/>',
+    warn: '<path d="M8 2 14.5 13.5h-13z"/><path d="M8 6.5v3.2M8 11.6v.1"/>',
+  };
+  const ltr = s => '⁦' + s + '⁩';
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  // ---------- colours: the ground types by group (the same numbers mean different things in the two games) ----------
+  const GC = { ground: '#6F7B63', grass: '#4FA35A', tallgrass: '#2F7D3E', tree: '#2E5B37', sea: '#2C5A97', water: '#3F7FCB', puddle: '#5F8FB5', ice: '#A4D6E8',
+    sand: '#CDB77C', cave: '#7C6651', ledge: '#B5894A', wall: '#8A8F96', slide: '#8BB7C8', climb: '#93705A', warp: '#E7C04A', bridge: '#9D7B57', snow: '#E4ECF0',
+    mud: '#6E5036', magma: '#C9542F', berry: '#A3588E', bike: '#998CD0', thing: '#7E8B98', other: '#868B92' };
+  const GN = { ground: 'Ground', grass: 'Tall grass', tallgrass: 'Very tall grass', tree: 'Headbutt tree', sea: 'Sea', water: 'Water', puddle: 'Puddle', ice: 'Ice',
+    sand: 'Sand', cave: 'Cave or mountain floor', ledge: 'Ledge', wall: 'One-way edge', slide: 'Slide', climb: 'Rock Climb', warp: 'Door or warp', bridge: 'Bridge',
+    snow: 'Snow', mud: 'Mud', magma: 'Magma', berry: 'Berry patch', bike: 'Bike ramp', thing: 'Furniture', other: 'Other' };
+  const EVC = { obj: '#F06BA8', warp: '#46C36F', bg: '#A27BE0', trig: '#E5A93C' };
+  const EVN = { obj: ['Person', 'People'], warp: ['Door', 'Doors'], bg: ['Sign', 'Signs'], trig: ['Trigger', 'Triggers'] };
+  const ORDER = ['obj', 'warp', 'bg', 'trig'];             // the order a click finds them in (people on top)
+  const BG = [20, 22, 24];
+  const rgbOf = c => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
+  const PAL = {};
+  // per game: the colour of every behaviour, open and blocked, and dimmed (a neighbour's chunk)
+  function pal(kind) {
+    if (PAL[kind]) return PAL[kind];
+    const P = { open: new Uint8Array(768), shut: new Uint8Array(768), dimOpen: new Uint8Array(768), dimShut: new Uint8Array(768) };
+    const mix = (c, t, a) => c.map((v, i) => Math.round(v * (1 - a) + t[i] * a));
+    for (let b = 0; b < 256; b++) {
+      const c = rgbOf(GC[DSMaps.behGroup(kind, b)]), s = mix(c, [27, 29, 32], .62);
+      P.open.set(c, b * 3); P.shut.set(s, b * 3); P.dimOpen.set(mix(c, BG, .6), b * 3); P.dimShut.set(mix(s, BG, .6), b * 3);
+    }
+    return (PAL[kind] = P);
+  }
+
+  // ---------- what this place remembers (not the page: it is drawn again on every Undo) ----------
+  const S = { g: null, sel: null, rsel: null, click: { i: -1, t: 0 }, views: {}, tool: 'coll', block: true, size: 1, beh: 0, ev: null, hide: {}, B: null, keep: null, center: null };
+  const M = () => DSMaps.of(DS.g);
+  function reset() { Object.assign(S, { g: DS.g, sel: null, rsel: null, click: { i: -1, t: 0 }, views: {}, tool: 'coll', block: true, size: 1, beh: 0, ev: null, hide: {}, B: null, keep: null, center: null }); W = null; RC = null; }
+  const home = m => { const id = m.kind === 'pt' ? 'T01' : 'T20'; const h0 = m.headers().find(h => h.id === id); return h0 ? h0.i : 0; };
+  const label = (m, i) => m.placeName(i) + ' ' + m.header(i).id;
+  const evName = (m, k, e) => k === 'obj' ? (DSMapSprites[m.kind][e.gfx] || 'Sprite ' + e.gfx) : k === 'warp' ? '→ ' + (m.header(e.header) ? label(m, e.header) : '#' + e.header)
+    : k === 'bg' ? (DSMaps.BGTYPE[e.type] || 'Type ' + e.type) + ' · script ' + e.script : 'Script ' + e.script + ' · ' + e.w + '×' + e.l;
+
+  // ========== the region (matrix 0) ==========
+  const K = 2, SC = 3;                                        // backing pixels per tile; board pixels per tile
+  let RC = null;
+  function regionImage(m) {
+    const img = DS.g.img, key = [DS.g, img.overrides.get(DSMaps.PERM) || null, img.overrides.get(img.id(m.F.events)) || null];
+    if (RC && RC.key.every((v, i) => v === key[i])) return RC;
+    const mx = m.matrix(0), Wt = mx.w * 32, Ht = mx.h * 32, P = pal(m.kind), used = {};
+    const cv = h('canvas', { class: 'mp-rg', width: Wt * K, height: Ht * K }), ctx = cv.getContext('2d'), id = ctx.createImageData(Wt * K, Ht * K), d = id.data, rw = Wt * K;
+    for (let c = 0; c < mx.w * mx.h; c++) {
+      const l = mx.land[c]; if (l === 0xFFFF || l >= m.landCount) continue;
+      const p = m.perm(l), cx = c % mx.w, cz = (c / mx.w) | 0;
+      for (let t = 0; t < 1024; t++) {
+        const b = p[t * 2], src = p[t * 2 + 1] & 0x80 ? P.shut : P.open, x = cx * 32 + (t & 31), z = cz * 32 + (t >> 5);
+        const gname = DSMaps.behGroup(m.kind, b); used[gname] = (used[gname] || 0) + 1;
+        for (let dy = 0; dy < K; dy++) { let o = ((z * K + dy) * rw + x * K) * 4; for (let dx = 0; dx < K; dx++, o += 4) { d[o] = src[b * 3]; d[o + 1] = src[b * 3 + 1]; d[o + 2] = src[b * 3 + 2]; d[o + 3] = 255; } }
+      }
+    }
+    ctx.putImageData(id, 0, 0);
+    // the borders between maps, then the people, doors, signs and triggers of every map on the region
+    if (mx.headers) {
+      ctx.fillStyle = 'rgba(8,9,10,.85)';
+      const at = (x, z) => x < 0 || z < 0 || x >= mx.w || z >= mx.h || mx.land[z * mx.w + x] === 0xFFFF ? -1 : mx.headers[z * mx.w + x];
+      for (let z = 0; z < mx.h; z++) for (let x = 0; x < mx.w; x++) {
+        const a = at(x, z); if (a < 0) continue;
+        if (at(x + 1, z) >= 0 && at(x + 1, z) !== a) ctx.fillRect((x + 1) * 32 * K - 1, z * 32 * K, 2, 32 * K);
+        if (at(x, z + 1) >= 0 && at(x, z + 1) !== a) ctx.fillRect(x * 32 * K, (z + 1) * 32 * K - 1, 32 * K, 2);
+      }
+    }
+    const seen = new Set();
+    for (const hd of m.headers()) {
+      if (hd.matrix !== 0 || seen.has(hd.events) || hd.events >= m.eventCount) continue;
+      seen.add(hd.events);
+      const E = m.events(hd.events);
+      for (const k of ['trig', 'bg', 'warp', 'obj']) { ctx.fillStyle = EVC[k]; for (const e of E[k]) if (e.x < Wt && e.z < Ht) ctx.fillRect(e.x * K - 1, e.z * K - 1, K + 2, K + 2); }
+    }
+    return (RC = { key, cv, Wt, Ht, used });
+  }
+  // the map under a tile of the region (-1: none)
+  function regionHdr(m, tx, tz) {
+    const mx = m.matrix(0); if (!mx.headers || tx < 0 || tz < 0 || tx >= mx.w * 32 || tz >= mx.h * 32) return -1;
+    const c = (tz >> 5) * mx.w + (tx >> 5); return mx.land[c] === 0xFFFF ? -1 : mx.headers[c];
+  }
+  function drawRegion(root) {
+    const m = M(), mx = m.matrix(0), R = regionImage(m);
+    if (S.sel == null) S.sel = home(m);
+    // the map shown chosen on the region: the one chosen, or (back from a house or a cave) the place it is in
+    let rs = S.sel; const hs = m.header(rs);
+    if (!hs || hs.matrix !== 0 || !m.cells(rs).length) { const o = hs && m.headers().find(h0 => h0.loc === hs.loc && h0.matrix === 0 && m.cells(h0.i).length); rs = o ? o.i : (S.rsel != null ? S.rsel : home(m)); }
+    S.rsel = rs;
+    const keep = S.B ? S.B.state() : S.keep;
+    DSFrame.context([DataTable.lab('Find a map'), finder(m), h('span', { class: 'cnt' }, Tf('{n} maps', { n: m.count })),
+      m.writable ? null : h('span', { class: 'lab ds-hint' }, T('HeartGold and SoulSilver: map headers can only be read'))]);
+    const host = h('div', { class: 'bd-host mp-host' }); root.append(host);
+    let B = null;
+    B = Board.create(host, { pad: Board.pad, onZoom: z => { if (B) B.world.style.setProperty('--inv', 1 / z); host.classList.toggle('mp-far', z < .5); } });
+    S.B = B;
+    R.cv.style.width = R.Wt * SC + 'px'; R.cv.style.height = R.Ht * SC + 'px';
+    R.cv.remove(); B.put(R.cv, 0, 0);                         // the same canvas as the last board: put() keeps a placed element where it was
+    // place names: one a name, in the middle of all its chunks (towns stay when zoomed out)
+    const by = new Map();
+    for (const hd of m.headers()) {
+      if (hd.matrix !== 0) continue;
+      const cells = m.cells(hd.i); if (!cells.length) continue;
+      const nm = m.placeName(hd.i); let g = by.get(nm); if (!g) by.set(nm, g = { n: 0, x: 0, z: 0, town: false });
+      for (const c of cells) { g.n++; g.x += (c % mx.w) * 32 + 16; g.z += ((c / mx.w) | 0) * 32 + 16; }
+      if (hd.mapType === 1) g.town = true;
+    }
+    for (const [nm, g] of by) B.put(h('div', { class: 'mp-lbl' + (g.town ? ' town' : '') }, h('bdi', { dir: 'auto' }, txt(nm))), g.x / g.n * SC, g.z / g.n * SC);
+    // the chosen map
+    for (const c of m.cells(rs)) B.put(h('div', { class: 'mp-cell', style: { width: 32 * SC + 'px', height: 32 * SC + 'px' } }), (c % mx.w) * 32 * SC, ((c / mx.w) | 0) * 32 * SC);
+    host.append(thisCard(m, rs), legend(m, R));
+    B.view.append(Board.ladder([
+      { name: 'Game', go: () => DS.show('home') },
+      { name: 'Region', on: true },
+      { name: 'Editor', title: T('Paint and place on the chosen map'), go: () => openBench(rs) }], B));
+    // a click picks a map, a second click on it opens it; the tip says which map is under the pointer
+    const tip = h('div', { class: 'mp-tip', hidden: true }); host.append(tip);
+    const tileAt = e => { const r = R.cv.getBoundingClientRect(); return [Math.floor((e.clientX - r.left) / r.width * R.Wt), Math.floor((e.clientY - r.top) / r.height * R.Ht)]; };
+    let down = null;
+    const last = S.click;                                    // kept here: the first click draws the board again
+    B.view.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; tip.hidden = true; }, true);
+    B.view.addEventListener('pointermove', e => {
+      if (e.buttons) return;
+      const [x, z] = tileAt(e), i = regionHdr(m, x, z);
+      if (i < 0 || !m.header(i)) { tip.hidden = true; return; }
+      tip.replaceChildren(h('bdi', { dir: 'auto' }, txt(m.placeName(i))), h('small', {}, txt(' ' + m.header(i).id)));
+      tip.hidden = false; Object.assign(tip.style, { left: e.clientX + 14 + 'px', top: e.clientY + 16 + 'px' });
+    });
+    B.view.addEventListener('pointerleave', () => { tip.hidden = true; });
+    B.view.addEventListener('click', e => {
+      if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5 || e.target.closest('.bd-ladder')) return;
+      const [x, z] = tileAt(e), i = regionHdr(m, x, z);
+      if (i < 0 || !m.header(i)) return;
+      const now = Date.now();
+      if (last.i === i && now - last.t < 450) { last.i = -1; openBench(i); return; }
+      last.i = i; last.t = now;
+      if (rs !== i) { S.sel = i; DS.sel.maps = i; DS.show('maps'); }
+    });
+    // where it looks: as before (an edit, Undo, back from the editor), else the whole region; a map found is centred
+    const P = Board.pad(), vw = B.view.clientWidth, vh = B.view.clientHeight - P.t - P.b;
+    if (keep && !S.center) B.setState(keep);
+    else {
+      const z = keep ? keep.z : clamp(Math.min((vw - 380) / (R.Wt * SC), (vh - 30) / (R.Ht * SC)), .22, 1.8);
+      let cx = R.Wt * SC / 2, cz = R.Ht * SC / 2;
+      const ch = S.center != null && m.header(S.center) && m.header(S.center).matrix === 0 ? m.cells(S.center) : [];
+      if (ch.length) { cx = ch.reduce((a, c) => a + (c % mx.w) * 32 + 16, 0) / ch.length * SC; cz = ch.reduce((a, c) => a + ((c / mx.w) | 0) * 32 + 16, 0) / ch.length * SC; }
+      B.setState({ x: (vw - 330) / 2 - cx * z, y: P.t + vh / 2 - cz * z, z, fitted: false });   // the middle of what the card leaves
+    }
+    S.center = null; S.keep = B.state();
+    B.world.style.setProperty('--inv', 1 / B.zoom); host.classList.toggle('mp-far', B.zoom < .5);
+  }
+  // the context pill: find a map by its name, its code (T01R0202) or its number
+  function finder(m) {
+    let first = null;
+    const inp = DataTable.find('', q => {
+      q = q.trim().toLowerCase(); first = null;
+      if (!q) { Board.closeMenu(); return; }
+      const out = h0 => h0.matrix === 0 && m.cells(h0.i).length ? 0 : 1;
+      let hits = m.headers().filter(h0 => h0.id.toLowerCase() === q || String(h0.i) === q || m.placeName(h0.i).toLowerCase().includes(q) || h0.id.toLowerCase().startsWith(q));
+      hits = hits.map((h0, k) => [h0, k]).sort((a, b) => ((b[0].id.toLowerCase() === q) - (a[0].id.toLowerCase() === q)) || out(a[0]) - out(b[0]) || a[1] - b[1]).map(x => x[0]).slice(0, 40);
+      first = hits[0] || null;
+      Board.menu(inp, hits.map(h0 => ({ label: m.placeName(h0.i), game: true, sub: out(h0) ? T('inside') : '', end: h0.id, go: () => pickMap(h0.i) })), { focus: false });
+    });
+    inp.placeholder = T('Place, code or number…');
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter' && first) { e.preventDefault(); Board.closeMenu(); pickMap(first.i); } });
+    return inp;
+  }
+  // a map found or clicked in a list: on the region it is centred and chosen; a map inside (a house, a cave) opens
+  function pickMap(i) {
+    const m = M(), hd = m.header(i); if (!hd) return;
+    DS.sel.maps = i; S.sel = i;
+    if (hd.matrix === 0 && m.cells(i).length) { S.center = i; if (W) { Workbench.close(true); leftBench(); } DS.show('maps'); }
+    else openBench(i);
+  }
+  // the floating card of the chosen map
+  function thisCard(m, i) {
+    const hd = m.header(i);
+    const card = h('div', { class: 'bd-card mp-this' });
+    if (!hd) { card.append(h('div', { class: 'bd-ct' }, h('b', {}, T('This map'))), h('p', { class: 'muted' }, T('Click a map on the region.'))); return card; }
+    const E = hd.events < m.eventCount ? m.events(hd.events) : { obj: [], warp: [], bg: [], trig: [] };
+    const kv = (a, b) => h('div', { class: 'mp-kv' }, h('span', {}, T(a)), h('b', {}, b));
+    const inside = m.headers().filter(h0 => h0.loc === hd.loc && h0.matrix !== 0);
+    card.append(h('div', { class: 'bd-ct' }, h('b', {}, T('This map')), h('small', {}, txt(hd.id + ' · #' + i))),
+      h('div', { class: 'mp-name' }, h('bdi', { dir: 'auto' }, txt(m.placeName(i)))),
+      h('div', { class: 'mp-counts' }, ...ORDER.map(k => h('span', { title: T(EVN[k][1]) }, h('i', { style: { background: EVC[k] } }), txt(E[k].length + ' '), T(EVN[k][E[k].length === 1 ? 0 : 1].toLowerCase())))),
+      kv('Weather', txt(DSMaps.weatherName(m.kind, hd.weather))),
+      kv('Music', txt(hd.musicDay === hd.musicNight ? '#' + hd.musicDay : '#' + hd.musicDay + ' / #' + hd.musicNight)),
+      kv('Wild Pokémon', hd.wild < 0 ? T('none') : h('button', { class: 'mp-link', onclick: () => DS.open('wild', hd.wild) }, txt(T('area') + ' #' + hd.wild), ico(IC.go))),
+      kv('Chunks', txt(m.cells(i).length || T('none of its own'))));
+    if (inside.length) {
+      card.append(h('div', { class: 'mp-cap' }, T('Inside'), h('small', {}, txt(inside.length))));
+      const box = h('div', { class: 'mp-inside' }, ...inside.slice(0, 16).map(h0 => h('button', { class: 'mp-chip', title: T('Open it in the editor'), onclick: () => openBench(h0.i) }, ico(IC.door), txt(h0.id))));
+      if (inside.length > 16) box.append(h('span', { class: 'muted' }, txt('+' + (inside.length - 16))));
+      card.append(box);
+    }
+    card.append(h('button', { class: 'fr-btn pri mp-open', onclick: () => openBench(i) }, ico(IC.coll), T('Open in the editor')),
+      h('div', { class: 'wb-hint' }, T('Double-click a map to open it. Drag to move around, the wheel zooms.')));
+    return card;
+  }
+  function legend(m, R) {
+    const groups = Object.entries(R.used).sort((a, b) => b[1] - a[1]).slice(0, 9).map(x => x[0]);
+    return h('div', { class: 'mp-legend' },
+      ...groups.map(g => h('span', {}, h('i', { style: { background: GC[g] } }), T(GN[g]))),
+      h('span', {}, h('i', { class: 'shut' }), T('Blocked (darker)')),
+      ...ORDER.map(k => h('span', {}, h('i', { class: 'dot', style: { background: EVC[k] } }), T(EVN[k][1]))));
+  }
+
+  // ========== the editor (the workbench) ==========
+  const TOOLS = [['coll', 'Collision', 'coll'], ['beh', 'Ground types', 'beh'], ['events', 'People & doors', 'person'], ['header', 'Map header', 'header']];
+  const TOOL_NOTE = { coll: 'where the player can walk', beh: 'grass, water, doors…', events: 'drag one to move it', header: 'what the game knows of this map' };
+  let W = null;
+  const benchOn = () => !!(W && W.stage.isConnected);
+  function openBench(i) {
+    const m = M(); if (i == null || !m.header(i)) return;
+    if (S.sel !== i) S.ev = null;
+    S.sel = i; DS.sel.maps = i;
+    if (benchOn()) { benchUpdate(); return; }
+    Board.closeMenu();
+    const cv = h('canvas', { class: 'mp-cv', tabindex: 0 });
+    W = { cv, ctx: cv.getContext('2d'), crumb: h('span', { class: 'mp-crumb' }), job: h('span', {}), stage: h('div', { class: 'wb-map' }),
+      pos: h('div', { class: 'mp-pos' }), warn: h('div', { class: 'wb-map-warn' }), base: null, A: null, space: false };
+    W.tray = h('div', {}, h('div', { class: 'cap' }, T('Paint')), ...TOOLS.slice(0, 2).map(toolBtn), h('div', { class: 'tsep' }), h('div', { class: 'cap' }, T('Place')), ...TOOLS.slice(2).map(toolBtn));
+    W.zoom = h('div', { class: 'mp-zoom' },
+      h('button', { title: 'Zoom out', onclick: () => zoomAt(view().z / 1.25) }, '−'),
+      h('button', { title: 'Show the whole map', onclick: () => { delete S.views[S.sel]; draw(); } }, ico(IC.fit)),
+      h('button', { title: 'Zoom in', onclick: () => zoomAt(view().z * 1.25) }, '+'));
+    W.box = h('div', { class: 'mp-box' }, cv, W.pos, W.zoom);
+    W.stage.append(W.box, W.warn);
+    W.cards = h('div', { class: 'mp-cards' });
+    const ui = Workbench.open({ back: 'Maps', crumb: [W.crumb, W.job], status: '', tray: W.tray, stage: W.stage, inspector: [W.cards],
+      onClose: () => { leftBench(); DS.show('maps'); },
+      onKey: e => {
+        if (e.key === 'Escape' && document.querySelector('.bd-menu')) { Board.closeMenu(); return true; }
+        if (e.key === 'Escape' && (S.stroke || S.drag)) { S.stroke = null; S.drag = null; buildBase(); draw(); return true; }
+        return false;
+      },
+      refresh: () => benchUpdate() });
+    W.ui = ui;
+    bindCanvas(cv);
+    W.ro = new ResizeObserver(() => draw()); W.ro.observe(W.box);
+    W.keys = e => { if (e.code === 'Space' && !(e.target.closest && e.target.closest('input, textarea, select'))) { W.space = e.type === 'keydown'; W.cv.classList.toggle('pan', W.space); if (e.type === 'keydown') e.preventDefault(); } };
+    window.addEventListener('keydown', W.keys); window.addEventListener('keyup', W.keys);
+    benchUpdate();
+  }
+  const toolBtn = ([k, name, ic]) => h('button', { 'data-tool': k, onclick: () => { S.tool = k; benchUpdate(); } }, ico(IC[ic]), h('span', {}, T(name)));
+  // the workbench is gone (Back, Esc, another place): its listeners go with it
+  function leftBench() {
+    if (!W) return;
+    if (W.ro) W.ro.disconnect();
+    window.removeEventListener('keydown', W.keys); window.removeEventListener('keyup', W.keys);
+    W = null; S.stroke = null; S.drag = null; S.pan = null;
+  }
+  // which part of the matrix the editor shows: the map's chunks and one chunk round them
+  function area(m, i) {
+    const hd = m.header(i), mx = m.matrix(hd.matrix), own = new Set(m.cells(i));
+    let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
+    const grow = (cx, cy) => { x0 = Math.min(x0, cx); y0 = Math.min(y0, cy); x1 = Math.max(x1, cx); y1 = Math.max(y1, cy); };
+    for (const c of own) grow(c % mx.w, (c / mx.w) | 0);
+    if (!own.size && hd.events < m.eventCount) { const E = m.events(hd.events); for (const k of ORDER) for (const e of E[k]) if (e.x >= 0 && e.z >= 0 && (e.x >> 5) < mx.w && (e.z >> 5) < mx.h) grow(e.x >> 5, e.z >> 5); }
+    if (x1 < 0) return { mx, mi: hd.matrix, own, empty: true };
+    const fit = { x0, y0, x1, y1 };
+    x0 = Math.max(0, x0 - 1); y0 = Math.max(0, y0 - 1); x1 = Math.min(mx.w - 1, x1 + 1); y1 = Math.min(mx.h - 1, y1 + 1);
+    return { mx, mi: hd.matrix, own, x0, y0, x1, y1, cw: x1 - x0 + 1, ch: y1 - y0 + 1, fit };
+  }
+  const permOf = (m, l) => (S.stroke && S.stroke.edits.get(l)) || m.perm(l);
+  // the map at one pixel a tile (drawn bigger by draw())
+  function buildBase() {
+    const A = W.A; if (A.empty) { W.base = null; return; }
+    const m = M(), P = pal(m.kind), w = A.cw * 32, hh = A.ch * 32;
+    if (!W.base || W.base.width !== w || W.base.height !== hh) W.base = h('canvas', { width: w, height: hh });
+    const ctx = W.base.getContext('2d'), id = ctx.createImageData(w, hh), d = id.data;
+    for (let cy = A.y0; cy <= A.y1; cy++) for (let cx = A.x0; cx <= A.x1; cx++) {
+      const c = cy * A.mx.w + cx, l = A.mx.land[c]; if (l === 0xFFFF || l >= m.landCount) continue;
+      const p = permOf(m, l), own = A.own.has(c), ox = (cx - A.x0) * 32, oz = (cy - A.y0) * 32;
+      for (let t = 0; t < 1024; t++) {
+        const b = p[t * 2], shut = p[t * 2 + 1] & 0x80, src = own ? (shut ? P.shut : P.open) : (shut ? P.dimShut : P.dimOpen);
+        const o = ((oz + (t >> 5)) * w + ox + (t & 31)) * 4;
+        d[o] = src[b * 3]; d[o + 1] = src[b * 3 + 1]; d[o + 2] = src[b * 3 + 2]; d[o + 3] = 255;
+      }
+    }
+    ctx.putImageData(id, 0, 0);
+  }
+  // pan and zoom of the editor, per map: the first look fits the map (a room: its walls)
+  function view() {
+    if (S.views[S.sel]) return S.views[S.sel];
+    const A = W.A, bw = W.box.clientWidth || 900, bh = W.box.clientHeight || 600;
+    if (!A || A.empty) return { z: 16, x: 0, y: 0 };
+    let fx0 = (A.fit.x0 - A.x0) * 32, fz0 = (A.fit.y0 - A.y0) * 32, fx1 = (A.fit.x1 - A.x0 + 1) * 32, fz1 = (A.fit.y1 - A.y0 + 1) * 32;
+    if (A.own.size === 1 && A.mi !== 0) {                   // a room: the part with walls or something on it
+      const m = M(), l = A.mx.land[[...A.own][0]], p = l < m.landCount ? m.perm(l) : null; let a = 99, b = 99, c = -1, e = -1;
+      if (p) for (let t = 0; t < 1024; t++) if (p[t * 2 + 1] & 0x80 || p[t * 2]) { const x = t & 31, z = t >> 5; a = Math.min(a, x); b = Math.min(b, z); c = Math.max(c, x); e = Math.max(e, z); }
+      if (c >= 0) { const ox = fx0, oz = fz0; fx0 = ox + a; fz0 = oz + b; fx1 = ox + c + 1; fz1 = oz + e + 1; }
+    }
+    const z = clamp(Math.min((bw - 48) / (fx1 - fx0), (bh - 48) / (fz1 - fz0)), 3, 44);
+    const v = { z, x: bw / 2 - (fx0 + fx1) / 2 * z, y: bh / 2 - (fz0 + fz1) / 2 * z };
+    if (W.box.clientWidth) S.views[S.sel] = v;
+    return v;
+  }
+  function zoomAt(z, px, py) {
+    const v = view(); z = clamp(z, 2, 64);
+    if (px == null) { px = W.box.clientWidth / 2; py = W.box.clientHeight / 2; }
+    v.x = px - (px - v.x) * z / v.z; v.y = py - (py - v.y) * z / v.z; v.z = z; S.views[S.sel] = v; draw();
+  }
+  // everything of the workbench that follows the map and the tool, drawn again in place (an edit, Undo, another map)
+  function benchUpdate() {
+    if (!benchOn()) return;
+    const m = M(), i = S.sel, hd = m.header(i);
+    if (!hd) { Workbench.close(); return; }
+    W.A = area(m, i);
+    W.crumb.replaceChildren(h('bdi', { dir: 'auto', class: 'g' }, txt(m.placeName(i))), h('small', { class: 'mp-id' }, txt(' ' + hd.id)));
+    W.job.textContent = T(TOOLS.find(t => t[0] === S.tool)[1]);
+    W.tray.querySelectorAll('button[data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === S.tool));
+    const A = W.A, shared = A.empty ? 0 : [...A.own].filter(c => (m.landUsers().get(A.mx.land[c]) || new Set()).size > 1).length;
+    Workbench.status([A.empty ? T('no chunk of its own') : Tf('{w} × {h} chunks', { w: A.fit.x1 - A.fit.x0 + 1, h: A.fit.y1 - A.fit.y0 + 1 }),
+      shared ? Tf('{n} shared with other maps', { n: shared }) : '', T('every stroke is one step in History')].filter(Boolean).map(x => '⁨' + x + '⁩').join(' · '));
+    W.cv.dataset.tool = S.tool;
+    buildBase(); cards(); draw();
+  }
+  // ---------- drawing the stage ----------
+  function draw() {
+    if (!benchOn()) return;
+    const cv = W.cv, ctx = W.ctx, dpr = window.devicePixelRatio || 1, bw = W.box.clientWidth, bh = W.box.clientHeight;
+    if (!bw || !bh) return;
+    if (cv.width !== Math.round(bw * dpr) || cv.height !== Math.round(bh * dpr)) { cv.width = Math.round(bw * dpr); cv.height = Math.round(bh * dpr); }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, bw, bh); ctx.imageSmoothingEnabled = false;
+    const A = W.A;
+    W.warn.textContent = A.empty ? T('This map has no chunk of its own in its matrix and no people or doors to show. Its header is in Map header.') : '';
+    if (A.empty || !W.base) return;
+    const m = M(), v = view(), z = v.z, w = A.cw * 32, hh = A.ch * 32;
+    ctx.drawImage(W.base, v.x, v.y, w * z, hh * z);
+    const tx0 = clamp(Math.floor(-v.x / z), 0, w), tx1 = clamp(Math.ceil((bw - v.x) / z), 0, w), tz0 = clamp(Math.floor(-v.y / z), 0, hh), tz1 = clamp(Math.ceil((bh - v.y) / z), 0, hh);
+    const tileP = (lx, lz) => { const cx = A.x0 + (lx >> 5), cy = A.y0 + (lz >> 5), l = A.mx.land[cy * A.mx.w + cx]; return l === 0xFFFF || l >= m.landCount ? null : [permOf(m, l), ((lz & 31) * 32 + (lx & 31)) * 2, A.own.has(cy * A.mx.w + cx)]; };
+    // blocked tiles hatched, the tile grid when close enough, the chunks' edges, the map's own edge
+    if (z >= 7) {
+      ctx.beginPath();
+      for (let lz = tz0; lz < tz1; lz++) for (let lx = tx0; lx < tx1; lx++) {
+        const p = tileP(lx, lz); if (!p || !(p[0][p[1] + 1] & 0x80)) continue;
+        const x = v.x + lx * z, y = v.y + lz * z; ctx.moveTo(x + 1, y + z - 1); ctx.lineTo(x + z - 1, y + 1);
+        if (z >= 14) { ctx.moveTo(x + 1, y + 1); ctx.lineTo(x + z - 1, y + z - 1); }
+      }
+      ctx.strokeStyle = 'rgba(0,0,0,.42)'; ctx.lineWidth = 1.2; ctx.stroke();
+    }
+    if (z >= 10) {
+      ctx.beginPath();
+      for (let lx = tx0; lx <= tx1; lx++) { const x = Math.round(v.x + lx * z) + .5; ctx.moveTo(x, v.y + tz0 * z); ctx.lineTo(x, v.y + tz1 * z); }
+      for (let lz = tz0; lz <= tz1; lz++) { const y = Math.round(v.y + lz * z) + .5; ctx.moveTo(v.x + tx0 * z, y); ctx.lineTo(v.x + tx1 * z, y); }
+      ctx.strokeStyle = 'rgba(255,255,255,.07)'; ctx.lineWidth = 1; ctx.stroke();
+    }
+    ctx.beginPath();
+    for (let c = 0; c <= A.cw; c++) { const x = Math.round(v.x + c * 32 * z) + .5; ctx.moveTo(x, v.y); ctx.lineTo(x, v.y + hh * z); }
+    for (let c = 0; c <= A.ch; c++) { const y = Math.round(v.y + c * 32 * z) + .5; ctx.moveTo(v.x, y); ctx.lineTo(v.x + w * z, y); }
+    ctx.strokeStyle = 'rgba(255,255,255,.16)'; ctx.lineWidth = 1; ctx.stroke();
+    ctx.beginPath();
+    const own = (cx, cy) => A.own.has(cy * A.mx.w + cx) && cx >= A.x0 && cx <= A.x1 && cy >= A.y0 && cy <= A.y1;
+    for (const c of A.own) {
+      const cx = c % A.mx.w, cy = (c / A.mx.w) | 0, x = v.x + (cx - A.x0) * 32 * z, y = v.y + (cy - A.y0) * 32 * z, s = 32 * z;
+      if (!own(cx, cy - 1)) { ctx.moveTo(x, y); ctx.lineTo(x + s, y); }
+      if (!own(cx, cy + 1)) { ctx.moveTo(x, y + s); ctx.lineTo(x + s, y + s); }
+      if (!own(cx - 1, cy)) { ctx.moveTo(x, y); ctx.lineTo(x, y + s); }
+      if (!own(cx + 1, cy)) { ctx.moveTo(x + s, y); ctx.lineTo(x + s, y + s); }
+    }
+    ctx.strokeStyle = 'rgba(232,116,42,.9)'; ctx.lineWidth = 2; ctx.stroke();
+    // people, doors, signs and triggers (all of them in People & doors; dimmer under the paint tools)
+    const hd = m.header(S.sel), E = hd.events < m.eventCount ? m.events(hd.events) : null, ox = A.x0 * 32, oz = A.y0 * 32;
+    if (E) {
+      ctx.globalAlpha = S.tool === 'events' || S.tool === 'header' ? 1 : .55;
+      for (const k of ['trig', 'bg', 'warp', 'obj']) {
+        if (S.hide[k]) continue;
+        E[k].forEach((e, n) => {
+          let ex = e.x, ez = e.z;
+          if (S.drag && S.drag.k === k && S.drag.i === n) { ex = S.drag.at[0]; ez = S.drag.at[1]; }
+          const x = v.x + (ex - ox) * z, y = v.y + (ez - oz) * z, sel = S.ev && S.ev.k === k && S.ev.i === n;
+          mark(ctx, k, e, x, y, z, sel);
+        });
+      }
+      ctx.globalAlpha = 1;
+    }
+    // the brush under the pointer
+    if (S.hover && (S.tool === 'coll' || S.tool === 'beh') && !W.space) {
+      const [lx, lz] = S.hover, n = S.size, a = -((n - 1) >> 1);
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.strokeRect(v.x + (lx + a) * z + .5, v.y + (lz + a) * z + .5, n * z - 1, n * z - 1);
+    }
+  }
+  // one event on the stage: a person a circle (with the way it faces), a door a square, a sign a diamond, a trigger its area
+  function mark(ctx, k, e, x, y, z, sel) {
+    const c = EVC[k], s = Math.max(5, z * .72), cx = x + z / 2, cy = y + z / 2;
+    ctx.lineWidth = sel ? 2.5 : 1.2; ctx.strokeStyle = sel ? '#fff' : 'rgba(0,0,0,.6)';
+    if (k === 'trig') {
+      ctx.fillStyle = 'rgba(229,169,60,.28)'; ctx.fillRect(x, y, Math.max(1, e.w) * z, Math.max(1, e.l) * z);
+      ctx.setLineDash([4, 3]); ctx.strokeStyle = sel ? '#fff' : c; ctx.strokeRect(x + .5, y + .5, Math.max(1, e.w) * z - 1, Math.max(1, e.l) * z - 1); ctx.setLineDash([]);
+      return;
+    }
+    ctx.fillStyle = c; ctx.beginPath();
+    if (k === 'obj') ctx.arc(cx, cy, s / 2, 0, Math.PI * 2);
+    else if (k === 'warp') ctx.rect(cx - s / 2, cy - s / 2, s, s);
+    else { ctx.moveTo(cx, cy - s / 2); ctx.lineTo(cx + s / 2, cy); ctx.lineTo(cx, cy + s / 2); ctx.lineTo(cx - s / 2, cy); ctx.closePath(); }
+    ctx.fill(); ctx.stroke();
+    if (k === 'obj' && z >= 12 && e.dir >= 0 && e.dir < 4) {      // a notch on the side it faces
+      const [dx, dy] = [[0, -1], [0, 1], [-1, 0], [1, 0]][e.dir], r = s / 2;
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(cx + dx * r * .55, cy + dy * r * .55, Math.max(1.5, r * .22), 0, Math.PI * 2); ctx.fill();
+    }
+    if (k === 'warp' && z >= 14) { ctx.fillStyle = 'rgba(0,0,0,.65)'; ctx.font = '600 ' + Math.round(s * .55) + 'px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(e.anchor), cx, cy + .5); }
+  }
+  // ---------- the pointer on the stage ----------
+  function tileOf(e) {
+    const r = W.cv.getBoundingClientRect(), v = view(), A = W.A;
+    const lx = Math.floor((e.clientX - r.left - v.x) / v.z), lz = Math.floor((e.clientY - r.top - v.y) / v.z);
+    return { lx, lz, gx: lx + A.x0 * 32, gz: lz + A.y0 * 32, inside: lx >= 0 && lz >= 0 && lx < A.cw * 32 && lz < A.ch * 32 };
+  }
+  function eventAt(gx, gz) {
+    const m = M(), hd = m.header(S.sel); if (hd.events >= m.eventCount) return null;
+    const E = m.events(hd.events);
+    for (const k of ORDER) {
+      if (S.hide[k]) continue;
+      for (let n = E[k].length - 1; n >= 0; n--) { const e = E[k][n]; if (k === 'trig' ? gx >= e.x && gz >= e.z && gx < e.x + Math.max(1, e.w) && gz < e.z + Math.max(1, e.l) : e.x === gx && e.z === gz) return { k, i: n }; }
+    }
+    return null;
+  }
+  function bindCanvas(cv) {
+    cv.addEventListener('contextmenu', e => e.preventDefault());
+    cv.addEventListener('wheel', e => { e.preventDefault(); if (W.A.empty) return; const r = cv.getBoundingClientRect(); zoomAt(view().z * (e.deltaY < 0 ? 1.2 : 1 / 1.2), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+    cv.addEventListener('pointerdown', e => {
+      if (!W || W.A.empty) return;
+      cv.focus();
+      const t = tileOf(e), v = view();
+      const pan = () => { S.pan = { x: e.clientX - v.x, y: e.clientY - v.y }; cv.setPointerCapture(e.pointerId); cv.classList.add('panning'); };
+      if (e.button === 1 || (e.button === 0 && W.space)) { e.preventDefault(); pan(); return; }
+      if (S.tool === 'coll' || S.tool === 'beh') {
+        if (!t.inside) { if (e.button === 0) pan(); return; }
+        if (e.altKey || (S.tool === 'beh' && e.button === 2)) { pickTile(t); return; }
+        S.stroke = { edits: new Map(), last: null, block: e.button === 2 ? !S.block : S.block };
+        cv.setPointerCapture(e.pointerId);
+        paintAt(t); return;
+      }
+      if (S.tool === 'events') {
+        const hit = t.inside ? eventAt(t.gx, t.gz) : null;
+        S.ev = hit; cards();
+        if (hit && e.button === 0) { const ev = M().events(M().header(S.sel).events)[hit.k][hit.i]; S.drag = { k: hit.k, i: hit.i, from: [ev.x, ev.z], off: [t.gx - ev.x, t.gz - ev.z], at: [ev.x, ev.z] }; cv.setPointerCapture(e.pointerId); }
+        else if (e.button === 0) pan();
+        draw(); return;
+      }
+      if (e.button === 0) pan();
+    });
+    cv.addEventListener('pointermove', e => {
+      if (!W || W.A.empty) return;
+      const t = tileOf(e);
+      if (S.pan) { const v = view(); v.x = e.clientX - S.pan.x; v.y = e.clientY - S.pan.y; S.views[S.sel] = v; draw(); return; }
+      S.hover = t.inside ? [t.lx, t.lz] : null;
+      if (S.stroke) paintAt(t);
+      else if (S.drag) { const at = [t.gx - S.drag.off[0], t.gz - S.drag.off[1]]; if (at[0] !== S.drag.at[0] || at[1] !== S.drag.at[1]) { S.drag.at = at; draw(); } }
+      else draw();
+      posText(t);
+    });
+    const up = e => {
+      if (!W) return;
+      if (S.pan) { S.pan = null; cv.classList.remove('panning'); return; }
+      if (S.stroke) { const st = S.stroke; S.stroke = null; commitStroke(st); return; }
+      if (S.drag) {
+        const d = S.drag; S.drag = null;
+        if (d.at[0] !== d.from[0] || d.at[1] !== d.from[1]) setEv(d.k, d.i, { x: d.at[0], z: d.at[1] }, Tf('moved {what} to {x}, {z}', { what: T(EVN[d.k][0]).toLowerCase() + ' ' + (d.i + 1), x: d.at[0], z: d.at[1] }));
+        else draw();
+      }
+    };
+    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+    cv.addEventListener('pointerleave', () => { if (!W) return; S.hover = null; posText(null); draw(); });
+  }
+  // the line under the pointer: where, what ground, open or blocked, who stands there
+  function posText(t) {
+    if (!W) return;
+    if (!t || !t.inside) { W.pos.textContent = ''; return; }
+    const m = M(), A = W.A, cx = A.x0 + (t.lx >> 5), cy = A.y0 + (t.lz >> 5), l = A.mx.land[cy * A.mx.w + cx];
+    const parts = ['x ' + t.gx + ', z ' + t.gz];
+    if (l !== 0xFFFF && l < m.landCount) {
+      const p = permOf(m, l), o = ((t.lz & 31) * 32 + (t.lx & 31)) * 2;
+      parts.push(DSMaps.behName(m.kind, p[o]) + ' (' + p[o].toString(16).toUpperCase().padStart(2, '0') + ')', p[o + 1] & 0x80 ? T('blocked') : T('open'));
+      if (!A.own.has(cy * A.mx.w + cx)) { const hs = A.mx.headers ? A.mx.headers[cy * A.mx.w + cx] : -1; parts.push(hs >= 0 && m.header(hs) ? T('next map') + ': ' + label(m, hs) : T('not this map')); }
+    }
+    const hit = eventAt(t.gx, t.gz); if (hit) { const hd = m.header(S.sel); parts.push(T(EVN[hit.k][0]) + ' ' + (hit.i + 1) + ': ' + evName(m, hit.k, m.events(hd.events)[hit.k][hit.i])); }
+    W.pos.textContent = parts.join(' · ');
+  }
+  // Alt-click (or a right click with Ground types): read a tile into the brush
+  function pickTile(t) {
+    const m = M(), A = W.A, l = A.mx.land[(A.y0 + (t.lz >> 5)) * A.mx.w + A.x0 + (t.lx >> 5)]; if (l === 0xFFFF || l >= m.landCount) return;
+    const p = m.perm(l), o = ((t.lz & 31) * 32 + (t.lx & 31)) * 2;
+    if (S.tool === 'beh') S.beh = p[o]; else S.block = !!(p[o + 1] & 0x80);
+    cards(); draw();
+  }
+  // one stroke: the tiles under the brush, a line between moves so a fast stroke has no holes; only the map's own chunks
+  function paintAt(t) {
+    const st = S.stroke, pts = [];
+    if (st.last) { let [x0, z0] = st.last; const dx = Math.abs(t.lx - x0), dz = -Math.abs(t.lz - z0), sx = x0 < t.lx ? 1 : -1, sz = z0 < t.lz ? 1 : -1; let err = dx + dz; for (let n = 0; n < 512; n++) { pts.push([x0, z0]); if (x0 === t.lx && z0 === t.lz) break; const e2 = 2 * err; if (e2 >= dz) { err += dz; x0 += sx; } if (e2 <= dx) { err += dx; z0 += sz; } } }
+    else pts.push([t.lx, t.lz]);
+    st.last = [t.lx, t.lz];
+    const m = M(), A = W.A, n = S.size, a = -((n - 1) >> 1); let any = false;
+    for (const [px, pz] of pts) for (let dz = 0; dz < n; dz++) for (let dx = 0; dx < n; dx++) {
+      const lx = px + a + dx, lz = pz + a + dz;
+      if (lx < 0 || lz < 0 || lx >= A.cw * 32 || lz >= A.ch * 32) continue;
+      const c = (A.y0 + (lz >> 5)) * A.mx.w + A.x0 + (lx >> 5); if (!A.own.has(c)) continue;
+      const l = A.mx.land[c]; if (l === 0xFFFF || l >= m.landCount) continue;
+      if (!st.edits.has(l)) st.edits.set(l, m.perm(l).slice());
+      const p = st.edits.get(l), o = ((lz & 31) * 32 + (lx & 31)) * 2;
+      if (S.tool === 'coll') { const v = st.block ? p[o + 1] | 0x80 : p[o + 1] & 0x7F; if (v !== p[o + 1]) { p[o + 1] = v; any = true; } }
+      else if (p[o] !== S.beh) { p[o] = S.beh; any = true; }
+    }
+    if (any) buildBase();
+    draw();
+  }
+  function commitStroke(st) {
+    const m = M(); let n = 0;
+    for (const [l, p] of st.edits) { const o = m.perm(l); for (let k = 0; k < 2048; k += 2) if (p[k] !== o[k] || p[k + 1] !== o[k + 1]) n++; }
+    if (!n) { buildBase(); draw(); return; }
+    const what = S.tool === 'coll' ? (n === 1 ? (st.block ? T('blocked 1 tile') : T('opened 1 tile')) : Tf(st.block ? 'blocked {n} tiles' : 'opened {n} tiles', { n }))
+      : Tf('{n} tiles of {what}', { n, what: DSMaps.behName(m.kind, S.beh) });
+    DS.step(label(m, S.sel) + ': ' + what, () => m.setPerms(st.edits));
+    benchUpdate();
+  }
+  // an event changed: one History step (the events file is written again)
+  function setEv(k, n, fields, what) {
+    const m = M(), hd = m.header(S.sel), E = JSON.parse(JSON.stringify(m.events(hd.events)));
+    Object.assign(E[k][n], fields);
+    DS.step(label(m, S.sel) + ': ' + what, () => m.setEvents(hd.events, E));
+    benchUpdate();
+  }
+
+  // ---------- the inspector cards ----------
+  function cards() {
+    if (!benchOn()) return;
+    const a = document.activeElement, fk = a && a.dataset && a.dataset.k, tops = [...W.cards.querySelectorAll('.mp-scroll')].map(e => e.scrollTop);
+    const m = M(), out = [];
+    if (S.tool === 'coll') out.push(collCard());
+    else if (S.tool === 'beh') out.push(behCard(m));
+    else if (S.tool === 'events') { out.push(eventsCard(m)); if (S.ev) { const c = evCard(m); if (c) out.push(c); } }
+    else out.push(headerCard(m));
+    out.push(mapCard(m));
+    W.cards.replaceChildren(...out);
+    W.cards.querySelectorAll('.mp-scroll').forEach((e, i) => { if (tops[i] != null) e.scrollTop = tops[i]; });
+    if (fk) { const e = W.cards.querySelector('[data-k="' + fk + '"]'); if (e) e.focus(); }
+  }
+  const seg = (items, cur, set) => h('div', { class: 'mp-seg' }, ...items.map(([v, l, title]) => h('button', { class: v === cur ? 'on' : '', title: title || '', onclick: () => { set(v); cards(); draw(); } }, T(l))));
+  const row = (label, ...kids) => h('div', { class: 'mp-row' }, h('span', {}, T(label)), ...kids);
+  function collCard() {
+    return Workbench.card('Collision', T(TOOL_NOTE.coll),
+      seg([[true, 'Block', 'The player cannot walk here'], [false, 'Open', 'The player can walk here']], S.block, v => { S.block = v; }),
+      row('Brush', seg([[1, '1'], [2, '2'], [3, '3']], S.size, v => { S.size = v; })),
+      h('div', { class: 'mp-swatches' }, h('span', {}, h('i', { class: 'open' }), T('open')), h('span', {}, h('i', { class: 'shut' }), T('blocked'))),
+      h('div', { class: 'wb-hint' }, T('Drag to paint. The right button paints the other way, Alt-click reads a tile. Space or the middle button and drag moves the map; the wheel zooms.')));
+  }
+  function behCard(m) {
+    const A = W.A, count = new Map();
+    if (!A.empty) for (const c of A.own) { const l = A.mx.land[c]; if (l === 0xFFFF || l >= m.landCount) continue; const p = m.perm(l); for (let t = 0; t < 2048; t += 2) count.set(p[t], (count.get(p[t]) || 0) + 1); }
+    const here = [...count.entries()].sort((a, b) => b[1] - a[1]).map(x => x[0]);
+    const named = Object.keys(DSMaps.BEH[m.kind]).map(Number).filter(b => !count.has(b)).sort((a, b) => a - b);
+    const item = b => h('button', { class: 'mp-beh' + (b === S.beh ? ' on' : ''), onclick: () => { S.beh = b; cards(); } },
+      h('i', { style: { background: GC[DSMaps.behGroup(m.kind, b)] } }), h('span', {}, txt(DSMaps.behName(m.kind, b))),
+      h('small', {}, txt((count.has(b) ? count.get(b) + ' · ' : '') + b.toString(16).toUpperCase().padStart(2, '0'))));
+    return Workbench.card('Ground types', txt(DSMaps.behName(m.kind, S.beh)),
+      h('div', { class: 'mp-scroll mp-behs' }, h('div', { class: 'mp-cap' }, T('On this map')), ...here.map(item), h('div', { class: 'mp-cap' }, T('More')), ...named.map(item)),
+      h('div', { class: 'wb-hint' }, T('Choose a type and drag on the map. A right click reads a tile. Blocked or open stays as it was: that is Collision.')));
+  }
+  function eventsCard(m) {
+    const hd = m.header(S.sel);
+    if (hd.events >= m.eventCount) return Workbench.card('People & doors', '', h('div', { class: 'wb-hint' }, T('This map has no events file.')));
+    const E = m.events(hd.events), users = m.eventUsers(hd.events).filter(i => i !== S.sel);
+    const list = h('div', { class: 'mp-scroll mp-evs' });
+    for (const k of ORDER) E[k].forEach((e, n) => list.append(h('button', { class: 'mp-ev' + (S.ev && S.ev.k === k && S.ev.i === n ? ' on' : '') + (S.hide[k] ? ' off' : ''), onclick: () => { S.ev = { k, i: n }; centreOn(e.x, e.z); cards(); draw(); } },
+      h('i', { class: 'k-' + k, style: { background: EVC[k] } }), h('span', {}, h('bdi', { dir: 'auto' }, txt(evName(m, k, e)))), h('small', {}, txt(e.x + ', ' + e.z)))));
+    return Workbench.card('People & doors', T(TOOL_NOTE.events),
+      h('div', { class: 'mp-kinds' }, ...ORDER.map(k => h('button', { class: S.hide[k] ? 'off' : 'on', title: S.hide[k] ? T('Show them') : T('Hide them'), onclick: () => { S.hide[k] = !S.hide[k]; if (S.ev && S.ev.k === k) S.ev = null; cards(); draw(); } },
+        h('i', { style: { background: EVC[k] } }), txt(E[k].length + ' '), T(EVN[k][E[k].length === 1 ? 0 : 1].toLowerCase())))),
+      users.length ? h('div', { class: 'wb-hint warn' }, ico(IC.warn), txt(' '), Tf('These are also the people and doors of {maps}: a change here is a change there.', { maps: users.map(i => label(m, i)).join(', ') })) : null,
+      E.obj.length + E.warp.length + E.bg.length + E.trig.length ? list : h('div', { class: 'wb-hint' }, T('Nobody and nothing here.')),
+      h('div', { class: 'wb-hint' }, T('Click one to see what it is, drag it to move it. Adding and removing them comes in a later version.')));
+  }
+  function centreOn(gx, gz) {
+    const v = view(), A = W.A, bw = W.box.clientWidth, bh = W.box.clientHeight, x = v.x + (gx - A.x0 * 32 + .5) * v.z, y = v.y + (gz - A.y0 * 32 + .5) * v.z;
+    if (x < 40 || y < 40 || x > bw - 40 || y > bh - 40) { v.x += bw / 2 - x; v.y += bh / 2 - y; S.views[S.sel] = v; }
+  }
+  const sel = (opts, v, onset, k) => {
+    const s = h('select', { 'data-k': k, dir: 'ltr', onchange: () => onset(+s.value) });
+    let has = false;
+    for (const [val, l] of opts) { s.append(h('option', { value: val }, txt(l))); if (val === v) has = true; }
+    if (!has) s.append(h('option', { value: v }, txt('#' + v)));
+    s.value = v; return s;
+  };
+  function evCard(m) {
+    const hd = m.header(S.sel), E = m.events(hd.events), { k, i } = S.ev, e = E[k] && E[k][i];
+    if (!e) { S.ev = null; return null; }
+    const set = (f, what) => v => setEv(k, i, { [f]: v }, T(EVN[k][0]).toLowerCase() + ' ' + (i + 1) + ': ' + T(what));
+    const num = (f, what, min, max) => DS.num(e[f], min, max, set(f, what), 'ev-' + f);
+    const rows = [];
+    if (k === 'obj') {
+      const nm = DSMapSprites[m.kind][e.gfx] || 'Sprite ' + e.gfx;
+      const btn = h('button', { class: 'mp-pickbtn', 'data-k': 'ev-gfx', onclick: () => Board.menu(btn, Object.entries(DSMapSprites[m.kind]).map(([id, n]) => ({ label: n, game: true, end: id, on: +id === e.gfx, find: n + ' ' + id, go: () => set('gfx', 'sprite')(+id) })), { find: true }) },
+        h('bdi', { dir: 'auto' }, txt(nm)), h('small', {}, txt('#' + e.gfx)));
+      rows.push(row('Sprite', btn),
+        row('Moves', m.kind === 'pt' ? sel(Array.from({ length: 55 }, (_, n) => [n, DSMaps.moveName('pt', n)]), e.move, set('move', 'movement'), 'ev-move') : num('move', 'movement', 0, 65535)),
+        row('Faces', sel(DSMaps.DIRS.map((d, n) => [n, T(d)]), e.dir, set('dir', 'direction'), 'ev-dir')),
+        row('Script', num('script', 'script', 0, 65535)),
+        row('Hidden by flag', num('flag', 'flag', 0, 65535)),
+        row('Trainer sight', num('trainer', 'trainer', 0, 65535)),
+        row('Walks within', num('rx', 'range', -32768, 32767), txt('×'), num('rz', 'range', -32768, 32767)));
+    } else if (k === 'warp') {
+      const to = m.header(e.header);
+      const btn = h('button', { class: 'mp-pickbtn', 'data-k': 'ev-header', onclick: () => Board.menu(btn, m.headers().map(h0 => ({ label: m.placeName(h0.i), game: true, end: h0.id, on: h0.i === e.header, find: m.placeName(h0.i) + ' ' + h0.id + ' ' + h0.i, go: () => set('header', 'where it leads')(h0.i) })), { find: true }) },
+        h('bdi', { dir: 'auto' }, txt(to ? m.placeName(e.header) : '#' + e.header)), h('small', {}, txt(to ? to.id : '')));
+      rows.push(row('Leads to', btn), row('Arrives at door', num('anchor', 'door it arrives at', 0, 65535)));
+      if (to) rows.push(h('button', { class: 'fr-btn mp-go', onclick: () => openBench(e.header) }, ico(IC.door), Tf('Open {map}', { map: label(m, e.header) })));
+    } else if (k === 'bg') {
+      rows.push(row('Kind', sel(DSMaps.BGTYPE.map((t, n) => [n, T(t)]), e.type, set('type', 'kind'), 'ev-type')), row('Script', num('script', 'script', 0, 65535)));
+    } else {
+      rows.push(row('Script', num('script', 'script', 0, 65535)), row('Size', num('w', 'width', 1, 255), txt('×'), num('l', 'length', 1, 255)),
+        row('When variable', num('var', 'variable', 0, 65535)), row('is', num('value', 'value', 0, 65535)));
+    }
+    const moveTo = f => v => { const x = f === 'x' ? v : e.x, z = f === 'z' ? v : e.z; setEv(k, i, { [f]: v }, Tf('moved {what} to {x}, {z}', { what: T(EVN[k][0]).toLowerCase() + ' ' + (i + 1), x, z })); };
+    rows.push(row('Tile', DS.num(e.x, -32768, 65535, moveTo('x'), 'ev-x'), txt(','), DS.num(e.z, -32768, 65535, moveTo('z'), 'ev-z')));
+    return Workbench.card(EVN[k][0] + ' ' + (i + 1), txt(k === 'obj' ? 'id ' + e.id : ''), ...rows);
+  }
+  function headerCard(m) {
+    const i = S.sel, hd = m.header(i), ro = !m.writable;
+    const set = (f, what) => v => { DS.step(label(m, i) + ': ' + T(what), () => m.setHeader(i, f, v)); benchUpdate(); };
+    const lock = el => { if (ro) el.disabled = true; return el; };
+    const places = m.places(), W8 = DSMaps.WEATHER[m.kind];
+    const rows = [
+      row('Place name', lock(sel(places.map((n, k) => [k, n || '#' + k]), hd.loc, set('loc', 'place name'), 'hd-loc'))),
+      row('Music by day', lock(DS.num(hd.musicDay, 0, 65535, set('musicDay', 'music by day'), 'hd-md'))),
+      row('Music by night', lock(DS.num(hd.musicNight, 0, 65535, set('musicNight', 'music by night'), 'hd-mn'))),
+      row('Weather', lock(sel(Object.entries(W8).map(([v, n]) => [+v, T(n)]), hd.weather, set('weather', 'weather'), 'hd-w'))),
+      row('Wild Pokémon', lock(DS.num(hd.wild, -1, DS.g.encCount - 1, set('wild', 'wild area'), 'hd-wild')),
+        hd.wild >= 0 ? h('button', { class: 'mp-link', title: T('Open this area in Wild Pokémon'), onclick: () => DS.open('wild', hd.wild) }, ico(IC.go)) : null),
+      row('Kind of map', lock(sel(DSMaps.MAPTYPE[m.kind].map((n, k) => [k, T(n)]), hd.mapType, set('mapType', 'kind of map'), 'hd-type'))),
+    ];
+    if (m.kind === 'pt') {
+      const flag = (bit, name) => h('label', { class: 'ds-sw' }, lock(h('input', { type: 'checkbox', checked: !!(hd.flags & bit), onchange: ev => set('flags', name)(ev.target.checked ? hd.flags | bit : hd.flags & ~bit) })), T(name));
+      rows.push(row('Camera', lock(sel(DSMaps.CAMERA.map((n, k) => [k, T(n)]), hd.camera, set('camera', 'camera'), 'hd-cam'))),
+        row('Battle background', lock(DS.num(hd.battleBG, 0, 31, v => set('flags', 'battle background')((hd.flags & ~(0x1F << 7)) | (v << 7)), 'hd-bbg'))),
+        h('div', { class: 'mp-flags' }, flag(1 << 12, 'Bike'), flag(1 << 13, 'Running'), flag(1 << 14, 'Escape Rope'), flag(1 << 15, 'Fly')));
+    }
+    const kv = (a, b) => h('div', { class: 'mp-kv' }, h('span', {}, T(a)), h('b', {}, txt(b)));
+    return Workbench.card('Map header', txt(hd.id + ' · #' + i),
+      ro ? h('div', { class: 'wb-hint warn' }, ico(IC.warn), txt(' '), T('HeartGold and SoulSilver keep their game code packed, and the map headers are in it: here they can only be read. Collision, ground types, people and doors are written.')) : null,
+      ...rows,
+      h('div', { class: 'mp-cap' }, T('Where its parts are')),
+      kv('Matrix', '#' + hd.matrix + (W.A.mx ? ' · ' + W.A.mx.w + ' × ' + W.A.mx.h : '')), kv('Events file', '#' + hd.events), kv('Scripts', '#' + hd.script),
+      kv('Level scripts', '#' + hd.levelScript), kv('Text', '#' + hd.text), kv('Area (buildings, light)', '#' + hd.area));
+  }
+  function mapCard(m) {
+    const i = S.sel, hd = m.header(i), A = W.A, users = m.landUsers(), warns = [];
+    if (!A.empty) {
+      const lands = [...new Set([...A.own].map(c => A.mx.land[c]))];
+      for (const l of lands) {
+        const others = [...(users.get(l) || [])].filter(x => x !== i);
+        if (others.length) warns.push(h('div', { class: 'wb-hint warn' }, ico(IC.warn), txt(' '), Tf('Chunk {n} is also part of {maps}: what you paint shows there too.', { n: l, maps: others.slice(0, 3).map(x => label(m, x)).join(', ') + (others.length > 3 ? ' ' + Tf('and {n} more', { n: others.length - 3 }) : '') })));
+      }
+    }
+    const doors = hd.events < m.eventCount ? [...new Set(m.events(hd.events).warp.map(w => w.header))].filter(x => m.header(x)) : [];
+    return Workbench.card('This map', txt(hd.id + ' · #' + i),
+      h('div', { class: 'mp-name' }, h('bdi', { dir: 'auto' }, txt(m.placeName(i)))),
+      ...warns,
+      doors.length ? h('div', { class: 'mp-cap' }, T('Its doors lead to')) : null,
+      doors.length ? h('div', { class: 'mp-inside' }, ...doors.map(x => h('button', { class: 'mp-chip', title: label(m, x), onclick: () => openBench(x) }, ico(IC.door), h('bdi', { dir: 'auto' }, txt(m.placeName(x) === m.placeName(i) ? m.header(x).id : m.placeName(x)))))) : null,
+      hd.matrix === 0 && m.cells(i).length ? h('button', { class: 'fr-btn mp-go', onclick: () => { S.center = i; Workbench.close(); } }, T('Show it on the region')) : null);
+  }
+
+  // ---------- the place ----------
+  function screen(root) {
+    if (S.g !== DS.g) reset();
+    if (benchOn()) { benchUpdate(); return; }
+    let m;
+    try { m = M(); } catch (e) { root.append(h('div', { class: 'panel err' }, T(e.message))); return; }
+    if (DS.sel.maps != null && S.sel == null) S.sel = DS.sel.maps;
+    drawRegion(root);
+  }
+  return { screen, openBench, pickMap, close: () => { if (W) { Workbench.close(true); leftBench(); } }, get open() { return benchOn(); } };
+})();
+
+DS.screens.maps = function (root) { DSMapsUI.screen(root); };
+// another place closes the editor (the workbench is not in #main); Search finds maps by name and code
+(() => {
+  const show0 = DS.show;
+  DS.show = function (tab) { if (tab !== 'maps') DSMapsUI.close(); return show0.call(this, tab); };
+  const search0 = DS.searchAll;
+  DS.searchAll = function (q) {
+    const res = search0.call(this, q), ql = q.trim().toLowerCase();
+    if (!ql || !this.g) return res;
+    let m; try { m = DSMaps.of(this.g); } catch (e) { return res; }
+    const first = [], more = [], seen = new Set();
+    for (const hd of m.headers()) {
+      const nm = m.placeName(hd.i), e = { tab: 'maps', title: nm + ' · ' + hd.id, sub: '#' + hd.i + ' · ' + T('Map'), go: () => { this.show('maps'); DSMapsUI.pickMap(hd.i); } };
+      if (hd.id.toLowerCase() === ql) first.push(e);
+      else if (hd.matrix === 0 && !seen.has(nm) && nm.toLowerCase().includes(ql) && m.cells(hd.i).length) { seen.add(nm); e.title = nm; more.push(e); }
+    }
+    return [...first, ...res, ...more].slice(0, 60);
+  };
+})();

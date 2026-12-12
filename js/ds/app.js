@@ -197,7 +197,7 @@ DS.screens.start = function (root) {
   const card = (ic, title, text, onclick, primary) => h('button', { class: 'homecard' + (primary ? ' primary' : ''), onclick }, h('span', { class: 'hc-icon' }, Frame.icon(ic)), h('b', {}, title), h('span', { class: 'muted' }, text));
   const wrap = h('div', { class: 'st0' },
     h('div', { class: 'panel home-hero' }, h('h2', {}, h('img', { src: 'ember/icon.png', alt: '' }), 'Ember Studio DS', h('span', { class: 'ds-tag' }, T('Preview'))),
-      h('p', { class: 'muted' }, T('Edit the Pokémon, moves, trainers, wild Pokémon and all the text of Pokémon Platinum, HeartGold and SoulSilver.'))),
+      h('p', { class: 'muted' }, T('Edit the maps, Pokémon, moves, trainers, wild Pokémon and all the text of Pokémon Platinum, HeartGold and SoulSilver.'))),
     h('div', { class: 'homecards' },
       card('open', 'Open a DS game', T('Platinum, HeartGold or SoulSilver (US). Your file stays as it is: you download a new .nds when you want.'), () => this.open(), true)));
   if (Host.ok) {
@@ -209,7 +209,7 @@ DS.screens.start = function (root) {
     h('div', { class: 'panel ds-note' }, h('h3', {}, T('A preview')),
       h('p', {}, T('The games this version writes are checked byte by byte: everything you did not change stays exactly the same. Platinum and HeartGold games it wrote were played in melonDS. Keep a copy of your ROM and test your game before you share it.'))),
     h('div', { class: 'panel' }, h('h3', {}, T('Not in this version yet')),
-      h('p', { class: 'muted' }, T('Maps, scripts, pictures, music, the starters (they live in the game code), and Hebrew inside the game.'))));
+      h('p', { class: 'muted' }, T('Scripts, music, the starters (they live in the game code), and Hebrew inside the game.'))));
   root.append(wrap);
 };
 
@@ -217,6 +217,7 @@ DS.screens.start = function (root) {
 DS.screens.home = function (root) {
   const g = this.g, places = g.areaNames();
   const DESC = {
+    maps: () => { try { return Tf('{n} maps: walls, ground, people, doors and signs', { n: DSMaps.of(g).count }); } catch (e) { return T('The maps of the game'); } },
     wild: () => Tf('{n} areas: grass, water and fishing', { n: g.encCount }) + (places ? '' : ' · ' + T('by number')),
     text: () => Tf('{n} text files: every line the game says', { n: g.banksCount }),
     pokemon: () => Tf('{n} Pokémon: stats, evolutions and the moves they learn', { n: this.monIds().length }),
@@ -229,7 +230,7 @@ DS.screens.home = function (root) {
       h('span', {}, h('b', {}, T(DSFrame.PLACE[k])), h('small', {}, (DESC[k] || this.placeDesc[k])())), Frame.icon('chev'))));
   const grid = h('div', { class: 'gb ds-gb' }, h('div', { class: 'gb-hint' }, T('This is the whole game. Click a place to open it.')), ...DSFrame.AREAS.map(area));
   const info = h('div', { class: 'gb-legend ds-info' },
-    h('b', {}, D(g.name)), D(' · ' + g.code + ' · '), T('Not in this version yet') + ': ', T('maps, scripts, pictures, music'));
+    h('b', {}, D(g.name)), D(' · ' + g.code + ' · '), T('Not in this version yet') + ': ', T('scripts, music'));
   root.append(h('div', { class: 'gb-wrap' }, grid, info));
 };
 

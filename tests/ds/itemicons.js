@@ -67,6 +67,8 @@ for (const file of process.argv.slice(2)) {
     I.iconWrite(g3, tm, t0.px, pal, true);
     check(I.palOf(g3, tm) === n3 && I.iconOf(g3, tm) === tmU.pic, 'TM01 as its own: a palette of its own, its picture as it was');
     check(tmU.palUsers.slice(1).every(k => same(I.icon(g3, k).raw, t0.raw)), 'the other TMs keep their colours');
+    const tp0 = I.typePalettes(g), tp3 = I.typePalettes(g3);
+    check([...tp0.keys()].every(t => tp0.get(t) === tp3.get(t)), 'the type palettes (a TM\'s disc colour) are as they were: its own copy is not one of them');
     // the built ROM carries the archive with the new file
     const built = new NDS.Image(img3.build().u8);
     check(NDS.NARC.parse(built.file(narcId)).files.length === n3 + 1, 'the built ROM has the new palette file');

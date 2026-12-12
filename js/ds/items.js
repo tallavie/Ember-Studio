@@ -175,10 +175,13 @@
   // the item map is in its game code), or "Save for all" changes it for every item that uses it (HeartGold and
   // SoulSilver: the only way, their game code is packed). One History step.
   let iconOpen = true;
+  // an unsaved drawing stays when the card is drawn again (another field changed, Undo of something else): per game, per item
+  const drafts = new WeakMap(), draftsOf = g => { let m = drafts.get(g); if (!m) drafts.set(g, m = new Map()); return m; };
   function iconSection(ds, g, cur, L) {
     const ic = I.icon(g, cur);
     if (!ic) return h('p', { class: 'muted' }, T('This item has no icon.'));
-    const ed = PixelEditor({ w: 32, h: 32, px: ic.px.slice(), pal: ic.raw.slice(), zoom: 10, transparent: true, name: 'item_' + cur });
+    const dr = draftsOf(g).get(cur);
+    const ed = PixelEditor({ w: 32, h: 32, px: (dr ? dr.px : ic.px).slice(), pal: (dr ? dr.pal : ic.raw).slice(), zoom: 10, transparent: true, name: 'item_' + cur });
     const U = I.iconUsers(g, cur), nm = k => I.name(g, k), can = g.arm9Writable;
     const list = ks => names(g, ks, 4);
     // what the change in the editor would also change, and the buttons that fit it
@@ -186,10 +189,12 @@
     const save = own => {
       const d = I.iconDiff(g, cur, ed.px, ed.pal);
       if (!d.dots && !d.colours) { toast(T('Nothing to save: the icon is as the game has it')); return; }
-      ds.step(L + ': ' + T(own ? 'icon (its own copy)' : 'icon'), () => I.iconWrite(g, cur, ed.px, ed.pal, own), true);
+      const px = ed.px.slice(), pal = ed.pal.slice(); draftsOf(g).delete(cur);
+      ds.step(L + ': ' + T(own ? 'icon (its own copy)' : 'icon'), () => I.iconWrite(g, cur, px, pal, own), true);
     };
     const refresh = () => {
       const d = I.iconDiff(g, cur, ed.px, ed.pal);
+      if (d.dots || d.colours) draftsOf(g).set(cur, { px: ed.px.slice(), pal: ed.pal.slice() }); else draftsOf(g).delete(cur);
       const others = [...new Set([...(d.dots ? U.picUsers : []), ...(d.colours ? U.palUsers : [])])].filter(k => k !== cur);
       acts.replaceChildren();
       if (!others.length) acts.append(h('button', { class: 'primary', disabled: !(d.dots || d.colours) || null, onclick: () => save(false) }, T('Save icon')));

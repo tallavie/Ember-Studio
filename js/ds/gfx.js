@@ -16,8 +16,10 @@
 //                    of -1 ends, -2 or less goes back to step (-frame - 2) until it was reached "ticks" times. A tick
 //                    is 1/30 s. The preview plays the frame changes and the x shifts (not "move": another animation the game
 //                    picks by that number).
-//   trainer classes  Platinum poketool/trgra/trfgra.narc, HGSS a/0/5/8: 5 files a class; the battle picture is file 4
-//                    (160x80 in rows, the left 80x80 is used) with the palette of file 1.
+//   trainer classes  Platinum poketool/trgra/trfgra.narc, HGSS a/0/5/8: 5 files a class; the picture shown is file 4,
+//                    the flat "scan" picture (160x80 in rows, the left 80x80 is used), with the palette of file 1.
+//                    The battle itself builds the trainer from file 0's tiles with the cells and animation of files
+//                    2 and 3, so the pose there can differ (seen in melonDS: Platinum's Barry, class 63).
 //   The pixels of battle and trainer pictures are scrambled: each 16-bit word is XORed with a number that changes
 //   word by word (x = x * 0x41C64E6D + 0x6073). Forward ('f'): it starts from the first word and walks to the end
 //   (Pokémon of the three games, Platinum's trainers). Backward ('b'): from the last word to the first (trainers of
@@ -26,7 +28,7 @@
 // Use (the trainers screen and others):
 //   DSGfx.iconCanvas(species, 32, form)       a menu icon (32x32), as a <canvas>; form 0 or one without an icon of
 //                                             its own shows the species' icon
-//   DSGfx.trainerCanvas(trainerClass, 80)     a trainer class's battle picture (80x80)
+//   DSGfx.trainerCanvas(trainerClass, 80)     a trainer class's picture (80x80, the scan picture)
 //   DSGfx.monCanvas(species, { back, shiny, female, size })
 // They draw from the game open in DS (DS.g). A picture that cannot be read gives an empty canvas, never an error.
 //   DSGfx.trainerPic(g, cls), DSGfx.monIcon(g, species, form), DSGfx.monPic(g, species, form)

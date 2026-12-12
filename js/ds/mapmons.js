@@ -16,7 +16,7 @@
 //     1F 00 flag        ClearFlag
 //     EB 00             Platinum BlackOutFromBattle; HGSS DB 00 WhiteOut
 //     61 00 02 00       ReleaseAll, End
-//   Sprites: Platinum has an overworld picture for 37 Pokémon (no table: the list below, from the decomp's
+//   Sprites: Platinum has an overworld picture for 36 Pokémon (no table: the list below, from the decomp's
 //   object_events_gfx); HeartGold / SoulSilver have every species (the following Pokémon, DSGfx.followerId).
 'use strict';
 

@@ -215,7 +215,7 @@
     const save = own => {
       const d = I.iconDiff(g, cur, ed.px, ed.pal);
       if (!d.dots && !d.colours) { toast(T('Nothing to save: the icon is as the game has it')); return; }
-      const px = ed.px.slice(), pal = ed.pal.slice(); draftsOf(g).delete(cur);
+      const px = ed.px.slice(), pal = ed.pal.slice();   // the draft goes once the card is drawn again with it saved
       ds.step(L + ': ' + T(own ? 'icon (its own copy)' : 'icon'), () => I.iconWrite(g, cur, px, pal, own), true);
     };
     const refresh = () => {

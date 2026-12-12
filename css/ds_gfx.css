@@ -40,3 +40,10 @@
 
 /* a Pokémon's animation plays in the card's picture box; a click plays it again */
 .ds-mpic canvas.ds-anim { cursor: pointer; }
+
+/* the Family board (js/ds/monboard.js): HGSS's six pictures (with the follower) in the width of 0.7's five */
+.bd-pics.ds-six { gap: 6px; }
+.bd-pics.ds-six .bd-pic { width: 58px; }
+.bd-pics.ds-six .bd-pic .bx { width: 58px; height: 58px; }
+/* the callout of all Pokémon: the qualifier of a level evolution (Atk > Def, ♂, …) */
+.bd-aca small { font-weight: 400; opacity: .8; }

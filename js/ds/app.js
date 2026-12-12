@@ -250,7 +250,7 @@ DS.screens.pokemon = function (root) {
       count: (n, all) => Tf('{n} of {all} Pokémon', { n, all }),
       cols: [
         { k: 'ic', name: '', head: '', w: 44, cls: 'ic', nosort: true, get: () => '', cell: i => DSGfx.iconCanvas(i, 32) },
-        { k: 'no', name: '#', w: 52, cls: 'no', get: i => i },
+        { k: 'no', name: '#', w: 52, cls: 'no', get: i => i, cell: i => document.createTextNode(String(i).padStart(3, '0')) },   // 001, as 0.7
         { k: 'name', name: 'Name', w: 136, get: nm, cell: i => DataTable.nameLink(nm(i), () => this.open('pokemon', i)) },
         { k: 'types', name: 'Types', w: 150, get: i => g.types[m(i).type1], sortv: i => m(i).type1 * 32 + m(i).type2, cell: i => this.types(m(i).type1, m(i).type2) },
         stat('hp', 'HP', 56), stat('atk', 'Attack', 64), stat('def', 'Defense', 70), stat('spe', 'Speed', 62), stat('spa', 'Sp. Atk', 66), stat('spd', 'Sp. Def', 66),

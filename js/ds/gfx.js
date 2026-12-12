@@ -582,7 +582,7 @@ const DSGfx = (() => {
 
   return { GAMES, SPECIES, ICON0, FORM_ICONS, FORM_ICONS_HGSS, ncgr, nclr, rgba, unscramble, pixels, blz, arm9, narc, mon, animation, animFrames, hasFemale, icon, iconNumber, iconPals, findIconPals, trainer, trainerCount,
     overlay, owTable, overworld, overworldInfo, overworldIds, followTables, followerId, followerHasFemale,
-    toRGBA, canvas, monCanvas, iconCanvas, trainerCanvas, trainerPic, monIcon, monPic, overworldPic, owCanvas, savePNG, monHead, view };
+    toRGBA, canvas, player, monCanvas, iconCanvas, trainerCanvas, trainerPic, monIcon, monPic, overworldPic, owCanvas, savePNG, monHead, view };
 })();
 
 if (typeof module !== 'undefined') module.exports = DSGfx;

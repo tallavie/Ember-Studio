@@ -179,3 +179,17 @@ body.fr-with-side .mp-this { inset-inline-end: calc(var(--side-room) + 16px); }
 .mp-lib-row canvas, .mp-lib-pic { width: 24px; height: 24px; flex: none; image-rendering: pixelated; }
 .mp-lib-row bdi { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mp-lib-row small { color: var(--ink3); flex: none; }
+
+/* where the chosen map meets its neighbours (0.7's Connections) */
+.mp-seam { pointer-events: none; box-shadow: 0 0 0 calc(2px * var(--inv, 1)) #4FC3F7; }
+.mp-seam.hot { box-shadow: 0 0 0 calc(4px * var(--inv, 1)) #4FC3F7; }
+.mp-seam-tag { pointer-events: none; transform: translate(-50%, -50%) scale(var(--inv, 1)); white-space: nowrap; font-size: 11px; font-weight: 600; color: #0B1A22;
+  background: #4FC3F7; border-radius: 5px; padding: 1px 6px; }
+.mp-seam-tag small { opacity: .7; font-weight: 500; }
+.mp-seam-tag.hot { outline: 2px solid #fff; }
+.mp-joins { display: flex; flex-direction: column; gap: 2px; }
+.mp-join { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 8px; border: 0; border-radius: 7px; background: var(--well); color: var(--ink); font: inherit; font-size: 12.5px; text-align: start; cursor: pointer; }
+.mp-join:hover { background: var(--hover, rgba(255,255,255,.07)); }
+.mp-join bdi { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mp-join-dir { color: #4FC3F7; font-size: 11.5px; flex: none; min-width: 38px; }
+.mp-join small { color: var(--ink3); flex: none; }

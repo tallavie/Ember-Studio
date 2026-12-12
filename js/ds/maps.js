@@ -257,6 +257,12 @@ const DSMapsUI = (() => {
     for (const [nm, g] of by) B.put(h('div', { class: 'mp-lbl' + (g.town ? ' town' : '') }, h('bdi', { dir: 'auto' }, txt(nm))), g.x / g.n * SC, g.z / g.n * SC);
     // the chosen map
     for (const c of m.cells(rs)) B.put(h('div', { class: 'mp-cell', style: { width: 32 * SC + 'px', height: 32 * SC + 'px' } }), (c % mx.w) * 32 * SC, ((c / mx.w) | 0) * 32 * SC);
+    // where it meets its neighbours (0.7's Connections): each seam drawn, the neighbour's name at its middle
+    for (const [o, s] of seamsOf(m, rs)) {
+      for (const [x0, z0, x1, z1] of s.edges) B.put(h('div', { class: 'mp-seam', 'data-to': o, style: { width: Math.max(x1 - x0, 0) * SC + 'px', height: Math.max(z1 - z0, 0) * SC + 'px' } }), x0 * SC, z0 * SC);
+      const mid = s.edges.reduce((a, [x0, z0, x1, z1]) => [a[0] + (x0 + x1) / 2, a[1] + (z0 + z1) / 2], [0, 0]).map(v => v / s.edges.length * SC);
+      B.put(h('div', { class: 'mp-seam-tag', 'data-to': o }, h('bdi', { dir: 'auto' }, txt(m.placeName(o))), h('small', {}, txt(' ' + m.header(o).id))), mid[0], mid[1]);
+    }
     host.append(thisCard(m, rs), legend(m, R, RG));
     B.view.append(Board.ladder([
       { name: 'Game', go: () => DS.show('home') },
@@ -337,6 +343,15 @@ const DSMapsUI = (() => {
       kv('Music', txt(hd.musicDay === hd.musicNight ? '#' + hd.musicDay : '#' + hd.musicDay + ' / #' + hd.musicNight)),
       kv('Wild Pokémon', hd.wild < 0 ? T('none') : h('button', { class: 'mp-link', onclick: () => DS.open('wild', hd.wild) }, txt(T('area') + ' #' + hd.wild), ico(IC.go))),
       kv('Chunks', txt(m.cells(i).length || T('none of its own'))));
+    const seams = [...seamsOf(m, i)];
+    if (seams.length) {
+      card.append(h('div', { class: 'mp-cap' }, T('Joined to'), h('small', {}, txt(seams.length))));
+      const glow = (o, on) => document.querySelectorAll('.mp-seam[data-to="' + o + '"], .mp-seam-tag[data-to="' + o + '"]').forEach(el => el.classList.toggle('hot', on));
+      card.append(h('div', { class: 'mp-joins' }, ...seams.map(([o, s]) => h('button', { class: 'mp-join', type: 'button', title: T('Pick it on the region'),
+        onmouseenter: () => glow(o, true), onmouseleave: () => glow(o, false), onclick: () => { S.sel = o; DS.sel.maps = o; DS.show('maps'); } },
+        h('span', { class: 'mp-join-dir' }, txt([...s.dirs].map(d => T(d)).join(' · '))), h('bdi', { dir: 'auto' }, txt(m.placeName(o))),
+        h('small', {}, txt(s.edges.length === 1 ? T('1 cell') : Tf('{n} cells', { n: s.edges.length })))))));
+    }
     if (inside.length) {
       card.append(h('div', { class: 'mp-cap' }, T('Inside'), h('small', {}, txt(inside.length))));
       const box = h('div', { class: 'mp-inside' }, ...inside.slice(0, 16).map(h0 => h('button', { class: 'mp-chip', title: T('Open the map'), onclick: () => goMap(h0.i) }, ico(IC.door), txt(h0.id))));
@@ -1412,6 +1427,25 @@ const DSMapsUI = (() => {
     return node;
   }
   // Map: the name it shows, the maps joined to it, music, weather, wild area; the header itself is edited in the editor
+  // where map i meets its neighbours on the region (matrix 0): neighbour -> { dirs, edges: [[x0, z0, x1, z1] in tiles] };
+  // the filler between places (map 0) and cells with nothing are no neighbour
+  function seamsOf(m, i) {
+    const hd = m.header(i), out = new Map(); if (!hd || hd.matrix !== 0) return out;
+    const mx = m.matrix(0); if (!mx.headers) return out;
+    const D = [[0, -1, 'north'], [0, 1, 'south'], [-1, 0, 'west'], [1, 0, 'east']];
+    for (const c of m.cells(i)) {
+      const cx = c % mx.w, cz = (c / mx.w) | 0;
+      for (const [dx, dz, nm] of D) {
+        const x = cx + dx, z = cz + dz; if (x < 0 || z < 0 || x >= mx.w || z >= mx.h) continue;
+        const o = mx.headers[z * mx.w + x]; if (mx.land[z * mx.w + x] === 0xFFFF || o === i || !o || !m.header(o)) continue;
+        let s = out.get(o); if (!s) out.set(o, s = { dirs: new Set(), edges: [] });
+        s.dirs.add(nm);
+        const X = cx * 32, Z = cz * 32;
+        s.edges.push(nm === 'north' ? [X, Z, X + 32, Z] : nm === 'south' ? [X, Z + 32, X + 32, Z + 32] : nm === 'west' ? [X, Z, X, Z + 32] : [X + 32, Z, X + 32, Z + 32]);
+      }
+    }
+    return out;
+  }
   function joinsOf(m, i) {
     const hd = m.header(i); if (hd.matrix !== 0) return [];
     const mx = m.matrix(0), out = new Map(), D = [[0, -1, 'north'], [0, 1, 'south'], [-1, 0, 'west'], [1, 0, 'east']];

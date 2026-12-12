@@ -188,6 +188,12 @@ for (const f of process.argv.slice(2)) {
   check(!badTr.length, 'trainer pictures that do not read: ' + badTr.slice(0, 8).join(', '));
   check(DSGfx.trainer(g, nTr) === null, 'no trainer picture past the last class');
 
+  // ---- the type and move-kind icons (32x16): all read, painted, each its own picture; read once
+  const marks = [...Array(18).keys()].map(t => DSGfx.typeIcon(g, t)).concat([0, 1, 2].map(c => DSGfx.kindIcon(g, c)));
+  check(marks.every(p => p && p.w === 32 && p.h === 16 && painted(p) > 150), 'type and kind icons that do not read: ' + marks.map((p, i) => p && painted(p) > 150 ? '' : i).filter(String).join(', '));
+  check(new Set(marks.map(p => p && p.px.join(''))).size === marks.length, 'every type and kind icon is a picture of its own');
+  check(DSGfx.typeIcon(g, 10) === marks[10] && DSGfx.typeIcon(g, 18) === null, 'an icon is read once; no icon past Dark');
+
   // ---- overworld sprites (with nitro.js): the game's sprite table, every sprite's frames, the following Pokémon
   if (global.Nitro) {
     const t = DSGfx.owTable(g), ids = DSGfx.overworldIds(g);

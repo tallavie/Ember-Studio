@@ -47,3 +47,8 @@
 .bd-pics.ds-six .bd-pic .bx { width: 58px; height: 58px; }
 /* the callout of all Pokémon: the qualifier of a level evolution (Atk > Def, ♂, …) */
 .bd-aca small { font-weight: 400; opacity: .8; }
+
+/* the game's move-kind icon (32x16) before the kind's name: the Moves table and the move card */
+.ds-kind { display: inline-flex; align-items: center; gap: 6px; }
+canvas.ds-mark { width: 32px; height: 16px; vertical-align: middle; }
+canvas.ds-mark.none { display: none; }

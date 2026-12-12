@@ -161,7 +161,9 @@ const DSTrBoard = (() => {
   const spriteName = sprite => { const g = G(), S = typeof DSMapSprites !== 'undefined' ? DSMapSprites : null, t = S && S[g.key === 'pt' ? 'pt' : 'hgss']; return (t && t[sprite]) || ''; };
   // ds-map's map bench (js/ds/maps.js), when it is in the page: a place opens there
   const mapBench = () => typeof DSMapsUI !== 'undefined' && typeof DSMapsUI.openBench === 'function';
-  function openMap(a) { Board.closeMenu(); DS.show('maps'); DSMapsUI.openBench(a.map); }
+  // opens ds-map's bench on that map; for a person, { obj } asks it to pick them (their index in the map's people), which
+  // the bench does once it takes the option: until then it just opens the map
+  function openMap(a) { Board.closeMenu(); DS.show('maps'); DSMapsUI.openBench(a.map, a.kind === 'person' ? { obj: a.obj } : {}); }
 
   // the item's icon from the ROM (ds-items' DSItems.iconCanvas), when that file is in the page
   const itIcon = v => { if (!v || typeof DSItems === 'undefined' || typeof DSItems.iconCanvas !== 'function') return ''; try { return DSItems.iconCanvas(G(), v) || ''; } catch (e) { return ''; } };

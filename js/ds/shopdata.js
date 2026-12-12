@@ -18,7 +18,7 @@
 const DSShops = (() => {
   const N = typeof NDS !== 'undefined' ? NDS : require('./nds.js');
   const { u16, u32 } = N;
-  const BASE = 0x02000000, COMMON = 19, HIDDEN = 7, SCRIPTS = { pt: 'fielddata/script/scr_seq.narc' };
+  const BASE = 0x02000000, COMMON = 19, HIDDEN = 7, SCRIPTS = { pt: 'fielddata/script/scr_seq.narc', hg: 'a/0/1/2', ss: 'a/0/1/2' };
   // the common mart's tiers: the badges a player needs (the game's own table: 0 badges = 1, 1-2 = 2, 3-4 = 3, 5-6 = 4,
   // 7 = 5, 8 = 6); a tier over 6 is never reached: the item is not on the shelf (HIDDEN)
   const TIERS = [[1, 0], [2, 1], [3, 3], [4, 5], [5, 7], [6, 8]];
@@ -109,10 +109,21 @@ const DSShops = (() => {
     const out = [];
     N.NARC.parse(g.img.file(arc)).files.forEach((a, f) => {
       const heads = []; for (let o = 0; o + 4 <= a.length; o += 4) { if (u16(a, o) === 0xFD13) break; heads.push(o + 4 + (u32(a, o) | 0)); }
-      for (let o = 0; o + 6 <= a.length; o++) {
-        const cmd = u16(a, o); if ((cmd !== 0x147 && cmd !== 0x148) || u16(a, o + 4) !== 0x61) continue;
-        let s = -1; heads.forEach((h, j) => { if (h <= o && (s < 0 || h > heads[s])) s = j; });
-        out.push({ kind: cmd === 0x147 ? 'common' : 'list', list: cmd === 0x147 ? -1 : u16(a, o + 2), file: f, script: s + 1 });
+      const script = o => { let s = -1; heads.forEach((h, j) => { if (h <= o && (s < 0 || h > heads[s])) s = j; }); return s + 1; };
+      if (g.key === 'pt') {
+        // Platinum: 0x0147 u16 (the common mart) or 0x0148 u16 n (list n), then 0x0061 (release all)
+        for (let o = 0; o + 6 <= a.length; o++) {
+          const cmd = u16(a, o); if ((cmd !== 0x147 && cmd !== 0x148) || u16(a, o + 4) !== 0x61) continue;
+          out.push({ kind: cmd === 0x147 ? 'common' : 'list', list: cmd === 0x147 ? -1 : u16(a, o + 2), file: f, script: script(o) });
+        }
+      } else {
+        // HeartGold / SoulSilver: the clerk sets 0x8004 = n (0x0029 0x8004 n) and calls a standard script (0x0014):
+        // 2048 runs 0x0113 0x8004 (the common mart), 2052 runs 0x0114 0x8004 (list n)
+        for (let o = 0; o + 10 <= a.length; o++) {
+          if (u16(a, o) !== 0x29 || u16(a, o + 2) !== 0x8004 || u16(a, o + 6) !== 0x14) continue;
+          const std = u16(a, o + 8); if (std !== 0x800 && std !== 0x804) continue;
+          out.push({ kind: std === 0x800 ? 'common' : 'list', list: std === 0x800 ? -1 : u16(a, o + 4), file: f, script: script(o) });
+        }
       }
     });
     seen.set(g, { state, out });
@@ -138,7 +149,7 @@ const DSShops = (() => {
     }
     if (!best) return null;
     const loc = g.lines(433), out = new Map();
-    for (let k = 0; k < best.n; k++) { const o = best.s + k * 24, f = r(o + 4); if (!out.has(f)) out.set(f, []); out.get(f).push({ header: k, place: loc[c[o + 18]] || '' }); }
+    for (let k = 0; k < best.n; k++) { const o = best.s + k * 24, f = r(o + 4); if (!out.has(f)) out.set(f, []); out.get(f).push({ header: k, place: loc[c[o + 18]] || '', loc: c[o + 18] }); }
     return out;
   }
 

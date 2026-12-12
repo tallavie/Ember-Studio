@@ -199,10 +199,10 @@
         ],
       };
       const t = DataTable.mount(root, def);
-      DSFrame.context([...this.viewSwitch('tms'), DataTable.dv(), DataTable.find(this.q.tmsT, v => { this.q.tmsT = v; t.refresh(); }), t.count, DataTable.dv(), toItems(), lockHint]);
+      DSFrame.context([...(this.tutorSeg ? this.tutorSeg() : []), ...this.viewSwitch('tms'), DataTable.dv(), DataTable.find(this.q.tmsT, v => { this.q.tmsT = v; t.refresh(); }), t.count, DataTable.dv(), toItems(), lockHint]);
       return;
     }
-    DSFrame.context([...this.viewSwitch('tms'), DataTable.dv(), toItems(), lockHint]);
+    DSFrame.context([...(this.tutorSeg ? this.tutorSeg() : []), ...this.viewSwitch('tms'), DataTable.dv(), toItems(), lockHint]);   // the Show switch: js/ds/tutors.js
     const cur = Math.max(0, Math.min(I.TMS - 1, this.sel.tms | 0)), hm = I.isHM(cur);
     const items = [...Array(I.TMS).keys()].map(k => { const m = I.tmMove(g, k); return [k, mv[m] || '?', g.types[g.move(m).type] || '', h('span', { class: 'ds-tmlead' }, itemIcon(g, I.tmItem(k)), h('span', { class: 'ds-tmno' + (I.isHM(k) ? ' hm' : '') }, D(I.tmName(k))))]; });
     const m = I.tmMove(g, cur), M = g.move(m), item = I.tmItem(cur), r = I.item(g, item), L = T('TMs & HMs') + ' · ' + I.tmName(cur);

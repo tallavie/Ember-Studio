@@ -96,11 +96,24 @@ const DSTrsBoard = (() => {
     c.getContext('2d').drawImage(cv, x0, y0, bw, bh, Math.floor((side - bw) / 2), side - bh - 1, bw, bh);
     return c.toDataURL();
   }
+  // as 0.7: the small figure that stands on the map (ds-mons' overworld sprite, at its game size), when the trainer is a
+  // person on a map; a trainer only a script starts keeps the class picture
+  function owThumb(sprite) {
+    const key = 'o' + sprite;
+    if (!thumbs.has(key)) {
+      let u = '';
+      try { const cv = picOf('overworldPic', sprite); if (cv && cv.width <= 32 && cv.height <= 32) u = cv.toDataURL(); } catch (e) { console.error(e); }
+      thumbs.set(key, u);
+    }
+    return thumbs.get(key);
+  }
   const initials = s => s.split(/[\s&]+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('');
   function tile(p) {
-    const u = thumb(p.cls), c = X.className(G(), p.cls);
+    const c = X.className(G(), p.cls), w = X.where(G());
+    thumb(p.cls);                              // (also resets the cache for another game)
+    const at = ((w && w.get(p.first)) || []).find(a => a.kind === 'person'), ow = at ? owThumb(at.sprite) : '', u = ow || thumb(p.cls);
     const el = h('div', { class: 'bd-tt' + (p.kind !== 'other' ? ' k-' + p.kind : ''), 'data-p': p.i, 'data-tr': p.first },
-      u ? h('img', { src: u, alt: '', draggable: 'false' }) : h('span', { class: 'ds-tt-l' }, txt(initials(c))));
+      u ? h('img', { src: u, alt: '', draggable: 'false', class: ow ? 'ds-tt-ow' : null }) : h('span', { class: 'ds-tt-l' }, txt(initials(c))));
     if (p.n > 1) el.append(h('span', { class: 'bd-ttn' }, txt(p.n)));
     return el;
   }

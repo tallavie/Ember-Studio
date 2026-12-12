@@ -13,6 +13,7 @@ const DSOverworld = (() => {
   const N = typeof NDS !== 'undefined' ? NDS : require('./nds.js');
   const Nt = typeof Nitro !== 'undefined' ? Nitro : require('./nitro.js');
   const DSM = typeof DSMaps !== 'undefined' ? DSMaps : require('./mapdata.js');
+  const Z = typeof BLZ !== 'undefined' ? BLZ : require('./blz.js');           // the one BLZ (js/ds/blz.js)
   const KIND = {
     pt: { arc: 'data/mmodel/mmodel.narc', ov: 5, row: 8, sig: [1, 0, 2, 1, 3, 2], w: 4, back: 1 },
     hgss: { arc: 'a/0/8/1', ov: 1, row: 6, sig: [1, 0, 0, 2, 1, 0, 3, 2, 0], w: 2, back: 0 },
@@ -25,7 +26,7 @@ const DSOverworld = (() => {
     const a = img.u8, o = img.ovt9.off + i * 32;
     if (i < 0 || (i + 1) * 32 > img.ovt9.size) return null;
     const fid = u32(a, o + 24), fl = u32(a, o + 28), b = img.file(fid);
-    return (fl >>> 24) & 1 ? DSM.blz(b) : b;
+    return (fl >>> 24) & 1 ? Z.decode(b) : b;
   }
   // the rows from the start found by the signature; the start is one row before it in Platinum (the id 0 row)
   function findTable(img, K) {

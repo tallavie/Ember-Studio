@@ -200,5 +200,5 @@ body.fr-with-side .mp-this { inset-inline-end: calc(var(--side-room) + 16px); }
 .mp-take.no { box-shadow: inset 0 0 0 calc(1.5px * var(--inv, 1)) rgba(239,108,108,.75); background: rgba(239,108,108,.12); }
 .mp-tip-take { margin-top: 3px; font-size: 11.5px; color: #7CD992; max-width: 280px; white-space: normal; }
 .mp-tip-take.no { color: #F19A9A; }
-.mp-borders { width: 100%; margin-top: 6px; }
+.mp-borders { width: 100%; margin-top: 8px; min-height: 32px; display: flex; align-items: center; justify-content: center; }
 .mp-borders.on { box-shadow: inset 0 0 0 1.5px var(--acc); color: var(--acc); }

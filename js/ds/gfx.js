@@ -16,22 +16,35 @@
 //                    of -1 ends, -2 or less goes back to step (-frame - 2) until it was reached "ticks" times. A tick
 //                    is 1/30 s. The preview plays the frame changes and the x shifts (not "move": another animation the game
 //                    picks by that number).
-//   trainer classes  Platinum poketool/trgra/trfgra.narc, HGSS a/0/5/8: 5 files a class; the battle picture is file 4
-//                    (160x80 in rows, the left 80x80 is used) with the palette of file 1.
+//   trainer classes  Platinum poketool/trgra/trfgra.narc, HGSS a/0/5/8: 5 files a class; the picture shown is file 4,
+//                    the flat "scan" picture (160x80 in rows, the left 80x80 is used), with the palette of file 1.
+//                    The battle itself builds the trainer from file 0's tiles with the cells and animation of files
+//                    2 and 3, so the pose there can differ (seen in melonDS: Platinum's Barry, class 63).
 //   The pixels of battle and trainer pictures are scrambled: each 16-bit word is XORed with a number that changes
 //   word by word (x = x * 0x41C64E6D + 0x6073). Forward ('f'): it starts from the first word and walks to the end
 //   (Pokémon of the three games, Platinum's trainers). Backward ('b'): from the last word to the first (trainers of
 //   HeartGold and SoulSilver). Which archive uses which is fixed below; tests/ds/gfx.js checks it against every file.
+//   overworld        Platinum data/mmodel/mmodel.narc, HGSS a/0/8/1: one NSBTX a sprite (decoded by nitro.js of the
+//                    maps branch), which file a sprite number uses is the game's table in its field overlay; HGSS's
+//                    following Pokémon by three tables in arm9. See "overworld" below.
 //
 // Use (the trainers screen and others):
 //   DSGfx.iconCanvas(species, 32, form)       a menu icon (32x32), as a <canvas>; form 0 or one without an icon of
 //                                             its own shows the species' icon
-//   DSGfx.trainerCanvas(trainerClass, 80)     a trainer class's battle picture (80x80)
+//   DSGfx.trainerCanvas(trainerClass, 80)     a trainer class's picture (80x80, the scan picture)
 //   DSGfx.monCanvas(species, { back, shiny, female, size })
 // They draw from the game open in DS (DS.g). A picture that cannot be read gives an empty canvas, never an error.
 //   DSGfx.trainerPic(g, cls), DSGfx.monIcon(g, species, form), DSGfx.monPic(g, species, form)
 //                                             the same for a given game, at the game's size; null when there is no
 //                                             picture (the names the trainers screen calls)
+//   DSGfx.owCanvas(sprite, { dir, frame, shiny, raw, size })    a map sprite (the u16 at +2 of a zone event person),
+//                                             facing dir 0 up, 1 down (default), 2 left, 3 right; frame within the
+//                                             direction (0 standing; walking 1 and 3 for people, 1 for followers);
+//                                             size: its width on the page (default 64)
+//   DSGfx.overworldPic(g, sprite, o)          the same at the game's size, or null (the trainers screen, the maps)
+//   DSGfx.overworld(g, sprite, o)             { w, h, rgba, member, frame, frames, perDir, shiny } or null
+//   DSGfx.overworldInfo(g, sprite), DSGfx.overworldIds(g)       about a sprite; every sprite number of the game
+//   DSGfx.followerId(g, species, { form, female })              HGSS: the sprite of a Pokémon following you
 'use strict';
 
 const DSGfx = (() => {
@@ -43,10 +56,13 @@ const DSGfx = (() => {
     mons: 'poketool/pokegra/pl_pokegra.narc', icons: 'poketool/icongra/pl_poke_icon.narc', trainers: 'poketool/trgra/trfgra.narc',
     anim: 'poketool/poke_edit/pl_poke_data.narc',
     scramble: { mons: 'f', trainers: 'f' }, iconPalAt: 0xF0780,      // where Platinum (Rev 1) keeps the icon palette table: a hint, checked
+    ow: { arc: 'data/mmodel/mmodel.narc', ov: 5, at: 0x2BC34, wide: true },   // the sprite table: {u32 id, u32 file}
   };
   const HGSS = {
     mons: 'a/0/0/4', icons: 'a/0/2/0', trainers: 'a/0/5/8', anim: 'a/1/8/0',
     scramble: { mons: 'f', trainers: 'b' }, iconPalAt: 0xFFC10,      // in the unpacked arm9
+    ow: { arc: 'a/0/8/1', ov: 1, at: 0x21BA8, wide: false, first: 1 }, // the sprite table: {u16 id, u16 file, u16 flags}, from id 1
+    follow: { lut: 0xFF088, formMax: 0xFE8D4, female: 0xFECAE },     // species -> following Pokémon, in the unpacked arm9
   };
   const GAMES = { pt: PT, hg: HGSS, ss: HGSS };
   const SPECIES = 494;                                    // 0..493 (0 is no Pokémon: its pictures are noise)
@@ -309,9 +325,144 @@ const DSGfx = (() => {
   }
   function trainerCount(g) { const P = GAMES[g.key], e = P && narc(g.img, P.trainers); return e && e.files ? Math.floor(e.files.length / 5) : 0; }
 
+  // ---------- overworld: the people and Pokémon on the maps, and HeartGold / SoulSilver's following Pokémon ----------
+  // A map person's sprite number (the u16 at +2 of a zone event person) -> a file of the model archive, by the game's
+  // own table in its field overlay (Platinum overlay 5: {u32 id, u32 file}; HGSS overlay 1: {u16 id, u16 file, u16
+  // flags}; to an id 0xFFFF). The file is an NSBTX: frames of 32x32 (64x64 for big ones) in 16 colours, named
+  // "<name>.<n>". By n they come in four groups, facing up, down, left, right: 16 or more frames: 4 a direction (the
+  // first standing, the second and fourth walking; past the 16th: running, riding); 12: 3; 8: 2 (the followers); 4: 1;
+  // anything else is one picture. Palette 0, and for a follower palette 1 is its shiny colours. Decoded by nitro.js
+  // (global Nitro, from the maps branch): without it every call here gives null, and nothing of that is kept.
+  // The overlay itself: the table entry of overlay n, its file (an edited one if there is), BLZ-unpacked when marked
+  function overlay(img, n) {
+    const a = img.u8, t = img.ovt9; if (!t || !t.size) return null;
+    for (let o = t.off; o + 32 <= t.off + t.size; o += 32) {
+      if (u32(a, o) !== n) continue;
+      const fid = u32(a, o + 0x18), packed = a[o + 0x1F] & 1, over = img.overrides.get(fid), s = S(img);
+      let e = over ? s.edited.get(over) : s.orig.get('ov' + n);
+      if (!e) {
+        const b = img.file(fid);
+        e = { u8: b };
+        if (packed) try { e.u8 = blz(b, b.length); } catch (err) { e.u8 = b; }   // an edited overlay may be stored unpacked
+        if (over) s.edited.set(over, e); else s.orig.set('ov' + n, e);
+      }
+      return e;
+    }
+    return null;
+  }
+  // the sprite table -> { map: Map(id -> file), at } or null; at the known place if it is there, else wherever in the
+  // overlay it starts with 24 ids in a row (Platinum from 0, HGSS from 1: its player, 0, comes later) and runs on to
+  // its 0xFFFF with every file inside the archive. The game looks an id up from the start, so the first one counts.
+  function owTable(g) {
+    const O = GAMES[g.key] && GAMES[g.key].ow; if (!O) return null;
+    const ov = overlay(g.img, O.ov), arc = narc(g.img, O.arc), st = S(g.img);
+    if (!ov || !arc || !arc.files) return null;
+    if (st.owTab && st.owTab.ov === ov && st.owTab.arc === arc) return st.owTab.t;
+    const b = ov.u8, n = arc.files.length, step = O.wide ? 8 : 6, first = O.first || 0;
+    const read = p => {
+      for (let k = 0; k < 24; k++) if (u16(b, p + k * step) !== first + k || (O.wide && u16(b, p + k * step + 2))) return null;
+      const map = new Map();
+      for (; p + step <= b.length; p += step) {
+        const id = u16(b, p); if (id === 0xFFFF) break;
+        const f = O.wide ? u32(b, p + 4) : u16(b, p + 2);
+        if ((O.wide && u16(b, p + 2)) || f >= n) return null;
+        if (!map.has(id)) map.set(id, f);
+      }
+      return map.size >= 300 ? map : null;
+    };
+    let t = null;
+    if (O.at + 24 * step <= b.length) { const m = read(O.at); if (m) t = { map: m, at: O.at }; }
+    for (let p = 0; !t && p + 24 * step <= b.length; p += O.wide ? 4 : 2) { const m = read(p); if (m) t = { map: m, at: p }; }
+    if (!t) warn('the overworld sprite table was not found');
+    st.owTab = { ov, arc, t };
+    return t;
+  }
+  const nitro = () => (typeof Nitro !== 'undefined' && Nitro) || null;
+  // one sprite's file, read once per state of the archive -> { member, name, T, order (texture indexes by n), per } or null
+  function owFile(g, id) {
+    const Nx = nitro(), t = Nx && owTable(g); if (!t) return null;
+    const m = t.map.get(id); if (m == null) return null;
+    const e = narc(g.img, GAMES[g.key].ow.arc);
+    if (!e.ow) e.ow = new Map();
+    if (e.ow.has(m)) return e.ow.get(m);
+    let x = null;
+    try {
+      const f = e.files[m];
+      if (f && f.length > 16 && tag(f, 0) === 'BTX0') {
+        const T = Nx.btx(f);
+        if (T && T.tex.length) {
+          const num = s => { const v = parseInt(s.slice(s.lastIndexOf('.') + 1), 10); return isNaN(v) ? 1e9 : v; };
+          const order = T.tex.map((x, i) => [i, num(x.name)]).sort((p, q) => p[1] - q[1] || p[0] - q[0]).map(z => z[0]);
+          const k = order.length;
+          x = { member: m, name: T.pal[0] ? T.pal[0].name : T.tex[0].name.replace(/\.\d+$/, ''), T, order, per: k >= 16 ? 4 : k % 4 ? 0 : k / 4, pics: new Map() };
+        }
+      }
+    } catch (err) { warn('overworld file ' + m + ': ' + err.message); x = null; }
+    e.ow.set(m, x);
+    return x;
+  }
+  // a frame -> { w, h, rgba (Uint32Array, 0xAABBGGRR, 0 = see-through), id, member, frame, frames, perDir, shiny } or null.
+  // o: dir 0 up, 1 down (the default), 2 left, 3 right; frame within the direction (wraps); raw: a frame by its place
+  // in the whole file instead; shiny: the second palette, when there is one
+  function overworld(g, id, o = {}) {
+    const x = g && owFile(g, id); if (!x) return null;
+    const n = x.order.length, dir = (o.dir == null ? 1 : o.dir | 0) & 3;
+    const k = o.raw != null ? Math.max(0, Math.min(n - 1, o.raw | 0)) : x.per ? dir * x.per + (((o.frame | 0) % x.per) + x.per) % x.per : 0;
+    const pi = o.shiny && x.T.pal.length > 1 ? 1 : 0, key = k + ',' + pi;
+    if (x.pics.has(key)) return x.pics.get(key);
+    let pic = null;
+    try {
+      const d = nitro().decode(x.T, x.order[k], x.T.pal.length ? pi : null);
+      if (d) pic = { w: d.w, h: d.h, rgba: d.px, id, member: x.member, frame: k, frames: n, perDir: x.per, shiny: pi === 1 };
+    } catch (err) { warn('overworld file ' + x.member + ': ' + err.message); }
+    x.pics.set(key, pic);
+    return pic;
+  }
+  // about a sprite without its pictures -> { id, member, name, frames, perDir, palettes, w, h } or null
+  function overworldInfo(g, id) {
+    const x = g && owFile(g, id); if (!x) return null;
+    const t = x.T.tex[x.order[0]];
+    return { id, member: x.member, name: x.name, frames: x.order.length, perDir: x.per, palettes: x.T.pal.length, w: t.w, h: t.h };
+  }
+  // every sprite number the game's table knows, in order (some have no pictures: signposts are 3D models, and the
+  // "VAR" sprites are set by the scripts)
+  function overworldIds(g) { const t = g && owTable(g); return t ? [...t.map.keys()].sort((a, b) => a - b) : []; }
+
+  // HeartGold / SoulSilver: a Pokémon -> the sprite number of it following you, by the game's three tables in arm9
+  // (as FollowMon_GetSpriteID): 428 + model[species]; a female with a picture of her own +1, else + the form when the
+  // species has that many. Platinum has none (null).
+  const FOLLOW0 = 428, FOLLOW_LAST = 993;
+  function followTables(g) {
+    const F = GAMES[g.key] && GAMES[g.key].follow; if (!F) return null;
+    const a = arm9(g.img).u8, st = S(g.img);
+    if (st.follow && st.follow.a === a) return st.follow.t;
+    const rd = (at, n) => at >= 0 && at + 2 * n <= a.length ? Array.from({ length: n }, (_, k) => u16(a, at + 2 * k)) : null;
+    const isLut = v => v && v[0] === 0 && v[1] === 0 && v[2] === 1 && v.every((x, i) => !i || x >= v[i - 1]) && v[493] <= FOLLOW_LAST - FOLLOW0;
+    const isForm = v => v && v.every(x => x <= 31) && v[200] === 27 && v[492] >= 1;                 // Unown, Arceus
+    const isFem = v => v && v.every(x => x <= 1) && v[2] === 1 && v[24] === 1;                       // Venusaur, Pikachu
+    // at the known place, else searched (pre: a quick look at a few entries before reading all of them)
+    const find = (at, n, ok, pre) => { let v = rd(at, n); if (ok(v)) return v; for (let p = 0; p + 2 * n <= a.length; p += 2) if (pre(p) && ok(v = rd(p, n))) return v; return null; };
+    const lut = find(F.lut, 494, isLut, p => !u16(a, p) && !u16(a, p + 2) && u16(a, p + 4) === 1 && u16(a, p + 6) === 2);
+    const formMax = lut && find(F.formMax, 493, isForm, p => u16(a, p + 400) === 27 && u16(a, p + 984) >= 1);
+    const fem = formMax && find(F.female, 493, isFem, p => u16(a, p + 4) === 1 && u16(a, p + 48) === 1 && !u16(a, p));
+    const t = fem ? { lut, formMax, fem } : null;
+    if (!t) warn('the following Pokémon tables were not found');
+    st.follow = { a, t };
+    return t;
+  }
+  function followerId(g, sp, o = {}) {
+    const t = g && followTables(g); if (!t || !(sp >= 1 && sp <= 493)) return null;
+    let id = FOLLOW0 + t.lut[sp];
+    if (o.female && t.fem[sp - 1]) id += 1;
+    else { const f = o.form | 0; if (f > 0 && f <= t.formMax[sp - 1]) id += f; }
+    return id > FOLLOW_LAST ? FOLLOW0 : id;
+  }
+  function followerHasFemale(g, sp) { const t = g && followTables(g); return !!(t && sp >= 1 && sp <= 493 && t.fem[sp - 1]); }
+
   // ---------- on the page ----------
   // a picture -> RGBA bytes (index 0 see-through)
   function toRGBA(pic) {
+    if (pic.rgba) return new Uint8ClampedArray(pic.rgba.buffer, pic.rgba.byteOffset, pic.rgba.byteLength);   // overworld: already colours (a view, never changed)
     const out = new Uint32Array(pic.w * pic.h);
     for (let i = 0; i < out.length; i++) out[i] = pic.px[i] ? pic.pal[pic.px[i]] : 0;
     return new Uint8ClampedArray(out.buffer);
@@ -352,6 +503,19 @@ const DSGfx = (() => {
     c.addEventListener('click', () => play(false));
     play(true);
   }
+  // a map sprite walking on the spot: its two frames in turn, 8 ticks each (none when the system asks for less motion);
+  // it stops by itself once the canvas has left the page
+  function walk(c, f0, f1) {
+    if (!f1 || f1 === f0 || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+    const ctx = c.getContext('2d'), frames = [dataOf(f0), dataOf(f1)];
+    let k = 0, started = false, waits = 0;
+    const step = () => {
+      if (!c.isConnected) { if (started || ++waits > 8) return; } else started = true;   // never shown (replaced first): stop too
+      if (started) ctx.putImageData(frames[++k & 1], 0, 0);
+      setTimeout(step, 8 * TICK);
+    };
+    setTimeout(step, 8 * TICK);
+  }
   const G = () => (typeof DS !== 'undefined' && DS.g) || null;
   const safe = f => { try { return f(); } catch (err) { warn(err.message); return null; } };
   function monCanvas(sp, o = {}) { const g = G(); return canvas(g && safe(() => mon(g, sp, o)), o.size || 160, 'ds-mon'); }
@@ -363,6 +527,9 @@ const DSGfx = (() => {
   function trainerPic(g, cls) { return orNull(g, () => trainer(g, cls), 'ds-trainer'); }              // 80x80
   function monIcon(g, sp, form = 0) { return orNull(g, () => icon(g, sp, { form }), 'ds-icon'); }      // 32x32
   function monPic(g, sp, form = 0) { return orNull(g, () => mon(g, sp, { form }), 'ds-mon'); }         // 80x80, front
+  // a map sprite (the trainer boards, the maps): standing, facing down unless o says; 32x32 or 64x64
+  function overworldPic(g, id, o = {}) { return orNull(g, () => overworld(g, id, o), 'ds-ow'); }
+  function owCanvas(id, o = {}) { const g = G(); return canvas(g && safe(() => overworld(g, id, o)), o.size || 64, 'ds-ow'); }
   // the picture as a PNG file (its own size), for "Save as PNG"
   function savePNG(pic, name) {
     if (!pic) return;
@@ -386,6 +553,22 @@ const DSGfx = (() => {
         seg([['Front', !view.back, () => { view.back = false; }], ['Back', view.back, () => { view.back = true; }]]),
         seg([['Normal', !view.shiny, () => { view.shiny = false; }], ['Shiny', view.shiny, () => { view.shiny = true; }]]),
         fem ? seg([['Male', !view.female, () => { view.female = false; }], ['Female', view.female, () => { view.female = true; }]]) : null].filter(Boolean));
+      drawFollow();
+    };
+    // HeartGold / SoulSilver: the Pokémon as it follows you, walking where it faces (shiny and female as the switches
+    // above say); a click turns it. Hidden in Platinum, and until nitro.js is there.
+    const follow = h('div', { class: 'ds-mpic-follow', hidden: true });
+    const TURN = [2, 3, 0, 1];                            // down -> left -> up -> right -> down (dir: 0 up, 1 down, 2 left, 3 right)
+    let fdir = 1;
+    const drawFollow = () => {
+      const id = safe(() => followerId(g, sp, { female: view.female })), o = { dir: fdir, shiny: view.shiny };
+      const f0 = id != null ? safe(() => overworld(g, id, Object.assign({ frame: 0 }, o))) : null;
+      follow.hidden = !f0; if (!f0) return follow.replaceChildren();
+      const c = canvas(f0, 64, 'ds-ow');                  // 32x32 twice as big; the big ones (64x64) as they are
+      c.title = T('Click to turn it');
+      c.addEventListener('click', () => { fdir = TURN[fdir]; drawFollow(); });
+      follow.replaceChildren(c, h('small', {}, T('Following you')));
+      walk(c, f0, safe(() => overworld(g, id, Object.assign({ frame: 1 }, o))));
     };
     const seg = list => h('div', { class: 'seg' }, ...list.map(([label, on, set]) => h('button', { class: on ? 'on' : '', onclick: () => { set(); draw(); } }, T(label))));
     const name = () => (g.species[sp] || 'pokemon' + sp).toLowerCase().replace(/[^a-z0-9]+/g, '_') + '_' + (view.back ? 'back' : 'front') + (view.shiny ? '_shiny' : '') + (view.female && fem ? '_female' : '') + '.png';
@@ -393,12 +576,13 @@ const DSGfx = (() => {
     const save = h('button', { class: 'fr-btn ds-mini', title: T('The picture as it is shown, 80 × 80, as a PNG file'), onclick: () => savePNG(safe(() => mon(g, sp, opts())), name()) }, Frame.icon('down'), T('Save as PNG'));
     draw();
     return h('div', { class: 'ds-mhead' },
-      h('div', { class: 'ds-mpic-col' }, box, segs, h('div', { class: 'ds-mpic-foot' }, ic, save)),
+      h('div', { class: 'ds-mpic-col' }, box, segs, h('div', { class: 'ds-mpic-foot' }, ic, save), follow),
       h('div', { class: 'ds-mhead-main' }, ...kids));
   }
 
   return { GAMES, SPECIES, ICON0, FORM_ICONS, FORM_ICONS_HGSS, ncgr, nclr, rgba, unscramble, pixels, blz, arm9, narc, mon, animation, animFrames, hasFemale, icon, iconNumber, iconPals, findIconPals, trainer, trainerCount,
-    toRGBA, canvas, monCanvas, iconCanvas, trainerCanvas, trainerPic, monIcon, monPic, savePNG, monHead, view };
+    overlay, owTable, overworld, overworldInfo, overworldIds, followTables, followerId, followerHasFemale,
+    toRGBA, canvas, monCanvas, iconCanvas, trainerCanvas, trainerPic, monIcon, monPic, overworldPic, owCanvas, savePNG, monHead, view };
 })();
 
 if (typeof module !== 'undefined') module.exports = DSGfx;

@@ -1,6 +1,6 @@
 // Ember Studio DS: Things › Items › Shops, all the shops on one board (0.7's js/shopsboard.js): every shop of the game
 // in groups by town, the Poké Mart (every mart's first clerk) first. The towns go in the story's order where the game is
-// known (Platinum, by its place names), otherwise from the cheapest shelf to the dearest. A shop is its seller and its
+// known (by their place names), otherwise from the cheapest shelf to the dearest. A shop is its seller and its
 // shelf, the items in the order the shop shows them. Pointing at an item shows it closer; a click on a shop opens its
 // board (js/ds/shops.js). Find lights up the shops of a town or the shops that sell an item. Nothing is edited here.
 'use strict';
@@ -14,6 +14,11 @@ const DSShopsAll = (() => {
   // Pastoria, Celestic, Canalave, Snowpoint, Sunyshore, the Pokémon League, then the Battle Zone's Fight, Survival and
   // Resort Areas
   const PT_TOWNS = [1, 2, 6, 8, 3, 9, 10, 4, 12, 101, 11, 5, 7, 14, 13, 15, 81, 82, 83];
+  // HeartGold / SoulSilver (msg bank 279): New Bark, Cherrygrove, Violet, Azalea, Goldenrod (and its Underground),
+  // Ecruteak, Olivine, Cianwood, the Safari Zone Gate, the Frontier Access, Mahogany, Blackthorn, the League; then
+  // Kanto as the ship brings you: Vermilion, Saffron, Celadon, Cerulean, Lavender, Fuchsia, Pewter, Mt. Moon, Viridian
+  const HGSS_TOWNS = [126, 127, 128, 129, 131, 215, 133, 132, 130, 227, 229, 134, 136, 15, 143, 148, 144, 141, 142, 145, 140, 198, 139];
+  const ORDER = { pt: PT_TOWNS, hg: HGSS_TOWNS, ss: HGSS_TOWNS };
 
   const P = Board.keeper();
   let B = null, nav = null, box = null, call = null, count = null, query = '';
@@ -36,7 +41,7 @@ const DSShopsAll = (() => {
       return { list: first.concat([{ name: T('Shop lists, by number'), loc: -1, ks, unplaced: true }]), story: false, unplaced: true };
     }
     const dear = k => Math.max(0, ...all[k].items.map(price));
-    for (const t of list) { const d = t.ks.map(dear).sort((x, y) => x - y); t.price = d[(d.length - 1) >> 1]; t.at = G().key === 'pt' ? PT_TOWNS.indexOf(t.loc) : -1; }
+    for (const t of list) { const d = t.ks.map(dear).sort((x, y) => x - y); t.price = d[(d.length - 1) >> 1]; t.at = (ORDER[G().key] || []).indexOf(t.loc); }
     const story = list.length > 0 && list.filter(t => t.at >= 0).length * 2 >= list.length;
     if (story) {
       // a town the order does not know comes after the last known town whose shelves are as cheap or cheaper

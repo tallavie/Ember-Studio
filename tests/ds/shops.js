@@ -39,6 +39,11 @@ for (const file of process.argv.slice(2)) {
   if (pt) {
     check(who.length === 41, 'mart calls in the scripts: ' + who.length);
     check(who.filter(w => w.kind === 'common').length === 19 && who.every(w => w.script > 0 && (w.kind === 'common' || w.list < lists0.length)), 'common-mart calls 19, every list number known');
+  } else {
+    // HeartGold / SoulSilver: the clerks set 0x8004 and call standard scripts 2048 (common) / 2052 (list n)
+    const used = new Set(who.filter(w => w.kind === 'list').map(w => w.list));
+    check(who.filter(w => w.kind === 'common').length === 14 && who.filter(w => w.kind === 'list').length === 33, 'clerk calls: 14 common, 33 lists: ' + who.length);
+    check(used.size === 30 && who.every(w => w.script > 0 && (w.kind === 'common' || w.list < lists0.length)), 'every one of the 30 lists has a clerk');
   }
 
   // ---------- 2) written back as read ----------

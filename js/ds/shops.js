@@ -26,7 +26,7 @@ const DSShopsUI = (() => {
   // ---------- the shops of the game ----------
   // where a seller stands: the maps whose header names the script file, and the person there whose script it is
   function mapsOf(g) { try { return typeof DSMaps !== 'undefined' ? DSMaps.of(g) : null; } catch (e) { return null; } }
-  function places(g, sellers) {
+  function places(g, sellers, clerks) {
     const M = mapsOf(g), out = [], byFile = M ? null : S.scriptPlaces(g);
     for (const s of sellers) {
       if (!M) {
@@ -45,6 +45,9 @@ const DSShopsUI = (() => {
     // one chip a place (two maps of one building have one name); a script file no map names is shown only when
     // nothing else is known (the scripts every map can call)
     const named = out.filter(p => p.header >= 0), keep = named.length ? named : out, seen = new Set();
+    // a list sold in more than one place is named after a place where a Poké Mart clerk sells it (HeartGold's
+    // vitamins: Goldenrod's store before the Safari Zone Gate's counter)
+    if (clerks) keep.sort((a, b) => (clerks.has(b.gfx) ? 1 : 0) - (clerks.has(a.gfx) ? 1 : 0));
     return keep.filter(p => !seen.has(p.label) && seen.add(p.label));
   }
   // [{ key, kind: 'common' | 'list', n, items, slots (common: the places shown, in order), where, title }]: the common
@@ -55,11 +58,13 @@ const DSShopsUI = (() => {
     const com = S.common(g), lists = S.lists(g), who = S.sellers(g), known = who.length > 0;
     const slots = com.map((e, k) => k).filter(k => com[k].badges <= 6);
     const out = [{ key: 'common', kind: 'common', n: -1, slots, items: slots.map(k => com[k].item), where: places(g, who.filter(w => w.kind === 'common')), title: T('Poké Mart') }];
+    // what a clerk looks like: the people who run the Poké Mart
+    const clerks = new Set(out[0].where.map(p => p.gfx).filter(x => x >= 0));
     const rest = [];
     lists.forEach((l, n) => {
       const sel = who.filter(w => w.kind === 'list' && w.list === n);
       if (known && !sel.length) return;
-      rest.push({ key: 'list' + n, kind: 'list', n, items: l, where: places(g, sel) });
+      rest.push({ key: 'list' + n, kind: 'list', n, items: l, where: places(g, sel, clerks) });
     });
     // in the order of the maps they stand on; the shops of one place together (the Veilstone Department Store)
     const head = sh => sh.where.length && sh.where[0].header >= 0 ? sh.where[0].header : 1e6 + sh.n, lab = sh => sh.where.length ? sh.where[0].label : '';

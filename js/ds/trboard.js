@@ -462,7 +462,7 @@ const DSTrBoard = (() => {
     const g = G(), b = g && X.brief(g, id); if (!b) return null;
     const open = o.open || (() => DS.open('trainers', id));
     return h('div', { class: 'bd-card ds-trm', 'data-tr': id },
-      h('div', { class: 'ds-trm-pic' }, picOf('trainerPic', b.cls) || svg(PERSON)),
+      h('div', { class: 'ds-trm-pic' }, figOf(b.cls) || svg(PERSON)),
       h('div', { class: 'ds-trm-tx' },
         h('small', { class: 'ds-trm-k' }, T('Trainer'), txt(' · ' + ltr('#' + id))),
         h('bdi', { class: 'ds-trm-n', dir: 'auto' }, txt(b.label || '#' + id)),

@@ -128,11 +128,11 @@ const DSShopsUI = (() => {
   }
   // a shop's picture: the Poké Mart's first item (the Poké Ball), another shop's dearest
   const dearest = sh => sh.kind === 'common' ? sh.items[0] : sh.items.reduce((a, i) => price(i) > price(a) ? i : a, sh.items[0]);
-  // the seller's picture: the clerk as the game draws him on the map (js/ds/overworld.js), else the dearest item's icon
+  // the seller's picture: the clerk as the game draws him on the map (DSGfx.overworldPic, js/ds/gfx.js), else the dearest item's icon
   function seller(sh) {
     const w = sh.where.find(p => p.gfx >= 0);
     let src = null;
-    if (w && typeof DSOverworld !== 'undefined') { try { src = DSOverworld.canvas(G(), w.gfx, { dir: 1 }); } catch (e) { src = null; } }
+    if (w && typeof DSGfx !== 'undefined' && DSGfx.overworldPic) { try { src = DSGfx.overworldPic(G(), w.gfx, { dir: 1 }); } catch (e) { src = null; } }
     if (src) {
       const c = h('canvas', { class: 'pixel ds-pic ds-clerk', width: src.width, height: src.height });
       c.getContext('2d').drawImage(src, 0, 0);

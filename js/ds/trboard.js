@@ -156,7 +156,8 @@ const DSTrBoard = (() => {
   }
   // the overworld sprite of a person on a map: ds-mons' DSGfx.overworldPic(g, sprite) -> canvas or null (not there yet:
   // null), and its name from ds-map's DSMapSprites (the decomps' names) when that is in the page
-  const owPic = sprite => picOf('overworldPic', sprite);
+  // the person as they stand on the map: the zone event's direction is ds-mons' (0 up, 1 down, 2 left, 3 right)
+  const owPic = (sprite, dir) => picOf('overworldPic', sprite, dir >= 0 && dir <= 3 ? { dir } : {});
   const spriteName = sprite => { const g = G(), S = typeof DSMapSprites !== 'undefined' ? DSMapSprites : null, t = S && S[g.key === 'pt' ? 'pt' : 'hgss']; return (t && t[sprite]) || ''; };
   // ds-map's map bench (js/ds/maps.js), when it is in the page: a place opens there
   const mapBench = () => typeof DSMapsUI !== 'undefined' && typeof DSMapsUI.openBench === 'function';
@@ -226,7 +227,7 @@ const DSTrBoard = (() => {
     // the person on the map: their overworld sprite (DSGfx.overworldPic when ds-mons has it), and its name
     const first = people.find(a => !a.second) || people[0];
     if (first) {
-      const ow = owPic(first.sprite), nm = spriteName(first.sprite);
+      const ow = owPic(first.sprite, first.dir), nm = spriteName(first.sprite);
       kids.push(h('div', { class: 'bd-kv ds-tr-ow' }, h('span', {}, T('On the map')),
         h('span', { class: 'ds-tr-owv', title: Tf('Overworld sprite {n}', { n: first.sprite }) }, ow || '', h('small', {}, txt(nm || T('Sprite') + ' ' + first.sprite)))));
     }

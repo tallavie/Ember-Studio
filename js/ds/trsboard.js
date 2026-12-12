@@ -242,7 +242,7 @@ const DSTrsBoard = (() => {
   // where one trainer sits on the curve (for the warning on their board): read again after every change
   let cc = null;
   function onCurve(id) {
-    const g = G(), key = g.undo.length + ':' + g.redo.length;
+    const g = G(), key = X.meetings(g);        // a new object whenever the trainers, their teams, names or maps change
     if (!cc || cc.g !== g || cc.key !== key) { let c = { pts: [] }; try { c = curve(persons().out); } catch (e) { console.error(e); } cc = { g, key, c }; }
     return cc.c.pts.find(q => q.p.first === id) || null;
   }
@@ -304,6 +304,7 @@ const DSTrsBoard = (() => {
     Board.closeMenu();
     const host = h('div', { class: 'bd-host' }); root.append(host);
     B = P.open(host, 'all:' + g.name);
+    inF = null;
     ({ out: people, frees: free } = persons());
     const width = Math.max(760, Math.min(1400, B.view.clientWidth - 96));
     B.put(build(width), 0, 0);

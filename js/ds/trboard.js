@@ -33,7 +33,15 @@ const DSTrBoard = (() => {
   let B = null, cur = 1, mode = 'board', filter = 'map', rulesOpen = false;   // mode: 'board', 'all' or 'editor'
 
   // the trainer as the game shows them ("Youngster Tristan"), and the start of every History step about them
-  const label = id => { const g = G(), a = g.t.trdata.get(id); return (X.className(g, a[1]) + ' ' + (g.trainerName(id) || '')).trim() || '#' + id; };
+  // (as 0.7: with the number when another trainer has the same class and name, so History tells them apart)
+  const plain = id => { const g = G(), a = g.t.trdata.get(id); return (X.className(g, a[1]) + ' ' + (g.trainerName(id) || '')).trim(); };
+  let labCount = null, labKey = null;
+  const label = id => {
+    const g = G(), key = X.meetings(g);
+    if (labKey !== key) { labKey = key; labCount = new Map(); for (let k = 1; k < g.trainerCount; k++) { const l = plain(k); labCount.set(l, (labCount.get(l) || 0) + 1); } }
+    const l = plain(id);
+    return !l ? '#' + id : labCount.get(l) > 1 ? l + ' #' + id : l;
+  };
   const prefix = id => T('Trainers') + ' · ' + label(id);
   const mon = sp => G().species[sp] || '#' + sp;
   const clone = t => JSON.parse(JSON.stringify(t));
@@ -45,12 +53,13 @@ const DSTrBoard = (() => {
   const sw = (on, key, title, go) => h('button', { class: 'bd-sw' + (on ? ' on' : ''), type: 'button', role: 'switch', 'aria-checked': String(on), 'data-sw': key, title, onclick: go });
 
   // ---------- which trainers: the filter on the context pill (the one before / the next one go through them) ----------
-  // (0.7's filters: on the maps, the leaders with the Elite Four, the rival, all, the free slots: no name or no team)
+  // (0.7's filters: on the maps, the leaders with the Elite Four, the rival, all, and the free slots: as 0.7, a trainer
+  // no map starts who is not a leader, Elite Four or rival: room for a new trainer)
   function ids(f) {
     const g = G(), w = X.where(g), out = [];
     for (let i = 1; i < g.trainerCount; i++) {
-      const free = !(g.trainerName(i) || '').trim() || !g.trainer(i).team.length;
-      if (f === 'map' ? w && w.has(i) : f === 'leader' ? /leader|elite/.test(X.kindOf(g, i)) : f === 'rival' ? X.kindOf(g, i) === 'rival' : f === 'free' ? free : true) out.push(i);
+      const on = !!(w && w.has(i)), k = f === 'leader' || f === 'rival' || f === 'free' ? X.kindOf(g, i) : '';
+      if (f === 'map' ? on : f === 'leader' ? k === 'leader' || k === 'elite' : f === 'rival' ? k === 'rival' : f === 'free' ? !on && k === 'other' : true) out.push(i);
     }
     return out;
   }
@@ -153,12 +162,15 @@ const DSTrBoard = (() => {
   const mapBench = () => typeof DSMapsUI !== 'undefined' && typeof DSMapsUI.openBench === 'function';
   function openMap(a) { Board.closeMenu(); DS.show('maps'); DSMapsUI.openBench(a.map); }
 
+  // the item's icon from the ROM (ds-items' DSItems.iconCanvas), when that file is in the page
+  const itIcon = v => { if (!v || typeof DSItems === 'undefined' || typeof DSItems.iconCanvas !== 'function') return ''; try { return DSItems.iconCanvas(G(), v) || ''; } catch (e) { return ''; } };
+
   // ---------- In battle: the items they use, how smart (and rule by rule), double battle ----------
   function battle(t, warn) {
     const g = G(), items = g.itemNames;
     const itName = v => v ? items[v] || '#' + v : T('None');
     const slots = t.items.map((v, k) => {
-      const el = h('button', { class: 'bd-txt' + (v ? ' g' : ' dim'), type: 'button', 'data-item': k, title: 'Change the item' }, v ? h('bdi', { dir: 'auto' }, txt(itName(v))) : T('None'));
+      const el = h('button', { class: 'bd-txt' + (v ? ' g' : ' dim'), type: 'button', 'data-item': k, title: 'Change the item' }, v ? [itIcon(v), h('bdi', { dir: 'auto' }, txt(itName(v)))] : T('None'));
       el.onclick = () => pickItem(el, v, i => save(T('Items they use') + ' ' + ltr(itName(v) + ' → ' + itName(i)), c => { c.items[k] = i; }));
       return el;
     });
@@ -265,7 +277,7 @@ const DSTrBoard = (() => {
     // held item; the first one given lets the whole team hold items
     const it = t.held ? m.item : 0;
     const itBtn = h('button', { class: 'bd-txt' + (it ? ' g' : ' dim'), type: 'button', 'data-held': i, title: t.held ? 'Change the item' : 'No held items in this team: choosing one lets the team hold items' },
-      it ? h('bdi', { dir: 'auto' }, txt(items[it] || '#' + it)) : T('None'));
+      it ? [itIcon(it), h('bdi', { dir: 'auto' }, txt(items[it] || '#' + it))] : T('None'));
     itBtn.onclick = () => pickItem(itBtn, it, v => team(mon(sp) + ' ' + T('Holds') + ' ' + ltr((it ? items[it] : T('None')) + ' → ' + (v ? items[v] : T('None'))),
       (tm, c) => { if (!c.held) { c.held = true; tm.forEach(x => { x.item = 0; }); } tm[i].item = v; }));
     const iv = Board.numEdit('iv' + i, m.iv, { min: 0, max: 255, title: '0 = weakest, 255 = strongest (all its hidden strengths)',

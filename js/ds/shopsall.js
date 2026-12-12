@@ -78,7 +78,7 @@ const DSShopsAll = (() => {
     const g = G(), it = I.used(g, i) ? I.item(g, i) : null, pk = it ? I.POCKETS[it.pocket] : '';
     let desc = ''; try { desc = (I.desc(g, i) || '').replace(/\s*\n\s*/g, ' ').trim(); } catch (e) { desc = ''; }
     const k = I.tmOfItem(i), says = k >= 0 ? [Tf('Teaches {move}', { move: g.moveNames[I.tmMove(g, k)] || '?' })] : [];
-    const sold = [...new Set(order.filter(j => all[j].items.includes(i)).map(j => all[j].kind === 'common' ? T('Every Poké Mart') : (all[j].where[0] ? all[j].where[0].label : all[j].title)))];
+    const sold = [...new Set(order.filter(j => all[j].items.includes(i)).flatMap(j => all[j].kind === 'common' ? [T('Every Poké Mart')] : all[j].where.length ? all[j].where.map(w => w.label) : [all[j].title]))];
     const ic = I.iconCanvas(g, i);
     el.replaceChildren(
       h('div', { class: 'bd-tch' }, h('div', { class: 'gr' }, ic || ''), h('div', { class: 'tx' },

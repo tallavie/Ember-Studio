@@ -96,6 +96,9 @@ for (const f of process.argv.slice(2)) {
       check(at(1, /^Route 202$/, 'person'), 'Youngster Tristan (#1) stands on Route 202');
       const roark = [...Array(g.trainerCount).keys()].find(i => g.trainerName(i) === 'Roark');
       check(at(roark, /^Oreburgh City$/, 'script'), 'Roark is fought in a script in Oreburgh City');
+      // Barry's first battle: one trainer per starter, started by command 0x0125 in Route 201's script
+      check([850, 851, 852].every(i => g.trainer(i).team.length === 1 && g.trainer(i).team[0].level === 5 && at(i, /^Route 201$/, 'script')),
+        'Barry\'s first battle (850-852) is fought in a script on Route 201: ' + [850, 851, 852].map(i => JSON.stringify(W.get(i) || null)));
     } else {
       const joey = [...Array(g.trainerCount).keys()].find(i => g.trainerName(i) === 'Joey');
       check(at(joey, /^Route 30$/, 'person'), 'Youngster Joey stands on Route 30');

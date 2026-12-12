@@ -11,7 +11,8 @@
 //   where fought  the map headers in the game code (24 bytes a map; Platinum's arm9 as it is, HeartGold / SoulSilver's
 //                 packed: unpacked here, read only) give each map its event file, script file and place name. A person
 //                 whose script is 3000 + id - 1 is that trainer; 5000 + id - 1 is the second person of a double
-//                 battle. Battles a script starts: Platinum's command 0x00E5 (trainer, partner), HeartGold /
+//                 battle. Battles a script starts: Platinum's commands 0x00E5 (trainer, partner) and 0x0125 (trainer:
+//                 Barry's first battle, one per starter, followed by a Jump), HeartGold /
 //                 SoulSilver's 0x00D5 (trainer, partner, 0/1), found in the bytes of the script files and kept only when
 //                 a command the games put after a battle follows; these are "in a script", less sure than a person.
 //   rematches     Platinum: overlay 5, 240 entries of 6 × u16 (the trainer, then up to 5 rematch stages; 0 = no more,
@@ -26,13 +27,14 @@ const DSTrainers = (() => {
     trtbl: 'poketool/trmsg/trtbl.narc', trofs: 'poketool/trmsg/trtblofs.narc', lineBank: 617,
     events: 'fielddata/eventdata/zone_event.narc', scripts: 'fielddata/script/scr_seq.narc', placeBank: 433,
     hdr: { music: 10, script: 4, event: 16, place: 18 }, maps: 593,
-    battle: { cmd: 0xE5, size: 4, next: [0xEC, 0x16, 0x1B, 0x43, 0x1F] },
+    // 0x00E5 (trainer, partner); 0x0125 (trainer) starts Barry's first battle (script 427, one per starter), then a Jump
+    battles: [{ cmd: 0xE5, size: 4, next: [0xEC, 0x16, 0x1B, 0x43, 0x1F] }, { cmd: 0x125, size: 2, next: [0x16] }],
   };
   const HGSS = {
     trtbl: 'a/0/5/7', trofs: 'a/1/3/1', lineBank: 728,
     events: 'a/0/3/2', scripts: 'a/0/1/2', placeBank: 279,
     hdr: { music: 12, script: 6, event: 16, place: 18 }, maps: 540,
-    battle: { cmd: 0xD5, size: 6, next: [0xDC, 0x16] },
+    battles: [{ cmd: 0xD5, size: 6, next: [0xDC, 0x16] }],
   };
   const DEF = { pt: PT, hg: HGSS, ss: HGSS };
 
@@ -188,7 +190,7 @@ const DSTrainers = (() => {
     const d = def(g);
     return cached(g, 'where', [d.events, d.scripts, d.placeBank != null ? g.def.files.msg : d.events], () => {
       const hs = headers(g); if (!hs) return null;
-      const names = g.lines(d.placeBank), evs = narc(g, d.events), scr = narc(g, d.scripts), T = g.trainerCount, B = d.battle;
+      const names = g.lines(d.placeBank), evs = narc(g, d.events), scr = narc(g, d.scripts), T = g.trainerCount;
       const out = new Map();
       const add = (id, x) => {
         if (!out.has(id)) out.set(id, []);
@@ -198,9 +200,9 @@ const DSTrainers = (() => {
       // the battles each script file starts (by its bytes; see the top of this file)
       const byScript = new Map();
       scr.forEach((s, f) => {
-        for (let o = 0; o + B.size + 3 < s.length; o++) {
+        for (const B of d.battles) for (let o = 0; o + B.size + 3 < s.length; o++) {
           if (u16(s, o) !== B.cmd) continue;
-          const t = u16(s, o + 2), p = u16(s, o + 4);
+          const t = u16(s, o + 2), p = B.size > 2 ? u16(s, o + 4) : 0;
           if (!(t > 0 && t < T && p < T) || !B.next.includes(u16(s, o + 2 + B.size))) continue;
           if (!byScript.has(f)) byScript.set(f, new Set());
           byScript.get(f).add(t); if (p) byScript.get(f).add(p);

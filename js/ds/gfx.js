@@ -54,14 +54,14 @@ const DSGfx = (() => {
 
   // ---------- where the pictures are ----------
   const PT = {
-    mons: 'poketool/pokegra/pl_pokegra.narc', icons: 'poketool/icongra/pl_poke_icon.narc', trainers: 'poketool/trgra/trfgra.narc',
+    mons: 'poketool/pokegra/pl_pokegra.narc', forms: 'poketool/pokegra/pl_otherpoke.narc', formPal: 0, icons: 'poketool/icongra/pl_poke_icon.narc', trainers: 'poketool/trgra/trfgra.narc',
     anim: 'poketool/poke_edit/pl_poke_data.narc',
     scramble: { mons: 'f', trainers: 'f' }, iconPalAt: 0xF0780,      // where Platinum (Rev 1) keeps the icon palette table: a hint, checked
     ow: { arc: 'data/mmodel/mmodel.narc', ov: 5, at: 0x2BC34, wide: true },   // the sprite table: {u32 id, u32 file}
     marks: 'battle/graphic/pl_batt_obj.narc',                         // the type and move-kind icons (TYPE_MARKS)
   };
   const HGSS = {
-    mons: 'a/0/0/4', icons: 'a/0/2/0', trainers: 'a/0/5/8', anim: 'a/1/8/0',
+    mons: 'a/0/0/4', forms: 'a/1/1/4', formPal: 4, icons: 'a/0/2/0', trainers: 'a/0/5/8', anim: 'a/1/8/0',
     scramble: { mons: 'f', trainers: 'b' }, iconPalAt: 0xFFC10,      // in the unpacked arm9
     ow: { arc: 'a/0/8/1', ov: 1, at: 0x21BA8, wide: false, first: 1 }, // the sprite table: {u16 id, u16 file, u16 flags}, from id 1
     follow: { lut: 0xFF088, formMax: 0xFE8D4, female: 0xFECAE },     // species -> following Pokémon, in the unpacked arm9
@@ -185,8 +185,43 @@ const DSGfx = (() => {
   // ---------- Pokémon ----------
   // o: { back, shiny, female, form, frame }. A Pokémon of one gender shows the one it has. Forms are not read in this
   // version: a form asks for the base picture and says so (fallback: true).
+  // ---------- Pokémon with forms ----------
+  // The game draws these species from another archive (Platinum poketool/pokegra/pl_otherpoke.narc, HGSS a/1/1/4),
+  // every form, the first one too: their files in the main archive are not what a battle shows (the decompilations,
+  // BuildPokemonSpriteTemplate / GetMonSpriteCharAndPlttNarcIdsEx, switch on the species alone).
+  // [species, first picture, pictures, first palette (Platinum; HGSS 4 more: Pichu's pictures come before them), palettes]
+  //   pictures 'p': back and front a form, form by form; 'f': the backs of every form, then the fronts
+  //   palettes 'p': normal and shiny a form; '1': one pair for every form; 'n': the normal ones of every form, then the
+  //   shiny ones
+  // The number of forms is the room up to the next species (2 pictures a form); 132-133 are the eggs; the pictures end
+  // where the palettes start (tests/ds/gfx.js checks the sums against the archive).
+  const FORM_PICS = [[386, 0, 'p', 154, '1'], [201, 8, 'p', 156, '1'], [351, 64, 'f', 158, 'n'], [412, 72, 'p', 166, 'p'],
+    [413, 78, 'p', 172, 'p'], [422, 84, 'f', 178, 'p'], [423, 88, 'f', 182, 'p'], [421, 92, 'f', 186, 'n'], [493, 96, 'p', 190, 'p'],
+    [-1, 132], [492, 134, 'p', 228, 'p'], [479, 138, 'p', 232, 'p'], [487, 150, 'p', 244, 'p']];
+  const FORM_PICS_HGSS = [[172, 154, 'p', 248, 'p']];          // Pichu (the spiky-eared one)
+  const formTabs = {};
+  function formTable(g) {
+    if (formTabs[g.key]) return formTabs[g.key];
+    const P = GAMES[g.key], list = FORM_PICS.concat(g.key === 'pt' ? [] : FORM_PICS_HGSS), t = new Map();
+    const end = 154 + P.formPal;
+    list.forEach((z, i) => { if (z[0] < 0) return; const next = i + 1 < list.length ? list[i + 1][1] : end;
+      t.set(z[0], { sp: z[0], c: z[1], lay: z[2], p: z[3] + P.formPal, pr: z[4], n: (next - z[1]) / 2 }); });
+    return (formTabs[g.key] = t);
+  }
+  // the files of a form species' picture: { arc, pic, pal, shinyPal, form } (a form past the last is the first, as the game does)
+  function formFiles(g, sp, back, form) {
+    const P = GAMES[g.key], z = P && P.forms && formTable(g).get(sp); if (!z) return null;
+    const f = form > 0 && form < z.n ? form : 0, fr = back ? 0 : 1;
+    const pic = z.c + (z.lay === 'p' ? fr + f * 2 : fr * z.n + f);
+    const pal = s => z.p + (z.pr === '1' ? s : z.pr === 'n' ? s * z.n + f : s + f * 2);
+    return { arc: P.forms, pic, pal: pal(0), shinyPal: pal(1), form: f, forms: z.n };
+  }
+  function formCount(g, sp) { const z = GAMES[g.key] && GAMES[g.key].forms && formTable(g).get(sp); return z ? z.n : 1; }
+
   function mon(g, sp, o = {}) {
     const P = GAMES[g.key]; if (!P || !(sp > 0 && sp < SPECIES)) return null;
+    const ff = formFiles(g, sp, o.back, o.form | 0);
+    if (ff) return picture(g.img, ff.arc, ff.pic, o.shiny ? ff.shinyPal : ff.pal, { mode: P.scramble.mons, frame: o.frame });
     const e = narc(g.img, P.mons); if (!e || !e.files) return null;
     const b = sp * 6 + (o.back ? 0 : 2), has = i => !!(e.files[i] && e.files[i].length);
     const px = o.female && has(b) ? b : has(b + 1) ? b + 1 : b;
@@ -217,14 +252,21 @@ const DSGfx = (() => {
   }
   // monRaw(g, sp, { back, female }) -> { px (160x80, one byte a dot, frame 0 on the left), w, h, pal, shinyPal (16 BGR555
   // each), file } or null when the Pokémon has no such picture
+  // the files a picture is: { arc, f (picture), pal, shinyPal } or null; a form species from its forms archive
+  function monWhere(g, sp, o) {
+    const P = GAMES[g.key], ff = formFiles(g, sp, o.back, o.form | 0);
+    if (ff) return o.female ? null : { arc: ff.arc, f: ff.pic, pal: ff.pal, shinyPal: ff.shinyPal, form: ff.form };
+    const e = narc(g.img, P.mons); if (!e || !e.files) return null;
+    const f = monFile(e, sp, o.back, o.female); return f < 0 ? null : { arc: P.mons, f, pal: sp * 6 + 4, shinyPal: sp * 6 + 5, main: true };
+  }
   function monRaw(g, sp, o = {}) {
     const P = GAMES[g.key]; if (!P || !(sp > 0 && sp < SPECIES)) return null;
-    const e = narc(g.img, P.mons); if (!e || !e.files) return null;
-    const f = monFile(e, sp, o.back, o.female); if (f < 0) return null;
-    const c = ncgr(e.files[f]);
+    const w = monWhere(g, sp, o); if (!w) return null;
+    const e = narc(g.img, w.arc); if (!e || !e.files || !e.files[w.f] || !e.files[w.f].length) return null;
+    const c = ncgr(e.files[w.f]);
     if (c.bpp !== 4 || !c.rows || c.tw * 8 !== 160 || c.th * 8 !== 80) throw new Error('Not a 160 × 80 picture');
-    const pal = k => { const a = Array.from(nclr(e.files[sp * 6 + k]).subarray(0, 16), v => v & 0x7FFF); while (a.length < 16) a.push(0); return a; };
-    return { px: pixels(unscramble(c.data, P.scramble.mons), 160, 80, true), w: 160, h: 80, pal: pal(4), shinyPal: pal(5), file: f };
+    const pal = k => { const a = Array.from(nclr(e.files[k]).subarray(0, 16), v => v & 0x7FFF); while (a.length < 16) a.push(0); return a; };
+    return { px: pixels(unscramble(c.data, P.scramble.mons), 160, 80, true), w: 160, h: 80, pal: pal(w.pal), shinyPal: pal(w.shinyPal), file: w.f, arc: w.arc };
   }
   // monWrite(g, sp, { back, female }, px, pal, shiny): the picture's dots (160x80 as monRaw gives them) and the normal or
   // the shiny palette, into the game. The first four dots of the top row stay see-through (the key word above). It keeps
@@ -233,23 +275,24 @@ const DSGfx = (() => {
   // is copied with them in place (the sizes stay), not built again (11.8 MB).
   function monWrite(g, sp, o, px, pal, shiny) {
     const P = GAMES[g.key]; if (!P || !(sp > 0 && sp < SPECIES)) throw new Error('No such Pokémon');
-    const e = narc(g.img, P.mons); if (!e || !e.files) throw new Error('The pictures of the game were not found');
-    const f = monFile(e, sp, o.back, o.female); if (f < 0) throw new Error('This Pokémon has no such picture');
+    const w = monWhere(g, sp, o); if (!w) throw new Error('This Pokémon has no such picture');
+    const e = narc(g.img, w.arc); if (!e || !e.files) throw new Error('The pictures of the game were not found');
+    const f = w.f;
     const pic = e.files[f].slice(), c = ncgr(pic);
     if (c.bpp !== 4 || !c.rows || c.tw * 8 !== 160 || c.th * 8 !== 80 || c.data.length < 6400) throw new Error('Not a 160 × 80 picture');
     const plain = new Uint8Array(c.data.length);
     for (let i = 4; i < 160 * 80; i++) plain[i >> 1] |= (i & 1) ? (px[i] & 15) << 4 : px[i] & 15;
     if (P.scramble.mons !== 'f') throw new Error('Pictures scrambled from the end are not written');
     c.data.set(scramble(plain, u16(c.data, 0), 'f'));
-    const out = [[f, pic]], twin = f === sp * 6 + (o.back ? 1 : 3) ? f - 1 : -1;
+    const out = [[f, pic]], twin = w.main && f === sp * 6 + (o.back ? 1 : 3) ? f - 1 : -1;
     if (!o.female && twin >= 0 && e.files[twin] && e.files[twin].length && sameBytes(e.files[twin], e.files[f])) out.push([twin, pic]);
     if (pal) {
-      const k = sp * 6 + (shiny ? 5 : 4), pb = e.files[k].slice(), s = u16(pb, 12), at = s + 8 + u32(pb, s + 20);
+      const k = shiny ? w.shinyPal : w.pal, pb = e.files[k].slice(), s = u16(pb, 12), at = s + 8 + u32(pb, s + 20);
       if (at + 32 > pb.length) throw new Error('A palette shorter than 16 colours');
       for (let i = 0; i < 16; i++) { const v = (pal[i] || 0) & 0x7FFF; pb[at + i * 2] = v & 255; pb[at + i * 2 + 1] = v >> 8; }
       out.push([k, pb]);
     }
-    patch(g.img, P.mons, out);
+    patch(g.img, w.arc, out);
   }
   // ---------- writing a menu icon (by its icon number: iconNumber) ----------
   // 32 × 64 dots (frame 0 on top) in 8 × 8 tiles, 4 a row, not scrambled; its colours are one of the 3 palettes of 16
@@ -835,7 +878,7 @@ const DSGfx = (() => {
   }
 
   return { GAMES, SPECIES, ICON0, FORM_ICONS, FORM_ICONS_HGSS, ncgr, nclr, rgba, unscramble, scramble, pixels, arm9, narc, mon, monRaw, monWrite, animation, animFrames, hasFemale, icon, iconNumber, iconPals, findIconPals, iconRaw, iconWrite, iconPalSet, trainer, trainerCount,
-    trainerRaw, trainerWrite, TYPE_MARKS, lz10, typeIcon, kindIcon, typeCanvas, kindCanvas, overlay, owTable, overworld, overworldInfo, overworldIds, owRaw, owDots, owWrite, followTables, followerId, followerHasFemale,
+    trainerRaw, trainerWrite, formFiles, formCount, FORM_PICS, TYPE_MARKS, lz10, typeIcon, kindIcon, typeCanvas, kindCanvas, overlay, owTable, overworld, overworldInfo, overworldIds, owRaw, owDots, owWrite, followTables, followerId, followerHasFemale,
     toRGBA, canvas, player, monCanvas, iconCanvas, trainerCanvas, trainerPic, monIcon, monPic, overworldPic, owCanvas, savePNG, monHead, view };
 })();
 

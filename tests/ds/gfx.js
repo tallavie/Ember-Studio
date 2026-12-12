@@ -125,7 +125,8 @@ for (const f of process.argv.slice(2)) {
     if (!fr[0] || !fr[1] || !painted(fr[0]) || !painted(fr[1])) blank.push(sp + (back ? ' back' : ''));
   }
   check(!blank.length, 'animations that would show an empty picture: ' + blank.slice(0, 6).join(', '));
-  check(DSGfx.animFrames(g, 412)[1] === DSGfx.mon(g, 412) && DSGfx.animFrames(g, 1)[1] === DSGfx.mon(g, 1, { frame: 1 }), 'an empty second frame is the first; a real one is kept');
+  const empty2 = [...Array(493).keys()].map(i => i + 1).find(sp => { const f = DSGfx.mon(g, sp, { frame: 1 }); return f && !painted(f); });
+  check((empty2 == null || DSGfx.animFrames(g, empty2)[1] === DSGfx.mon(g, empty2)) && DSGfx.animFrames(g, 1)[1] === DSGfx.mon(g, 1, { frame: 1 }), `an empty second frame is the first (${empty2 || 'none empty'}); a real one is kept`);
 
   // ---- writing a battle picture (monRaw / monWrite, the pixel workbench)
   // every picture of the game: its first word unscrambles to 0 and scrambling it again with its own key gives the
@@ -277,6 +278,40 @@ for (const f of process.argv.slice(2)) {
         check(band && same(DSGfx.owDots(g, sid, f.off), px), `sprite ${sid}: a frame drawn under facing ${first.dir} is the one facing ${f.dir} shows first (written once, shown there)`);
         img.overrides.clear(); g.reload && g.reload();
       } else console.log('  (no sprite shows one frame in two directions)');
+    }
+
+    // ---------- Pokémon with forms: their own archive, every form ----------
+    {
+      const fa = DSGfx.narc(img, P.forms), ft = f => f && f.length >= 4 ? String.fromCharCode(f[0], f[1], f[2], f[3]) : '';
+      const end = fa.files.findIndex(f => ft(f) === 'RLCN'), used = new Map(); let bad = [], scr = [], n = 0, back = 0;
+      check(end === 154 + (g.key === 'pt' ? 0 : 4) && fa.files.slice(0, end).every(f => ft(f) === 'RGCN'), `forms archive: ${end} pictures, then the palettes`);
+      const sps = DSGfx.FORM_PICS.map(z => z[0]).filter(x => x > 0).concat(g.key === 'pt' ? [] : [172]);
+      for (const sp of sps) for (let form = 0; form < DSGfx.formCount(g, sp); form++) for (const bk of [false, true]) {
+        const w = DSGfx.formFiles(g, sp, bk, form);
+        for (const [k, want] of [[w.pic, 'RGCN'], [w.pal, 'RLCN'], [w.shinyPal, 'RLCN']]) {
+          if (ft(fa.files[k]) !== want) bad.push(sp + '/' + form + ':' + k);
+          const o = used.get(k); if (o && o !== sp) bad.push(k + ' in ' + o + ' and ' + sp); used.set(k, sp);
+        }
+        const d = DSGfx.ncgr(fa.files[w.pic]).data, plain = DSGfx.unscramble(d, 'f'); n++;
+        if (plain[0] || plain[1] || !same(DSGfx.scramble(plain, u16(d, 0), 'f'), d)) scr.push(w.pic);
+        const r = DSGfx.monRaw(g, sp, { back: bk, form });
+        DSGfx.monWrite(g, sp, { back: bk, form }, r.px, r.pal, false); DSGfx.monWrite(g, sp, { back: bk, form }, r.px, r.shinyPal, true); back++;
+      }
+      check(!bad.length, `forms: every picture and palette is where the game looks, none shared by two species (${bad.slice(0, 5).join(' ')})`);
+      check(!scr.length && n === end - 2, `forms: ${n} pictures scrambled forward and back to the same bytes (not: ${scr.slice(0, 5).join(' ')})`);
+      check(!img.overrides.size, `forms: ${back} pictures written back unchanged with both palettes`);
+      // the first form is the main archive's picture for these (the forms archive is what the battle reads)
+      const M = DSGfx.narc(img, P.mons).files, mainPx = i => DSGfx.pixels(DSGfx.unscramble(DSGfx.ncgr(M[i]).data, 'f'), 160, 80, true);
+      const eq = [[201, false], [479, false], [386, false], [351, false], [492, true]].filter(([sp, bk]) => !same(DSGfx.monRaw(g, sp, { back: bk }).px, mainPx(sp * 6 + (bk ? 1 : 3))));
+      check(!eq.length, `forms: Unown, Rotom, Deoxys, Castform (front) and Shaymin (back), form 1, are the main archive's picture (not: ${eq.map(z => z[0]).join(', ')})`);
+      // a stroke on a form goes to the forms archive only
+      const fid = img.id(P.forms), mid = img.id(P.mons), f0 = img.file(fid), m0 = img.file(mid), r = DSGfx.monRaw(g, 479, { form: 2 }), q = r.px.slice();
+      for (let x = 4; x < 160; x++) q[40 * 160 + x] = 1;
+      g.change('form stroke', () => DSGfx.monWrite(g, 479, { form: 2 }, q, null, false));
+      check(same(DSGfx.monRaw(g, 479, { form: 2 }).px.subarray(40 * 160, 41 * 160), q.subarray(40 * 160, 41 * 160)) && same(img.file(mid), m0) && !same(DSGfx.monRaw(g, 479, { form: 1 }).px, DSGfx.monRaw(g, 479, { form: 2 }).px),
+        'forms: a stroke on Rotom form 3 reads back, leaves the other forms and the main archive');
+      g.back(); check(same(img.file(fid), f0) && !img.overrides.size, 'forms: the stroke undone');
+      g.undo.length = 0; g.redo.length = 0;
     }
 
     // ---------- writing a trainer class's picture ----------

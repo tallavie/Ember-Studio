@@ -33,16 +33,16 @@ const DSMonPix = (() => {
   const name = sp => { const g = G(); return (g && g.species[sp]) || '#' + sp; };
 
   // the pictures of one Pokémon, as PixelBench wants them
-  function pictures(sp) {
+  function pictures(sp, form = 0) {
     const g = G(), out = [];
     for (const female of [false, true]) for (const shiny of [false, true]) for (const back of [false, true]) {
-      if (!DSGfx.monRaw(g, sp, { back, female })) continue;
+      if (!DSGfx.monRaw(g, sp, { back, female, form })) continue;
       const kind = (back ? 'back' : 'front') + (female ? 'F' : '');
       const label = (shiny ? 'Shiny ' : '') + (female ? 'female ' : '') + (back ? 'back' : 'front');
       out.push({ k: kind + (shiny ? 'S' : ''), kind, set: shiny ? 'shiny' : 'normal', ground: true, back, female, shiny,
         label: label[0].toUpperCase() + label.slice(1),
-        read: () => { if (G() !== g) return null; const r = DSGfx.monRaw(g, sp, { back, female }); return r && { px: stack(r.px), pal: shiny ? r.shinyPal : r.pal, w: 80, h: 160 }; },
-        write: (px, pal) => { if (G() !== g) throw new Error('Another game is open now: this picture was not written'); DSGfx.monWrite(g, sp, { back, female }, side(px), pal, shiny); } });
+        read: () => { if (G() !== g) return null; const r = DSGfx.monRaw(g, sp, { back, female, form }); return r && { px: stack(r.px), pal: shiny ? r.shinyPal : r.pal, w: 80, h: 160 }; },
+        write: (px, pal) => { if (G() !== g) throw new Error('Another game is open now: this picture was not written'); DSGfx.monWrite(g, sp, { back, female, form }, side(px), pal, shiny); } });
     }
     // Front, Back, Shiny front, Shiny back (as 0.7), then the female ones
     return out.sort((a, b) => (a.female - b.female) || (a.shiny - b.shiny) || (a.back - b.back));
@@ -70,7 +70,7 @@ const DSMonPix = (() => {
         if (!res) return false;
         px = new Uint8Array(80 * 160); px.set(res.px.subarray(0, 6400)); px.set(res.px.subarray(0, 6400), 6400);
       }
-      History.step('Pokémon · ' + name(sp) + ': ' + T(p.label) + ' · ' + T('Import PNG'), () => p.write(px, d.pal));
+      History.step('Pokémon · ' + name(sp) + (p.formName ? ' (' + p.formName + ')' : '') + ': ' + T(p.label) + ' · ' + T('Import PNG'), () => p.write(px, d.pal));
       toast(T(both ? 'Imported as the two frames, in the picture\'s own colours' : 'Imported as both frames, in the picture\'s own colours'));
       return true;
     } catch (x) { toast(x.message, 'err'); return false; }
@@ -92,15 +92,26 @@ const DSMonPix = (() => {
   }
 
   // open the workbench on one picture: k = 'front' | 'back' | 'frontS' | 'backS' | 'frontF' …
-  function open(sp, k = 'front') {
+  // a Pokémon with forms: o.form; the "Forms" card opens another form (each has its own pictures, most their own colours)
+  const formName = (g, sp, f) => sp === 493 ? g.types[f] || 'form ' + f : sp === 172 ? ['Pichu', 'Spiky-eared'][f] : (FORMS[sp] || [])[f] || 'form ' + f;
+  function formsCard(sp, form, p) {
+    const g = G(), n = DSGfx.formCount(g, sp), shared = sp === 386 || sp === 201;
+    return Workbench.card('Forms', Tf('{n} in the game', { n }), h('div', { class: 'ds-pb-ipals ds-pb-forms' },
+      ...Array.from({ length: n }, (_, f) => h('button', { class: 'fr-btn' + (f === form ? ' on' : ''), type: 'button', disabled: f === form,
+        onclick: () => open(sp, p.k, { form: f }) }, T(formName(g, sp, f))))),
+      h('div', { class: 'wb-hint' }, T(shared ? 'Every form has its own pictures; the colours are the same for all of them.' : 'Every form has its own pictures and colours.')));
+  }
+  function open(sp, k = 'front', o = {}) {
     const g = G(); if (!g || typeof PixelBench === 'undefined') return null;
+    const nf = DSGfx.formCount(g, sp), form = o.form > 0 && o.form < nf ? o.form : 0;
     let pics;
-    try { pics = pictures(sp); } catch (e) { toast(e.message, 'err'); return null; }
+    try { pics = pictures(sp, form); } catch (e) { toast(e.message, 'err'); return null; }
     if (!pics.length) { toast(T('This picture was not found in the game.'), 'err'); return null; }
     watch(g);
-    const nm = name(sp);
+    const fn = nf > 1 ? T(formName(g, sp, form)) : '', nm = name(sp) + (fn ? ' (' + fn + ')' : '');
+    pics.forEach(q => { q.formName = fn; });
     B = PixelBench.open({
-      back: 'Pokémon', file: nm, thing: { name: nm, pic: DSGfx.iconCanvas(sp, 24) },
+      back: 'Pokémon', file: name(sp) + (form ? '_' + form : ''), thing: { name: nm, pic: DSGfx.iconCanvas(sp, 24, form) },
       pictures: pics, cur: [k, k.replace('F', ''), pics[0].k].find(x => pics.some(p => p.k === x)),   // a female picture only one side has: the other side's picture
       label: p => 'Pokémon · ' + nm + ': ' + T(p.label),
       sets: [['normal', 'Normal'], ['shiny', 'Shiny']],
@@ -108,7 +119,7 @@ const DSMonPix = (() => {
       importNote: '80 × 80, see-through around it: it becomes both frames. 80 × 160 (what Export PNG gives) comes back as its two frames. In this picture\'s colours (double-click a colour to change it).',
       stripNote: 'Each picture is its two frames, the first on top; the game swaps them when the Pokémon comes out',
       importPNG: async p => { const f = await ImgTools.pick(); return f ? importPicture(sp, p, f) : false; },
-      side: (p, ed) => [battleCard(p, ed)],
+      side: (p, ed) => nf > 1 ? [battleCard(p, ed), formsCard(sp, form, p)] : [battleCard(p, ed)],
       onClose: () => { B = null; DS.show('pokemon'); },
     });
     return B;

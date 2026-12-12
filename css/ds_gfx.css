@@ -71,3 +71,5 @@ canvas.ds-mark.none { display: none; }
 .ds-pb-field { display: flex; justify-content: center; padding: 10px 0; border-radius: 10px; background: linear-gradient(#5FA8D8, #3E7FB8); }
 .ds-pb-menu { width: 128px; height: 64px; image-rendering: pixelated; }
 .ds-pb-walk { image-rendering: pixelated; }
+.ds-pb-ipals.ds-pb-forms { flex-direction: row; flex-wrap: wrap; }
+.ds-pb-forms .fr-btn { min-width: 0; padding: 4px 9px; }

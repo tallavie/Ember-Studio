@@ -345,6 +345,29 @@ const DSMaps = (() => {
     header(i) { return this.headers()[i]; }
     places() { return this.g.lines(this.F.loc); }
     placeName(i) { const h = this.header(i); return (h && this.places()[h.loc]) || '—'; }
+    // what a person or sign of map i says: the first message its script shows and waits on (Platinum: command 0x2C
+    // with the line, then 0x31; HeartGold and SoulSilver: 0x2D, then 0x32) from the map's text. Scripts of other files
+    // (numbers past the map's own) and scripts that only talk through other commands give ''
+    says(i, script) {
+      const h = this.header(i); if (!h || !script || !this.g.lines) return '';
+      const S = this._scr || (this._scr = N.NARC.parse(this.img.file(this.kind === 'pt' ? 'fielddata/script/scr_seq.narc' : 'a/0/1/2')).files);
+      const d = S[h.script]; if (!d) return '';
+      const v = new DataView(d.buffer, d.byteOffset, d.byteLength), at = [];
+      for (let p = 0; p + 4 <= d.length && v.getUint16(p, true) !== 0xFD13; p += 4) at.push(p + 4 + v.getInt32(p, true));
+      if (script > at.length) return '';
+      let o = at[script - 1];
+      for (let k = 0; k < 8 && o >= 0 && o + 6 <= d.length; k++) {        // the usual opening (a sound, lock, face the player), then a jump
+        const c = v.getUint16(o, true);
+        if (c === 0x49 || c === 0x4B) o += 4; else if (c === 0x60 || c === 0x61 || c === 0x68) o += 2; else if (c === 0x16) o += 6 + v.getInt32(o + 2, true); else break;
+      }
+      if (o < 0 || o >= d.length) return '';
+      const end = Math.min(d.length - 5, o + 400), op = this.kind === 'pt' ? 0x2C : 0x2D, wait = op + 5;
+      let lines; try { lines = this.g.lines(h.text); } catch (e) { return ''; }
+      for (let p = o; p <= end; p++) {
+        if (d[p] === op && d[p + 1] === 0 && d[p + 3] === wait && d[p + 4] === 0 && d[p + 2] < lines.length) return lines[d[p + 2]];
+      }
+      return '';
+    }
     // a header field changed (Platinum): one new table in 'arm9:headers'. Call inside a History step.
     setHeader(i, k, v) {
       if (!this.writable) throw new Error('HeartGold and SoulSilver keep their game code packed: map headers can only be read here');

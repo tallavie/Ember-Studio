@@ -41,7 +41,12 @@ for (const f of process.argv.slice(2)) {
     // the same table game.js finds for the wild areas
     const areas = g.areaNames(), tw = areas && areas.get(t.wild);
     check(!!tw && tw.includes('Twinleaf Town'), 'Twinleaf\'s wild area');
+    // what a person says: the Collector by the player's house (script 5) says line 11 of Twinleaf's text
+    check(/^Technology just blows me away/.test(M.says(411, 5)), 'the Collector\'s line: ' + M.says(411, 5).slice(0, 40));
   } else {
+    { let n = 0, got = 0;                       // people with a script of their map's own file: most say a line found this way
+      for (const h of hs) { if (h.events >= M.eventCount) continue; for (const e of M.events(h.events).obj) if (e.script && !e.trainer && e.script < 1000) { n++; if (M.says(h.i, e.script)) got++; } }
+      check(n > 500 && got / n > 0.5, 'people who say a line: ' + got + ' of ' + n); }
     const nb = hs.find(h => h.id === 'T20');
     check(!!nb && M.placeName(nb.i) === 'New Bark Town' && nb.matrix === 0, 'New Bark Town: ' + JSON.stringify(nb));
     check(hs.some(h => h.weather === 1 && /Route 33/.test(M.placeName(h.i))), 'Route 33 rains');

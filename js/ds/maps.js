@@ -533,6 +533,14 @@ const DSMapsUI = (() => {
     const hd = m.header(S.sel), E = hd.events < m.eventCount ? m.events(hd.events) : null, ox = A.x0 * 32, oz = A.y0 * 32;
     if (E) {
       const a0 = S.tool === 'events' || S.tool === 'header' ? 1 : .55;
+      // the chosen person's walking range: the tiles it may wander to round where it stands
+      const P = S.ev && S.ev.k === 'obj' ? E.obj[S.ev.i] : null;
+      if (P && (P.rx > 0 || P.rz > 0) && P.rx < 64 && P.rz < 64) {
+        const px = S.drag && S.drag.k === 'obj' && S.drag.i === S.ev.i ? S.drag.at[0] : P.x, pz = S.drag && S.drag.k === 'obj' && S.drag.i === S.ev.i ? S.drag.at[1] : P.z;
+        const x = v.x + (px - P.rx - ox) * z, y = v.y + (pz - P.rz - oz - liftAt(px - ox, pz - oz)) * z, w = (P.rx * 2 + 1) * z, hh = (P.rz * 2 + 1) * z;
+        ctx.fillStyle = 'rgba(64,160,255,.22)'; ctx.fillRect(x, y, w, hh);
+        ctx.setLineDash([5, 4]); ctx.strokeStyle = 'rgba(120,190,255,.9)'; ctx.lineWidth = 1.5; ctx.strokeRect(x + .75, y + .75, w - 1.5, hh - 1.5); ctx.setLineDash([]);
+      }
       for (const k of ['trig', 'bg', 'warp', 'obj']) {
         const at = E[k].map((e, n) => (S.drag && S.drag.k === k && S.drag.i === n) ? [S.drag.at[0], S.drag.at[1], n] : [e.x, e.z, n]);
         if (k === 'obj') at.sort((a, b) => a[1] - b[1] || a[2] - b[2]);    // people further south stand in front
@@ -563,6 +571,13 @@ const DSMapsUI = (() => {
     x.strokeStyle = '#F4C430'; x.lineWidth = 1.5; x.strokeRect(fx + .75, fy + .75, fw - 1.5, fh - 1.5);
     W.miniS = s;
     c.hidden = fx <= 0 && fy <= 0 && fx + fw >= cw && fy + fh >= ch;      // everything is on screen: no need
+  }
+  // what a person or sign says (its first line, on one line), under its name in the list
+  function sayLine(m, k, e) {
+    if ((k !== 'obj' && k !== 'bg') || (k === 'obj' && e.trainer)) return null;
+    let t = ''; try { t = m.says(S.sel, e.script); } catch (er) { t = ''; }
+    t = t.replace(/\\[rnf]|[\r\n\f]+/g, ' ').replace(/\s+/g, ' ').trim();
+    return t ? h('small', { class: 'mp-say', title: t }, txt(t)) : null;
   }
   // the map's name on a yellow tab at its north-west corner (as 0.7 does), each neighbour's on a dark one at its own
   function nameTabs(ctx, m, A, v, z) {
@@ -799,7 +814,7 @@ const DSMapsUI = (() => {
     const chip = (t, l, n) => h('button', { class: 'bd-pdp' + (S.kindF === t ? ' on' : ''), type: 'button', onclick: () => { S.kindF = t; cards(); draw(); } }, T(l), h('b', {}, txt(n)));
     const chips = h('div', { class: 'bd-pdk mp-chips' }, chip(null, 'All', all.length), ...KINDS.filter(([t]) => count(t)).map(([t, l]) => chip(t, l, count(t))));
     for (const { k, n, e } of all.filter(x => !S.kindF || x.kind === S.kindF)) list.append(h('button', { class: 'mp-ev' + (S.ev && S.ev.k === k && S.ev.i === n ? ' on' : ''), onclick: () => { S.ev = { k, i: n }; centreOn(e.x, e.z); cards(); draw(); } },
-      (k === 'obj' && owThumb(m, e.gfx, 1)) || h('i', { class: 'k-' + k, style: { background: EVC[k] } }), h('span', {}, h('bdi', { dir: 'auto' }, txt(evName(m, k, e)))), h('small', {}, txt(e.x + ', ' + e.z))));
+      (k === 'obj' && owThumb(m, e.gfx, 1)) || h('i', { class: 'k-' + k, style: { background: EVC[k] } }), h('span', {}, h('bdi', { dir: 'auto' }, txt(evName(m, k, e))), sayLine(m, k, e)), h('small', {}, txt(e.x + ', ' + e.z))));
     return Workbench.card('People & doors', T(TOOL_NOTE.events), chips,
       users.length ? h('div', { class: 'wb-hint warn' }, ico(IC.warn), txt(' '), Tf('These are also the people and doors of {maps}: a change here is a change there.', { maps: users.map(i => label(m, i)).join(', ') })) : null,
       E.obj.length + E.warp.length + E.bg.length + E.trig.length ? list : h('div', { class: 'wb-hint' }, T('Nobody and nothing here.')),

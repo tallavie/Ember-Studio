@@ -268,7 +268,84 @@ const DSTrainers = (() => {
     return last;
   }
 
-  return { AI, KINDS, kind, shown, className, pairs, offsets, lines, setLine, lineBank, aiRules, aiMasks, aiName, unpack, arm9, headers, where, rematches, movesAt, DEF };
+  // ---------- every time you meet them (0.7's meetings, js/trainers.js) ----------
+  // One person: the same name in the same class (the Elite Four and the champion count as one class). Their battles, by
+  // level, are the meetings. When the first meeting comes in versions (the rival: one per starter, told apart by the
+  // family of the one Pokémon that differs), each later meeting groups the slots of those families, the same team size
+  // and about the same level. Two people whose versions are the same families are one (HeartGold's rival is a
+  // "Passerby" in Cherrygrove). Platinum's Vs. Seeker table is exact: each row is one person and its stages the meetings
+  // (0xFFFF: the team of the stage before). A name met once, more than 12 times (a class of many people), or never on a
+  // map is not a person met again.
+  // -> Map(id -> { m: { enc: [{ lvl, slots: [{ id, v }], seeker, same }], versions }, i (the meeting), v (the version's family) })
+  function meetings(g) {
+    const d = def(g), f = g.def.files;
+    return cached(g, 'meet', [f.trdata, f.trpoke, f.evo, f.msg, d.events, d.scripts], () => {
+      const pre = new Map();
+      for (let s = 1; s < g.species.length; s++) for (const e of g.evolutions(s)) if (e.species && !pre.has(e.species)) pre.set(e.species, s);
+      const root = sp => { let s = sp; for (let k = 0; k < 8 && pre.has(s); k++) s = pre.get(s); return s; };
+      const of = new Map(), T = g.trainerCount, w = where(g), rem = rematches(g);
+      const lvl = id => Math.max(0, ...g.trainer(id).team.map(m => m.level));
+      // Platinum's Vs. Seeker rows
+      if (rem) for (const e of rem.list) {
+        const enc = []; let prev = null;
+        e.ids.forEach((v, k) => {
+          if (!v) return;
+          if (v === 0xFFFF) { if (prev) enc.push({ lvl: prev.lvl, slots: prev.slots, seeker: true, same: true }); return; }
+          prev = { lvl: lvl(v), slots: [{ id: v, v: 0 }], seeker: k > 0 }; enc.push(prev);
+        });
+        if (enc.length < 2) continue;
+        const m = { enc, versions: false };
+        enc.forEach((c, i) => { if (!c.same) c.slots.forEach(x => { if (!of.has(x.id)) of.set(x.id, { m, i, v: 0 }); }); });
+      }
+      // everyone else: by class and name
+      const byKey = new Map();
+      for (let id = 1; id < T; id++) {
+        if (of.has(id)) continue;
+        const t = g.trainer(id), name = (g.trainerName(id) || '').trim(); if (!name || !t.team.length) continue;
+        const c = className(g, t.cls), key = (/elite four|champion/i.test(c) ? 'E' : t.cls) + ':' + name;
+        if (!byKey.has(key)) byKey.set(key, []);
+        byKey.get(key).push({ id, lvl: lvl(id), n: t.team.length, roots: t.team.map(m => root(m.species)) });
+      }
+      const groups = [];
+      for (const slots of byKey.values()) {
+        slots.sort((a, b) => a.lvl - b.lvl || a.id - b.id);
+        // the versions: the first meeting's slots (lowest level, same size) differ in one family each
+        const first = slots.filter(x => x.lvl === slots[0].lvl && x.n === slots[0].n);
+        let trio = new Set();
+        if (first.length > 1) {
+          const common = first[0].roots.filter(r => first.every(x => x.roots.includes(r)));
+          const vs = first.map(x => x.roots.filter(r => !common.includes(r)));
+          if (vs.every(v => v.length === 1) && new Set(vs.map(v => v[0])).size === first.length) trio = new Set(vs.map(v => v[0]));
+        }
+        groups.push({ slots, trio, k3: [...trio].sort((a, b) => a - b).join(',') });
+      }
+      // one meeting in versions, at the level of another person's first meeting with the same versions, is that person
+      // before you know their name (HeartGold's Passerby); partners of the same level elsewhere (Lucas, Dawn) are not
+      for (const gr of groups) {
+        if (gr.trio.size < 2 || gr.slots.some(x => x.lvl !== gr.slots[0].lvl)) continue;
+        const to = groups.find(o => o !== gr && !o.gone && o.k3 === gr.k3 && o.slots.length > gr.slots.length && o.slots[0].lvl === gr.slots[0].lvl);
+        if (to) { to.slots.push(...gr.slots); gr.gone = true; }
+      }
+      for (const { slots, trio, gone } of groups) {
+        if (gone) continue;
+        slots.sort((a, b) => a.lvl - b.lvl || a.id - b.id);
+        if (w && !slots.some(x => w.has(x.id))) continue;
+        for (const x of slots) { const k = x.roots.filter(r => trio.has(r)); x.v = k.length === 1 ? k[0] : 0; }
+        const enc = [];
+        for (const x of slots) {
+          const c = enc[enc.length - 1];
+          if (c && trio.has(x.v) && Math.abs(c.lvl - x.lvl) <= 3 && c.slots.every(y => trio.has(y.v) && y.v !== x.v && y.n === x.n)) { c.slots.push(x); c.lvl = Math.max(c.lvl, x.lvl); }
+          else enc.push({ lvl: x.lvl, slots: [x] });
+        }
+        if (enc.length < 2 || enc.length > 12) continue;
+        const m = { enc, versions: trio.size > 1 };
+        enc.forEach((e, i) => e.slots.forEach(x => of.set(x.id, { m, i, v: x.v })));
+      }
+      return of;
+    });
+  }
+
+  return { AI, KINDS, kind, shown, className, pairs, offsets, lines, setLine, lineBank, aiRules, aiMasks, aiName, unpack, arm9, headers, where, rematches, meetings, movesAt, DEF };
 })();
 
 if (typeof module !== 'undefined') module.exports = DSTrainers;

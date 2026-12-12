@@ -119,6 +119,23 @@ for (const f of process.argv.slice(2)) {
     check(R && [...R.of.keys()].every(id => g.trainerName(id) === g.trainerName(R.of.get(id).e.ids[0])), 'every rematch stage has the name of its trainer');
   } else check(R === null, 'no Vs. Seeker table outside Platinum');
 
+  // ---------- every time you meet them ----------
+  const M = DST.meetings(g), sameM = (a, b) => M.get(a) && M.get(b) && M.get(a).m === M.get(b).m;
+  const ppl = new Set([...M.values()].map(x => x.m));
+  console.log(`  meetings: ${ppl.size} people met more than once, ${[...ppl].filter(m => m.versions).length} in versions`);
+  check([...ppl].every(m => m.enc.length >= 2 && m.enc.length <= 12), 'every person has 2 to 12 meetings');
+  if (g.key === 'pt') {
+    const b = M.get(850);
+    check(b && b.m.versions && b.i === 0 && b.m.enc[0].slots.map(x => x.id).join(',') === '850,851,852' && sameM(850, 247) && M.get(247).i === 1,
+      'Barry: one person, versions by starter, Route 201 then Route 203: ' + (b && b.m.enc.map(e => e.slots.map(x => x.id).join('/')).join(' > ')));
+    check(M.get(1) && M.get(1).m.enc.map(e => e.slots[0].id).join(',') === '1,765,766,767' && M.get(1).m.enc[1].seeker, 'Tristan\'s meetings are his Vs. Seeker stages');
+    check(!M.get(613), 'Lucas (a partner of the same starters) is not joined to Barry');
+  } else {
+    const silver = [...Array(g.trainerCount).keys()].find(i => g.trainerName(i) === 'Silver' && g.trainer(i).team.length === 3);
+    const pb = [...Array(g.trainerCount).keys()].find(i => g.trainer(i).team.length === 1 && g.trainer(i).team[0].level === 5 && (W.get(i) || []).some(x => /^Cherrygrove City$/.test(x.place)));
+    check(silver && pb && sameM(silver, pb) && M.get(silver).m.versions, 'the rival is one person with versions, the Cherrygrove battle included: ' + silver + ' ' + pb);
+  }
+
   // ---------- moves at a level ----------
   const mv = DST.movesAt(g, 1, 10);
   check(mv.length === 4 && mv.every(x => x >= 0) && mv.includes(33), 'Bulbasaur at 10 knows Tackle: ' + mv.map(x => g.moveNames[x]));

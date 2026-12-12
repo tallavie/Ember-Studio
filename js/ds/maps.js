@@ -63,6 +63,12 @@ const DSMapsUI = (() => {
   }
   const home = m => { const id = m.kind === 'pt' ? 'T01' : 'T20'; const h0 = m.headers().find(h => h.id === id); return h0 ? h0.i : 0; };
   const label = (m, i) => m.placeName(i) + ' ' + m.header(i).id;
+  // a person's look as the game draws it (js/ds/overworld.js), or null (a sign, a berry patch, a look set by a variable)
+  const owSprite = (m, gfx, dir) => typeof DSOverworld !== 'undefined' ? DSOverworld.canvas(m.g, gfx, { dir }) : null;
+  const owThumb = (m, gfx, dir, cls) => {
+    const sp = owSprite(m, gfx, dir); if (!sp) return null;
+    const c = h('canvas', { class: 'pixel mp-ow ' + (cls || ''), width: sp.width, height: sp.height }); c.getContext('2d').drawImage(sp, 0, 0); return c;
+  };
   const evName = (m, k, e) => k === 'obj' ? (DSMapSprites[m.kind][e.gfx] || 'Sprite ' + e.gfx) : k === 'warp' ? '→ ' + (m.header(e.header) ? label(m, e.header) : '#' + e.header)
     : k === 'bg' ? (DSMaps.BGTYPE[e.type] || 'Type ' + e.type) + ' · script ' + e.script : 'Script ' + e.script + ' · ' + e.w + '×' + e.l;
 
@@ -482,12 +488,12 @@ const DSMapsUI = (() => {
       ctx.globalAlpha = S.tool === 'events' || S.tool === 'header' ? 1 : .55;
       for (const k of ['trig', 'bg', 'warp', 'obj']) {
         if (S.hide[k]) continue;
-        E[k].forEach((e, n) => {
-          let ex = e.x, ez = e.z;
-          if (S.drag && S.drag.k === k && S.drag.i === n) { ex = S.drag.at[0]; ez = S.drag.at[1]; }
+        const at = E[k].map((e, n) => (S.drag && S.drag.k === k && S.drag.i === n) ? [S.drag.at[0], S.drag.at[1], n] : [e.x, e.z, n]);
+        if (k === 'obj') at.sort((a, b) => a[1] - b[1] || a[2] - b[2]);    // people further south stand in front
+        for (const [ex, ez, n] of at) {
           const x = v.x + (ex - ox) * z, y = v.y + (ez - oz) * z, sel = S.ev && S.ev.k === k && S.ev.i === n;
-          mark(ctx, k, e, x, y, z, sel);
-        });
+          mark(ctx, k, E[k][n], x, y, z, sel, m);
+        }
       }
       ctx.globalAlpha = 1;
     }
@@ -519,8 +525,18 @@ const DSMapsUI = (() => {
     if (nw) tab(v.x + (nw[0] - A.x0) * 32 * z + 1, v.y + (nw[1] - A.y0) * 32 * z + 1, m.placeName(S.sel) + '  ' + m.header(S.sel).id, true);
   }
   // one event on the stage: a person a circle (with the way it faces), a door a square, a sign a diamond, a trigger its area
-  function mark(ctx, k, e, x, y, z, sel) {
+  function mark(ctx, k, e, x, y, z, sel, m) {
     const c = EVC[k], s = Math.max(5, z * .72), cx = x + z / 2, cy = y + z / 2;
+    // close enough: a person is their sprite (32 game pixels on a 16-pixel tile), feet on the tile, over a ring of the kind's colour
+    const sp = k === 'obj' && z >= 8 && m ? owSprite(m, e.gfx, e.dir) : null;
+    if (sp) {
+      const f = z / 16, w = sp.width * f, hh = sp.height * f;
+      ctx.beginPath(); ctx.ellipse(cx, y + z * .8, z * .42, z * .2, 0, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.fill(); ctx.lineWidth = sel ? 2.5 : 1.5; ctx.strokeStyle = sel ? '#fff' : c; ctx.stroke();
+      ctx.drawImage(sp, Math.round(cx - w / 2), Math.round(y + z - hh), Math.round(w), Math.round(hh));
+      if (sel) { ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.strokeRect(x + 1, y + 1, z - 2, z - 2); }
+      return;
+    }
     ctx.lineWidth = sel ? 2.5 : 1.2; ctx.strokeStyle = sel ? '#fff' : 'rgba(0,0,0,.6)';
     if (k === 'trig') {
       ctx.fillStyle = 'rgba(229,169,60,.28)'; ctx.fillRect(x, y, Math.max(1, e.w) * z, Math.max(1, e.l) * z);
@@ -711,7 +727,7 @@ const DSMapsUI = (() => {
     const E = m.events(hd.events), users = m.eventUsers(hd.events).filter(i => i !== S.sel);
     const list = h('div', { class: 'mp-scroll mp-evs' });
     for (const k of ORDER) E[k].forEach((e, n) => list.append(h('button', { class: 'mp-ev' + (S.ev && S.ev.k === k && S.ev.i === n ? ' on' : '') + (S.hide[k] ? ' off' : ''), onclick: () => { S.ev = { k, i: n }; centreOn(e.x, e.z); cards(); draw(); } },
-      h('i', { class: 'k-' + k, style: { background: EVC[k] } }), h('span', {}, h('bdi', { dir: 'auto' }, txt(evName(m, k, e)))), h('small', {}, txt(e.x + ', ' + e.z)))));
+      (k === 'obj' && owThumb(m, e.gfx, 1)) || h('i', { class: 'k-' + k, style: { background: EVC[k] } }), h('span', {}, h('bdi', { dir: 'auto' }, txt(evName(m, k, e)))), h('small', {}, txt(e.x + ', ' + e.z)))));
     return Workbench.card('People & doors', T(TOOL_NOTE.events),
       h('div', { class: 'mp-kinds' }, ...ORDER.map(k => h('button', { class: S.hide[k] ? 'off' : 'on', title: S.hide[k] ? T('Show them') : T('Hide them'), onclick: () => { S.hide[k] = !S.hide[k]; if (S.ev && S.ev.k === k) S.ev = null; cards(); draw(); } },
         h('i', { style: { background: EVC[k] } }), txt(E[k].length + ' '), T(EVN[k][E[k].length === 1 ? 0 : 1].toLowerCase())))),
@@ -739,7 +755,7 @@ const DSMapsUI = (() => {
     if (k === 'obj') {
       const nm = DSMapSprites[m.kind][e.gfx] || 'Sprite ' + e.gfx;
       const btn = h('button', { class: 'mp-pickbtn', 'data-k': 'ev-gfx', onclick: () => Board.menu(btn, Object.entries(DSMapSprites[m.kind]).map(([id, n]) => ({ label: n, game: true, end: id, on: +id === e.gfx, find: n + ' ' + id, go: () => set('gfx', 'sprite')(+id) })), { find: true }) },
-        h('bdi', { dir: 'auto' }, txt(nm)), h('small', {}, txt('#' + e.gfx)));
+        owThumb(m, e.gfx, e.dir, 'big'), h('bdi', { dir: 'auto' }, txt(nm)), h('small', {}, txt('#' + e.gfx)));
       rows.push(row('Sprite', btn),
         row('Moves', m.kind === 'pt' ? sel(Array.from({ length: 55 }, (_, n) => [n, DSMaps.moveName('pt', n)]), e.move, set('move', 'movement'), 'ev-move') : num('move', 'movement', 0, 65535)),
         row('Faces', sel(DSMaps.DIRS.map((d, n) => [n, T(d)]), e.dir, set('dir', 'direction'), 'ev-dir')),

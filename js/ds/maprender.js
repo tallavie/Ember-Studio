@@ -170,6 +170,13 @@ const DSMapRender = (() => {
           const h = mx.headers ? mx.headers[c] : hdr, a = this.m.header(h) ? this.m.header(h).area : -1;
           if (a >= 0 && ok(a)) found = a;
         }
+        // a matrix several maps share (rooms, caves): the area of another map on it; at last any area whose set has them all
+        if (found < 0) for (const h of this.m.headers()) if (h.matrix === mi && h.area !== own && ok(h.area)) { found = h.area; break; }
+        if (found < 0) {                                         // else the area that has the most of them (the game data has a few
+          const has = a => { const A = this.area(a), T = A && this.set('mapTex', A.tex); return T ? this.chunkMats(l).filter(n => T.texBy.has(n)).length : -1; };
+          let most = has(own);                                   // rooms naming a texture no set holds)
+          for (let a = 0; a < this.arc('area').length; a++) { const n = has(a); if (n > most) { most = n; found = a; } }
+        }
         if (found >= 0) best = found;
       }
       this.areas.set(key, best);

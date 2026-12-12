@@ -109,3 +109,6 @@ body.fr-with-side .mp-this { inset-inline-end: calc(var(--side-room) + 16px); }
 .wb-hint.warn svg.i { width: 12px; height: 12px; vertical-align: -2px; }
 .mp-cards .mp-kv > span { min-width: 140px; }
 .mp-row :disabled, .mp-flags :disabled, .mp-flags label:has(:disabled) { opacity: .5; cursor: not-allowed; }
+/* people's sprites (js/ds/overworld.js): 32 game pixels shown at 24 in the list, 32 on the sprite button */
+.mp-ow { width: 24px; height: 24px; flex: none; margin: -4px 0 -4px -4px; image-rendering: pixelated; }
+.mp-ow.big { width: 32px; height: 32px; margin: -6px 0; }

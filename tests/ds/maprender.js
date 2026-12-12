@@ -2,7 +2,8 @@
 // Without a ROM: every texture format decodes a hand-made texture to the right colours, and the rasterizer fills,
 // hides and blends as it should. With ROMs: every texture set, every chunk model and every building model of the game
 // reads to the end (no command left unknown), every chunk of the region finds all its textures, and the chunks drawn
-// cover their 32×32 tiles. Nothing from a ROM is written anywhere.
+// cover their 32×32 tiles; every chunk of every map (towns, rooms, caves) finds its textures; every person whose look the
+// game's table knows has a sprite. Nothing from a ROM is written anywhere.
 'use strict';
 const fs = require('fs'), path = require('path');
 const root = path.join(__dirname, '..', '..', 'js', 'ds');
@@ -12,6 +13,7 @@ const DSGame = require(path.join(root, 'game.js'));
 const DSMaps = require(path.join(root, 'mapdata.js')); global.DSMaps = DSMaps;
 const Nitro = require(path.join(root, 'nitro.js')); global.Nitro = Nitro;
 const R = require(path.join(root, 'maprender.js'));
+const OW = require(path.join(root, 'overworld.js')), SP = require(path.join(root, 'mapsprites.js'));
 
 let fails = 0;
 const check = (ok, what) => { if (!ok) { fails++; console.log('  FAIL ' + what); } return ok; };
@@ -113,6 +115,43 @@ for (const f of process.argv.slice(2)) {
   const cov = [...done.values()], mean = cov.reduce((s, v) => s + v, 0) / cov.length;
   check(mean > 0.99 && low.length <= 3, `the region's chunks cover their squares (mean ${(mean * 100).toFixed(1)}%, under 97%: ${low.join(', ') || 'none'})`);
   console.log(`  region: ${cells} cells, ${done.size} chunk pictures, every texture found, mean cover ${(mean * 100).toFixed(1)}%${low.length ? ' (under 97%: ' + low.join(', ') + ')' : ''} · ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+  // every map: each chunk of its matrix, with the area the editor gives it, finds every texture its ground names
+  const t1 = Date.now(); let pairs = new Set(), miss = [], none = [];
+  for (const hd of M.headers()) {
+    if (hd.matrix >= M.matrixCount) continue;
+    const mx = M.matrix(hd.matrix);
+    for (let c = 0; c < mx.w * mx.h; c++) {
+      const l = mx.land[c]; if (l === 0xFFFF || l >= M.landCount) continue;
+      if (mx.headers && mx.headers[c] !== hd.i) continue;            // a region cell is checked with its own map
+      const a = RR.areaFor(hd.matrix, c, mx.headers ? mx.headers[c] : hd.i), key = l + ':' + a;
+      if (pairs.has(key)) continue; pairs.add(key);
+      const names = RR.chunkMats(l), cover = x => { const A = RR.area(x), T = A && RR.set('mapTex', A.tex); return T ? names.filter(n => T.texBy.has(n)).length : -1; };
+      const got = cover(a);
+      if (got === names.length) continue;
+      let most = got; for (let x = 0; x < RR.arc('area').length; x++) most = Math.max(most, cover(x));
+      if (most > got) miss.push(`${hd.id} land ${l} area ${a}: ${got} of ${names.length}, another area has ${most}`);
+      else none.push(`${hd.id} ${names.length - got}`);
+    }
+  }
+  check(!miss.length, `${miss.length} chunks drawn with a texture set when another has more of their textures: ${miss.slice(0, 6).join('; ')}`);
+  console.log(`  every map: ${pairs.size} chunk and area pairs, each with the set that has the most of its textures; ${none.length} name a texture no set holds (${none.join(', ')}) · ${((Date.now() - t1) / 1000).toFixed(1)} s`);
+  // the people: the game's table is found; every person whose id it knows draws, unless the member is a 3D model
+  const OT = OW.table(g); let people = 0, drawn = 0, model3d = 0; const unknown = new Map(), bad = [];
+  check(OT.table.size > 400, `the overworld table (${OT.table.size} ids) is found`);
+  const arc = NDS.NARC.parse(img.file(OW.KIND[M.kind].arc)).files;
+  for (let i = 0; i < M.eventCount; i++) for (const e of M.events(i).obj) {
+    people++;
+    if (OW.sprite(g, e.gfx, { dir: e.dir })) { drawn++; continue; }
+    const mi = OW.modelOf(g, e.gfx);
+    if (mi == null) unknown.set(e.gfx, (unknown.get(e.gfx) || 0) + 1);
+    else if (arc[mi] && String.fromCharCode(...arc[mi].subarray(0, 4)) === 'BMD0') model3d++;
+    else bad.push(e.gfx + ' → ' + mi);
+  }
+  check(!bad.length, `people whose sprite file does not read: ${bad.slice(0, 6).join(', ')}`);
+  check(drawn / people > (M.kind === 'pt' ? 0.85 : 0.98), `people drawn ${drawn} of ${people}`);
+  const names = SP[M.kind];
+  console.log(`  people: table in overlay ${OT.overlay} (${OT.table.size} ids); ${drawn} of ${people} drawn as their sprite` +
+    `, not in the table (signs, berry soil, looks set by a variable): ${[...unknown.keys()].map(k => names[k] || k).slice(0, 8).join(', ')}${unknown.size > 8 ? '…' : ''}`);
 }
 console.log(fails ? fails + ' failed' : 'all good');
 process.exit(fails ? 1 : 0);

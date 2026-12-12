@@ -104,5 +104,15 @@ const DSTutorsUI = (() => {
     return h('div', {}, el || '', ...rows);
   };
 
+  // the Moves table's "Taught by" column (0.7's moves table: TM / HM / Tutor): the discs that teach a move, then the tutors
+  if (typeof DS !== 'undefined') (DS.moveCols = DS.moveCols || []).push(g => {
+    const by = new Map(), add = (mv, x) => { if (!(mv > 0)) return; if (!by.has(mv)) by.set(mv, []); if (!by.get(mv).includes(x)) by.get(mv).push(x); };
+    try { if (DSItems.ok(g)) DSItems.tmMoves(g).forEach((mv, k) => add(mv, DSItems.tmName(k))); } catch (e) { console.error(e); }
+    try { DSTutors.moves(g).forEach(m => add(m.move, T('Tutor'))); } catch (e) { console.error(e); }
+    const of = i => by.get(i) || [];
+    return [{ k: 'taught', name: 'Taught by', w: 120, get: i => of(i).join(' · '),
+      cell: i => { const l = of(i); return l.length ? h('span', {}, D(l.join(' · '))) : h('span', { class: 'dim' }, '—'); } }];
+  });
+
   return { get showing() { return showing; }, render };
 })();

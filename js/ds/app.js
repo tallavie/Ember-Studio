@@ -365,6 +365,7 @@ DS.screens.moves = function (root) {
         { k: 'prio', name: 'Priority', num: true, w: 70, get: i => m(i).prio, set: (i, v) => g.setMove(i, 'prio', v), min: -7, max: 7, cell: i => { const p = m(i).prio; return h('span', { class: p ? '' : 'dim' }, D(p > 0 ? '+' + p : p < 0 ? '−' + -p : '0')); } },
         { k: 'effect', name: 'Effect number', head: 'Effect', num: true, w: 66, get: i => m(i).effect, cell: i => h('span', { class: 'dim' }, D(m(i).effect)) },
         { k: 'learn', name: 'Learned by level', get: i => (this.learners().get(i) || []).length, num: true, w: 96, cell: i => { const n = (this.learners().get(i) || []).length; return h('span', { class: n ? '' : 'dim' }, D(n)); } },
+        ...(this.moveCols || []).flatMap(f => f(g)),   // columns other files add (js/ds/tutors.js: Taught by)
       ],
     };
     const t = DataTable.mount(root, def);

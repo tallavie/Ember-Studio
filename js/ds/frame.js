@@ -22,18 +22,21 @@ const DSFrame = (() => {
     moves: '<svg class="i" viewBox="0 0 16 16"><path d="M9.5 1.8 4 9h4l-1.5 5.2L12 7H8z"/></svg>',
     wild: '<svg class="i" viewBox="0 0 16 16"><path d="M3 14c0-4 1-7 3-9M8 14c0-3.5.3-6.5 1.5-9M13 14c0-3-1.2-5.5-3-7.5M1.5 14h13"/></svg>',
     text: '<svg class="i" viewBox="0 0 16 16"><path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z"/><path d="M5 6.2h6M5 8.2h4"/></svg>',
+    maps: '<svg class="i" viewBox="0 0 16 16"><path d="M1.5 3.5 5.5 2l5 1.5 4-1.5v10.5l-4 1.5-5-1.5-4 1.5z"/><path d="M5.5 2v10.5M10.5 3.5V14"/></svg>',
   };
   const icon = k => PI[k] ? svg(PI[k]) : Frame.icon(k);
   const txt = s => document.createTextNode(s == null ? '' : String(s));
 
   const AREAS = [
-    { id: 'world', name: 'World', sub: 'Where the game happens', places: ['wild'] },
+    { id: 'world', name: 'World', sub: 'Where the game happens', places: ['maps', 'wild'] },
     { id: 'story', name: 'Story', sub: 'What the game says', places: ['text'] },
     { id: 'cast', name: 'Cast', sub: 'Who is in it', places: ['pokemon', 'trainers'] },
     { id: 'things', name: 'Things', sub: 'What Pokémon use', places: ['moves'] },
   ];
-  const PLACE = { pokemon: 'Pokémon', trainers: 'Trainers', moves: 'Moves', wild: 'Wild Pokémon', text: 'Text' };
+  const PLACE = { maps: 'Maps', pokemon: 'Pokémon', trainers: 'Trainers', moves: 'Moves', wild: 'Wild Pokémon', text: 'Text' };
   const areaOf = tab => AREAS.find(a => a.places.includes(tab)) || null;
+  // a place another file adds (js/ds/items.js): its area, key, name and line icon
+  function addPlace(area, key, name, svgIcon) { const a = AREAS.find(x => x.id === area); if (a && !a.places.includes(key)) a.places.push(key); PLACE[key] = name; if (svgIcon) PI[key] = svgIcon; }
   const lastPlace = {};
   const placeIcon = k => h('span', { class: 'nav-ic' }, icon(k));
   const brand = () => h('img', { src: 'ember/icon.png', alt: '' });
@@ -195,7 +198,7 @@ const DSFrame = (() => {
     const draw = () => {
       box.replaceChildren();
       list.forEach((e, k) => box.append(h('div', { class: 'sr-row' + (k === cur ? ' sel' : ''), onmousedown: ev => ev.preventDefault(), onclick: () => go(e) },
-        h('span', { class: 'sr-ic' }, icon(e.tab)), h('span', { class: 'sr-title', dir: 'auto' }, txt(e.title)), h('span', { class: 'sr-sub muted', dir: 'auto' }, e.sub))));
+        h('span', { class: 'sr-ic' + (e.pic ? ' ds-pic-ic' : '') }, e.pic ? e.pic() : icon(e.tab)), h('span', { class: 'sr-title', dir: 'auto' }, txt(e.title)), h('span', { class: 'sr-sub muted', dir: 'auto' }, e.sub))));
       const q = inp.value.trim();
       if (q && !list.length) box.append(h('div', { class: 'muted', style: { padding: '14px' } }, T('Nothing found.')));
       foot.replaceChildren();
@@ -214,7 +217,7 @@ const DSFrame = (() => {
     document.body.append(sback); inp.focus(); draw();
   }
 
-  return { init, update, context, icon, txt, openSide, closeSide, toggleSide, closePop, search, AREAS, PLACE, areaOf, placeIcon, get side() { return side; } };
+  return { init, update, context, icon, txt, openSide, closeSide, toggleSide, closePop, search, AREAS, PLACE, areaOf, placeIcon, addPlace, get side() { return side; } };
 })();
 // js/table.js opens History through Frame.openSide (its "Show in History" button)
 Frame.openSide = k => DSFrame.openSide(k);

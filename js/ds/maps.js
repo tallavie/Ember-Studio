@@ -950,7 +950,11 @@ const DSMapsUI = (() => {
     const m = M(), hd = m.header(S.sel), { k, i } = S.ev, E = clone(m.events(hd.events)), what = T(EVN[k][0]).toLowerCase() + ' ' + (i + 1);
     const files = new Map([[hd.events, E]]);
     if (k === 'warp' && doorsInto(m, S.sel, i).length) return no('Other doors lead to this one. Point them somewhere else first.');
-    E[k].splice(i, 1);
+    // a double battle's two people go together: one left alone crashes the game when it spots the player
+    const tid = k === 'obj' ? trainerOf(m, E.obj[i]) : 0, pair = tid && isDouble(m, tid) ? pairOf(E, tid) : [i];
+    if (!pair.includes(i)) pair.push(i);
+    for (const j of pair.sort((a, b) => b - a)) E[k].splice(j, 1);
+    const also = pair.length > 1 ? ' · ' + T('and its double battle partner') : '';
     if (k === 'warp') {
       for (const r of m.incoming(hd.events, i + 1)) {
         let j = r.index; if (r.file === hd.events) { if (j === i) continue; if (j > i) j--; }
@@ -959,7 +963,7 @@ const DSMapsUI = (() => {
       }
     }
     const more = files.size - 1;
-    if (DS.step(label(m, S.sel) + ': ' + Tf('{what} deleted', { what }) + (more ? ' · ' + Tf('doors of {n} other maps renumbered', { n: more }) : ''), () => { for (const [f, F] of files) m.setEvents(f, F); })) S.ev = null;
+    if (DS.step(label(m, S.sel) + ': ' + Tf('{what} deleted', { what }) + also + (more ? ' · ' + Tf('doors of {n} other maps renumbered', { n: more }) : ''), () => { for (const [f, F] of files) m.setEvents(f, F); })) S.ev = null;
     benchUpdate();
     return true;
   }

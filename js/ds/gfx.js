@@ -127,50 +127,14 @@ const DSGfx = (() => {
     return out;
   }
 
-  // ---------- the game code (arm9), unpacked when it is packed (HeartGold / SoulSilver) ----------
-  // The module params at the end of the start-up code: [.., compressed end (RAM address), sdk, 0xDEC00621, 0x2106C0DE].
-  // A packed arm9 is backward LZ ("BLZ"): its last 8 bytes say how long the packed part is, how long its footer is and
-  // how much bigger it gets; it is read from the end to the start.
-  function blz(a, end) {
-    const lh = u32(a, end - 8), grow = u32(a, end - 4), foot = lh >>> 24, packed = lh & 0xFFFFFF;
-    if (packed > end || foot > packed || foot < 8) throw new Error('BLZ footer does not fit');
-    const out = new Uint8Array(end + grow);
-    out.set(a.subarray(0, end));
-    let s = end - foot, d = end + grow;
-    const stop = end - packed;
-    while (s > stop) {
-      let f = a[--s];
-      for (let i = 0; i < 8 && s > stop; i++, f <<= 1) {
-        if (f & 0x80) {
-          const v = a[--s] << 8 | a[--s], len = (v >> 12) + 3, back = (v & 0xFFF) + 3;
-          if (d - len < stop || d - 1 + back >= out.length) throw new Error('BLZ copy outside the code');
-          for (let j = 0; j < len; j++, d--) out[d - 1] = out[d - 1 + back];
-        } else out[--d] = a[--s];
-      }
-    }
-    if (d !== stop) throw new Error('BLZ did not end where its footer says');
-    return out;
-  }
+  // ---------- the game code (arm9), unpacked (HeartGold and SoulSilver pack it) ----------
+  // img.arm9Code() (nds.js): the edited copy or the original, unpacked by blz.js; a new object after each change
   function arm9(img) {
-    const st = S(img);
-    // once the shared arm9 code of the ds-items branch is merged (img.arm9Code(): unpacked, the edited copy or the
-    // original), read through it; until then, the game code as it is in the ROM, unpacked here
-    if (typeof img.arm9Code === 'function') {
-      const u8 = img.arm9Code();
-      if (!st.arm9 || st.arm9.u8 !== u8) st.arm9 = { u8, packed: !!img.codePacked };
-      return st.arm9;
-    }
-    if (st.arm9Raw) { if (st.arm9Raw.error) throw st.arm9Raw.error; return st.arm9Raw; }   // a failed unpack is not tried again
-    const a = img.u8.subarray(img.arm9.off, img.arm9.off + img.arm9.size);
-    let out = { u8: a, packed: false };
-    for (let i = 0; i + 8 <= Math.min(a.length, 0x8000); i += 4) {
-      if (u32(a, i) !== 0xDEC00621 || u32(a, i + 4) !== 0x2106C0DE) continue;
-      const end = u32(a, i - 8);                        // compressed static end, as a RAM address; 0 = not packed
-      if (end) { try { out = { u8: blz(a, end - img.arm9.ram), packed: true }; } catch (err) { st.arm9Raw = { error: err }; throw err; } }
-      break;
-    }
-    return (st.arm9Raw = out);
+    const st = S(img), u8 = img.arm9Code();
+    if (!st.arm9 || st.arm9.u8 !== u8) st.arm9 = { u8, packed: !!img.codePacked };
+    return st.arm9;
   }
+  const blzLib = () => typeof BLZ !== 'undefined' ? BLZ : require('./blz.js');
 
   // ---------- reading once ----------
   // Everything read is kept per ROM (two games open one after the other never mix) and per state of each file: an
@@ -381,7 +345,7 @@ const DSGfx = (() => {
       if (!e) {
         const b = img.file(fid);
         e = { u8: b };
-        if (packed) try { e.u8 = blz(b, b.length); } catch (err) { e.u8 = b; }   // an edited overlay may be stored unpacked
+        if (packed) try { e.u8 = blzLib().decode(b) || b; } catch (err) { e.u8 = b; }   // an edited overlay may be stored unpacked
         if (over) s.edited.set(over, e); else s.orig.set('ov' + n, e);
       }
       return e;
@@ -621,7 +585,7 @@ const DSGfx = (() => {
       h('div', { class: 'ds-mhead-main' }, ...kids));
   }
 
-  return { GAMES, SPECIES, ICON0, FORM_ICONS, FORM_ICONS_HGSS, ncgr, nclr, rgba, unscramble, pixels, blz, arm9, narc, mon, animation, animFrames, hasFemale, icon, iconNumber, iconPals, findIconPals, trainer, trainerCount,
+  return { GAMES, SPECIES, ICON0, FORM_ICONS, FORM_ICONS_HGSS, ncgr, nclr, rgba, unscramble, pixels, arm9, narc, mon, animation, animFrames, hasFemale, icon, iconNumber, iconPals, findIconPals, trainer, trainerCount,
     TYPE_MARKS, lz10, typeIcon, kindIcon, typeCanvas, kindCanvas, overlay, owTable, overworld, overworldInfo, overworldIds, followTables, followerId, followerHasFemale,
     toRGBA, canvas, player, monCanvas, iconCanvas, trainerCanvas, trainerPic, monIcon, monPic, overworldPic, owCanvas, savePNG, monHead, view };
 })();

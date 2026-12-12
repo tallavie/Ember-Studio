@@ -89,7 +89,23 @@ const DSTrBoard = (() => {
     clsBtn.onclick = () => Board.menu(clsBtn, cls.map((c, i) => real(c) ? { label: c, game: true, end: '#' + i, find: c + ' ' + i, on: i === t.cls,
       pic: picOf('trainerPic', i) || '',
       go: () => i !== t.cls && save(T('Class') + ' ' + ltr((cls[t.cls] || '#' + t.cls) + ' → ' + c), c2 => { c2.cls = i; }) } : null).filter(Boolean), { find: true });
-    const full = h('button', { class: 'bd-btn', type: 'button', title: T('Every field of this trainer, as a form'), onclick: () => { mode = 'editor'; DS.show('trainers'); } }, Frame.icon('card'), T('Full editor'));
+    // History of this trainer: the steps whose name starts with theirs (a click goes back to one), as 0.7's historyOf
+    const hist = h('button', { class: 'bd-btn', type: 'button', 'data-hist': id, title: T('The changes to this trainer: click one to go back to it') }, Frame.icon('hist'), T('History of this trainer'));
+    hist.onclick = () => {
+      const all = g.steps(), now = g.undo.length, pre = prefix(id) + ': ';
+      const mine = all.map((s, i) => ({ s, i })).filter(x => x.s.label.startsWith(pre));
+      Board.menu(hist, mine.length ? mine.map(({ s, i }) => ({ label: s.label.slice(pre.length), game: true, sub: i >= now ? T('greyed: not in the game you see now') : '',
+        end: new Date(s.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }), on: i === now - 1, go: () => DS.goTo(i + 1) }))
+        : [{ label: 'No changes to this trainer yet', go: () => {} }]);
+    };
+    // ⋯: the full editor, the map they stand on, all trainers
+    const at = ((X.where(g) || new Map()).get(id) || [])[0];
+    const more = h('button', { class: 'bd-btn sq', type: 'button', title: T('More') }, '⋯');
+    more.onclick = () => Board.menu(more, [
+      { label: 'Full editor', sub: T('every field of this trainer, as a form'), go: () => { mode = 'editor'; DS.show('trainers'); } },
+      ...(at && mapBench() ? [{ label: 'Show on the map', sub: txt(at.place || T('Map') + ' ' + at.map), go: () => openMap(at) }] : []),
+      ...(hasAll() ? [{ label: 'All trainers', sub: T('every trainer of the game on one board'), go: () => { mode = 'all'; DS.show('trainers'); } }] : []),
+    ]);
     return h('div', { class: 'bd-node', 'data-tr': id },
       tile, h('div', { class: 'bd-nmrow' }, nm),
       h('div', { class: 'bd-idrow' },
@@ -97,8 +113,36 @@ const DSTrBoard = (() => {
         h('span', { class: 'bd-dex' }, txt('#' + id)),
         h('button', { class: 'bd-step-btn', type: 'button', title: 'The next one', onclick: () => go(stepTo(id, 1)) }, svg(CHEV)),
         clsBtn),
-      h('div', { class: 'bd-acts' }, full));
+      h('div', { class: 'bd-acts' }, hist, more));
   }
+  // the colour of the class picture (0.7's Board.ring: the most used lively colour), for the node's ring and links
+  const rings = new WeakMap();
+  function ringOf(cls) {
+    const g = G(), Gx = typeof DSGfx !== 'undefined' ? DSGfx : null;
+    if (!g || !Gx || typeof Gx.trainer !== 'function') return null;
+    let m = rings.get(g.img); if (!m) rings.set(g.img, m = new Map());
+    if (m.has(cls)) return m.get(cls);
+    let best = null;
+    try {
+      const p = Gx.trainer(g, cls);
+      if (p) {
+        const n = new Array(16).fill(0); for (let i = 0; i < p.px.length; i++) n[p.px[i]]++;
+        let score = 0;
+        for (let k = 1; k < 16; k++) {
+          if (!n[k]) continue;
+          const v = p.pal[k], r = v & 255, gg = v >> 8 & 255, b = v >> 16 & 255;   // little-endian RGBA (gfx.js rgba())
+          const mx = Math.max(r, gg, b), mn = Math.min(r, gg, b), l = (mx + mn) / 510, sat = mx === mn ? 0 : (mx - mn) / (255 - Math.abs(mx + mn - 255));
+          if (sat < 0.35 || l < 0.28 || l > 0.8) continue;
+          const sc = n[k] * sat; if (sc > score) { score = sc; best = [r, gg, b]; }
+        }
+      }
+    } catch (e) { console.error(e); }
+    m.set(cls, best);
+    return best;
+  }
+  // ds-map's map bench (js/ds/maps.js), when it is in the page: a place opens there
+  const mapBench = () => typeof DSMapsUI !== 'undefined' && typeof DSMapsUI.openBench === 'function';
+  function openMap(a) { Board.closeMenu(); DS.show('maps'); DSMapsUI.openBench(a.map); }
 
   // ---------- In battle: the items they use, how smart (and rule by rule), double battle ----------
   function battle(t, warn) {
@@ -313,6 +357,8 @@ const DSTrBoard = (() => {
     if (t.double && t.team.length < 2) bw.push(T('A double battle needs at least 2 Pokémon.'));
     if (!t.team.length) tw.push(T('No Pokémon: this battle would not start.'));
     const nd = node(id, t); B.put(nd, 0, 0);
+    const rc = ringOf(t.cls);
+    if (rc) { nd.style.setProperty('--ring', 'rgb(' + rc.join(',') + ')'); nd.style.setProperty('--ring-rgb', rc.join(',')); }
     const box = { x: 0, y: 0, w: nd.offsetWidth, h: nd.offsetHeight };
     const start = [battle(t, bw), whereCard(id)];
     const mems = t.team.map((m, i) => member(t, i)), end = [teamHead(t, tw), ...mems, addTile(t)].filter(Boolean);
@@ -325,7 +371,7 @@ const DSTrBoard = (() => {
     const say = sayCard(id); B.row('below', [say], box);
     for (const c of start) B.link(c, nd);
     B.link(say, nd);
-    for (const c of mems) B.link(c, nd, 'relation', 'var(--acc)');
+    for (const c of mems) B.link(c, nd, 'relation', rc ? 'rgb(' + rc.join(',') + ')' : 'var(--acc)');
     B.view.append(Board.ladder(steps('board'), B));
     Board.show(B);
   }

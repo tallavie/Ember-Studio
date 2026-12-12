@@ -435,8 +435,26 @@ const DSMaps = (() => {
       this.img.set(c.id, N.NARC.build(files, c.opts));
       return true;
     }
+    // how many times the scripts of map i move the person with this id (command 0x5E, the id, then where the steps are)
+    movesOf(i, id) {
+      const h = this.header(i); if (!h) return 0;
+      this.says(i, 1); const d = this._scr && this._scr[h.script]; if (!d) return 0;
+      let n = 0;
+      for (let p = 0; p + 8 <= d.length; p++) if (d[p] === 0x5E && d[p + 1] === 0 && (d[p + 2] | d[p + 3] << 8) === id) { const t = p + 8 + (d[p + 4] | d[p + 5] << 8 | d[p + 6] << 16 | d[p + 7] << 24); if (t > 0 && t < d.length) n++; }
+      return n;
+    }
     // the maps that use events file e (one file can serve two maps)
     eventUsers(e) { return this.headers().filter(h => h.events === e).map(h => h.i); }
+    // the doors of every events file that lead into file e (to a map that uses it) at its door number from or past `from`:
+    // [{ file, index, anchor }]. A door's anchor is a place in the list of doors of the file it leads into
+    incoming(e, from = 0) {
+      const users = new Set(this.eventUsers(e)), out = [];
+      for (let f = 0; f < this.eventCount; f++) {
+        let E; try { E = this.events(f); } catch (er) { continue; }
+        E.warp.forEach((w, j) => { if (users.has(w.header) && w.anchor >= from) out.push({ file: f, index: j, anchor: w.anchor }); });
+      }
+      return out;
+    }
   }
 
   const games = new WeakMap();

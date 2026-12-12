@@ -758,6 +758,74 @@ const DSMapsUI = (() => {
     benchUpdate();
   }
 
+  // ---------- adding and taking away: one History step each ----------
+  // a person that can be copied: no trainer, item ball, hidden item or other numbered script (copies would share them)
+  const plain = e => !e.trainer && (e.script < 3000 || e.script === 0xFFFF);
+  const clone = o => JSON.parse(JSON.stringify(o));
+  // where a new one stands: next to the chosen one, else the middle of the view; always on a chunk of the map
+  function newTile(E) {
+    const A = W.A, v = view(), ox = A.x0 * 32, oz = A.y0 * 32, c = S.ev && E[S.ev.k] && E[S.ev.k][S.ev.i];
+    const cell = (x, z) => (z >> 5) * A.mx.w + (x >> 5), mine = c0 => A.own.size ? A.own.has(c0) : A.mx.land[c0] !== 0xFFFF;
+    let x = c ? c.x + 1 : Math.floor((W.box.clientWidth / 2 - v.x) / v.z) + ox, z = c ? c.z : Math.floor((W.box.clientHeight / 2 - v.y) / v.z) + oz;
+    if (x < 0 || z < 0 || x >= A.mx.w * 32 || z >= A.mx.h * 32 || !mine(cell(x, z))) {
+      const c0 = A.own.size ? [...A.own][0] : A.mx.land.findIndex(l => l !== 0xFFFF);
+      x = (c0 % A.mx.w) * 32 + 16; z = ((c0 / A.mx.w) | 0) * 32 + 16;
+    }
+    return [x, z];
+  }
+  function groundAt(m, x, z) {
+    const A = W.A, l = A.mx.land[(z >> 5) * A.mx.w + (x >> 5)];
+    return l === 0xFFFF || l >= m.landCount ? NaN : DSMapRender.of(m).ground(l)[(z & 31) * 32 + (x & 31)];
+  }
+  const no = msg => { toast(T(msg), 'err'); return false; };
+  function addEv(k) {
+    const m = M(), hd = m.header(S.sel); if (hd.events >= m.eventCount) return no('This map has no events file.');
+    const E = clone(m.events(hd.events)), [x, z] = newTile(E), ch = S.ev && S.ev.k === k ? E[k][S.ev.i] : null;
+    let e;
+    if (k === 'obj') {
+      const id = E.obj.reduce((a, o) => Math.max(a, o.id), -1) + 1;
+      if (E.obj.length >= 56 || id >= 0xF0) return no('The game cannot show more people on one map.');
+      const src = (ch && plain(ch) ? ch : null) || E.obj.find(plain);
+      // nobody to copy: a person with no script (0xFFFF, as some of the game's own) in the first person-like sprite
+      const gfx = +(Object.entries(DSMapSprites[m.kind]).find(([, n]) => /\b(boy|girl|man|woman|lass|youngster)\b/i.test(n)) || [0])[0];
+      e = Object.assign(src ? clone(src) : { gfx, move: 0, script: 0xFFFF, dir: 1, p0: 0, p1: 0, p2: 0, rx: 0, rz: 0, y: 0 }, { id, flag: 0, trainer: 0, x, z });
+      const y = groundAt(m, x, z); if (y === y) e.y = Math.round(y * 4096);
+    } else if (k === 'bg') {
+      const src = (ch && ch.type === 0 && ch.script < 8000 ? ch : null) || E.bg.find(b => b.type === 0 && b.script < 8000);
+      if (!src) return no('A new sign copies a sign of this map, and it has none to copy.');
+      e = Object.assign(clone(src), { x, z });
+    } else if (k === 'warp') {
+      const src = ch || E.warp[0];
+      e = src ? Object.assign(clone(src), { x, z }) : { x, z, header: S.sel, anchor: 0, y: 0 };
+    } else {
+      const src = ch || E.trig[0];       // var 0 reads as the number 0, never 1: it does nothing until its variable and value are set
+      e = { script: src ? src.script : 1, x, z, w: 1, l: 1, y: src ? src.y : 0, value: 1, var: 0 };
+    }
+    E[k].push(e);
+    if (DS.step(label(m, S.sel) + ': ' + Tf('new {what}', { what: T(EVN[k][0]).toLowerCase() }), () => m.setEvents(hd.events, E))) { S.ev = { k, i: E[k].length - 1 }; S.kindF = null; }
+    benchUpdate();
+    return true;
+  }
+  // a door other doors lead to is not taken away (they would lead nowhere); doors past it are renumbered in the same step
+  function doorsInto(m, i, n) { const hd = m.header(i); return m.incoming(hd.events, n).filter(r => r.anchor === n && !(r.file === hd.events && r.index === n)); }
+  function deleteEv() {
+    const m = M(), hd = m.header(S.sel), { k, i } = S.ev, E = clone(m.events(hd.events)), what = T(EVN[k][0]).toLowerCase() + ' ' + (i + 1);
+    const files = new Map([[hd.events, E]]);
+    if (k === 'warp' && doorsInto(m, S.sel, i).length) return no('Other doors lead to this one. Point them somewhere else first.');
+    E[k].splice(i, 1);
+    if (k === 'warp') {
+      for (const r of m.incoming(hd.events, i + 1)) {
+        let j = r.index; if (r.file === hd.events) { if (j === i) continue; if (j > i) j--; }
+        let F = files.get(r.file); if (!F) files.set(r.file, F = clone(m.events(r.file)));
+        F.warp[j].anchor--;
+      }
+    }
+    const more = files.size - 1;
+    if (DS.step(label(m, S.sel) + ': ' + Tf('{what} deleted', { what }) + (more ? ' · ' + Tf('doors of {n} other maps renumbered', { n: more }) : ''), () => { for (const [f, F] of files) m.setEvents(f, F); })) S.ev = null;
+    benchUpdate();
+    return true;
+  }
+
   // ---------- the inspector cards ----------
   function cards() {
     if (!benchOn()) return;
@@ -825,7 +893,8 @@ const DSMapsUI = (() => {
     return Workbench.card('People & doors', T(TOOL_NOTE.events), chips,
       users.length ? h('div', { class: 'wb-hint warn' }, ico(IC.warn), txt(' '), Tf('These are also the people and doors of {maps}: a change here is a change there.', { maps: users.map(i => label(m, i)).join(', ') })) : null,
       E.obj.length + E.warp.length + E.bg.length + E.trig.length ? list : h('div', { class: 'wb-hint' }, T('Nobody and nothing here.')),
-      h('div', { class: 'wb-hint' }, T('Click one to see what it is, drag it to move it. Adding and removing them comes in a later version.')));
+      h('div', { class: 'wb-hint' }, T('Click one to see what it is, drag it to move it. A new one copies the chosen one (or the first of its kind) and stands next to it.')),
+      h('div', { class: 'mp-adds' }, ...[['obj', 'Person'], ['bg', 'Sign'], ['warp', 'Door'], ['trig', 'Trigger']].map(([k, l]) => h('button', { class: 'fr-btn', type: 'button', 'data-act': 'add-' + k, onclick: () => addEv(k) }, '+ ', T(l)))));
   }
   function centreOn(gx, gz) {
     const v = view(), A = W.A, bw = W.box.clientWidth, bh = W.box.clientHeight, x = v.x + (gx - A.x0 * 32 + .5) * v.z, y = v.y + (gz - A.y0 * 32 + .5) * v.z;
@@ -869,7 +938,20 @@ const DSMapsUI = (() => {
     }
     const moveTo = f => v => { const x = f === 'x' ? v : e.x, z = f === 'z' ? v : e.z; setEv(k, i, { [f]: v }, Tf('moved {what} to {x}, {z}', { what: T(EVN[k][0]).toLowerCase() + ' ' + (i + 1), x, z })); };
     rows.push(row('Tile', DS.num(e.x, -32768, 65535, moveTo('x'), 'ev-x'), txt(','), DS.num(e.z, -32768, 65535, moveTo('z'), 'ev-z')));
-    return Workbench.card(EVN[k][0] + ' ' + (i + 1), txt(k === 'obj' ? 'id ' + e.id : ''), ...rows);
+    // before it is taken away: what would break
+    const notes = [];
+    let canDel = true;
+    if (k === 'obj') { const n = m.movesOf(S.sel, e.id); if (n) notes.push(Tf('This map\'s scripts move this person ({n} times). Deleting it can stop the game when one of them runs; Undo puts it back.', { n })); }
+    if (k === 'warp') {
+      const into = doorsInto(m, S.sel, i);
+      if (into.length) { canDel = false; notes.push(Tf('Doors lead here from {maps}. Point them somewhere else before deleting this one.', { maps: [...new Set(into.flatMap(r => m.eventUsers(r.file)))].map(x => label(m, x)).join(', ') })); }
+      const A = W.A, l = A.mx.land[(e.z >> 5) * A.mx.w + (e.x >> 5)], b = l !== 0xFFFF && l < m.landCount ? m.perm(l)[((e.z & 31) * 32 + (e.x & 31)) * 2] : -1;
+      if (b >= 0 && DSMaps.behGroup(m.kind, b) !== 'warp') notes.push(Tf('A door works on a tile with a door, stairs or mat ground type. This tile is {beh}: set one in Ground types.', { beh: DSMaps.behName(m.kind, b) }));
+    }
+    if (k === 'trig' && e.var === 0 && e.value !== 0) notes.push(T('Variable 0 is read as the number 0, so this trigger never runs until its variable and value are set.'));
+    return Workbench.card(EVN[k][0] + ' ' + (i + 1), txt(k === 'obj' ? 'id ' + e.id : ''), ...rows,
+      ...notes.map(t => h('div', { class: 'wb-hint mp-warn' }, txt(t))),
+      h('div', { class: 'mp-adds' }, h('button', { class: 'fr-btn danger', type: 'button', 'data-act': 'delete', disabled: !canDel, onclick: () => deleteEv() }, T('Delete'))));
   }
   function headerCard(m) {
     const i = S.sel, hd = m.header(i), ro = !m.writable;

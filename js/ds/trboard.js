@@ -140,6 +140,10 @@ const DSTrBoard = (() => {
     m.set(cls, best);
     return best;
   }
+  // the overworld sprite of a person on a map: ds-mons' DSGfx.overworldPic(g, sprite) -> canvas or null (not there yet:
+  // null), and its name from ds-map's DSMapSprites (the decomps' names) when that is in the page
+  const owPic = sprite => picOf('overworldPic', sprite);
+  const spriteName = sprite => { const g = G(), S = typeof DSMapSprites !== 'undefined' ? DSMapSprites : null, t = S && S[g.key === 'pt' ? 'pt' : 'hgss']; return (t && t[sprite]) || ''; };
   // ds-map's map bench (js/ds/maps.js), when it is in the page: a place opens there
   const mapBench = () => typeof DSMapsUI !== 'undefined' && typeof DSMapsUI.openBench === 'function';
   function openMap(a) { Board.closeMenu(); DS.show('maps'); DSMapsUI.openBench(a.map); }
@@ -192,11 +196,23 @@ const DSTrBoard = (() => {
   function whereCard(id) {
     const g = G(), w = X.where(g), at = (w && w.get(id)) || [], rem = X.rematches(g), me = rem && rem.of.get(id);
     const people = at.filter(a => a.kind === 'person'), scripts = at.filter(a => a.kind === 'script');
-    const spot = a => h('span', { class: 'bd-chip ds-tr-at', title: a.kind === 'person' ? Tf('Map {m}, x {x}, y {y}', { m: a.map, x: a.x, y: a.y }) : Tf('Map {m}', { m: a.map }) },
+    // a place: a link to ds-map's map bench when it is in the page (0.7: the chip opens the map editor), text otherwise
+    const bench = mapBench();
+    const spot = a => h(bench ? 'button' : 'span', { class: 'bd-chip ds-tr-at', type: bench ? 'button' : null, 'data-map': a.map,
+      title: (a.kind === 'person' ? Tf('Map {m}, x {x}, y {y}', { m: a.map, x: a.x, y: a.y }) : Tf('Map {m}', { m: a.map })) + (bench ? ' · ' + T('click to open the map') : ''),
+      onclick: bench ? () => openMap(a) : null },
       svg(PIN), h('bdi', { dir: 'auto' }, txt(a.place || T('Map') + ' ' + a.map)),
-      a.kind === 'person' ? h('small', {}, txt(a.second ? T('second of two') : a.sight ? Tf('sees {n}', { n: a.sight }) : T('does not look'))) : h('small', {}, T('in a script')));
+      a.kind === 'person' ? h('small', {}, txt(a.second ? T('second of two') : a.sight ? Tf('sees {n}', { n: a.sight }) : T('does not look'))) : h('small', {}, T('in a script')),
+      bench ? svg(CHEV) : '');
     const kids = [];
     if (people.length) kids.push(h('div', { class: 'bd-chips' }, ...people.map(spot)));
+    // the person on the map: their overworld sprite (DSGfx.overworldPic when ds-mons has it), and its name
+    const first = people.find(a => !a.second) || people[0];
+    if (first) {
+      const ow = owPic(first.sprite), nm = spriteName(first.sprite);
+      kids.push(h('div', { class: 'bd-kv ds-tr-ow' }, h('span', {}, T('On the map')),
+        h('span', { class: 'ds-tr-owv', title: Tf('Overworld sprite {n}', { n: first.sprite }) }, ow || '', h('small', {}, txt(nm || T('Sprite') + ' ' + first.sprite)))));
+    }
     if (scripts.length) kids.push(h('div', { class: 'bd-chips' }, ...scripts.map(spot)),
       h('div', { class: 'bd-say ds-tr-small' }, T('"In a script": a map\'s story starts this battle (a step on a spot, or after a talk). Read from the script bytes: less sure than a person standing there.')));
     if (!at.length) kids.push(h('div', { class: 'bd-say' }, w ? T('Not on any map, and no map\'s script was seen starting this battle.') : T('The maps of this game were not found.')));

@@ -45,3 +45,8 @@
 .bd-tch .gr .ds-tt-l { font-size: 20px; }
 .bd-tct .ds-tct-n { font-size: 11px; color: var(--ink2); white-space: nowrap; max-width: 70px; overflow: hidden; text-overflow: ellipsis; }
 .bd-tct .m:has(.ds-tct-n) { width: auto; min-width: 40px; padding: 0 4px; }
+/* the person on the map (Where they battle): the overworld sprite, when there is one, and its name */
+.ds-tr-ow { margin-top: 6px; }
+.ds-tr-owv { display: inline-flex; align-items: center; gap: 6px; }
+.ds-tr-owv canvas { width: 32px; height: 32px; image-rendering: pixelated; }
+button.bd-chip.ds-tr-at { cursor: pointer; }

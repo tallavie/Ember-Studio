@@ -216,7 +216,8 @@ const DSTrainers = (() => {
           for (let k = 0; k < no && p + (k + 1) * 32 <= e.length; k++) {
             const q = p + k * 32, s = u16(e, q + 10);
             const id = s >= 3000 && s < 5000 ? s - 2999 : s >= 5000 && s < 7000 ? s - 4999 : 0;
-            if (id > 0 && id < T) add(id, { kind: 'person', map: h.map, place, x: u16(e, q + 24), y: u16(e, q + 26), sight: u16(e, q + 14), second: s >= 5000 });
+            if (id > 0 && id < T) add(id, { kind: 'person', map: h.map, place, x: u16(e, q + 24), y: u16(e, q + 26), sight: u16(e, q + 14), second: s >= 5000,
+              obj: k, sprite: u16(e, q + 2), dir: u16(e, q + 12) });
           }
         }
         const set = byScript.get(h.script);

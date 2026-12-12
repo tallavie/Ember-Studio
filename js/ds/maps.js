@@ -70,6 +70,22 @@ const DSMapsUI = (() => {
     const sp = owSprite(m, gfx, dir); if (!sp) return null;
     const c = h('canvas', { class: 'pixel mp-ow ' + (cls || ''), width: sp.width, height: sp.height }); c.getContext('2d').drawImage(sp, 0, 0); return c;
   };
+  // the Sprite menu: every overworld sprite with its picture (facing down), drawn a few at a time so the menu opens at once
+  function spriteItems(m, cur, go) {
+    const items = Object.entries(DSMapSprites[m.kind]).map(([id, n]) => ({ label: n, game: true, end: id, on: +id === cur, find: n + ' ' + id, go: () => go(+id),
+      pic: h('canvas', { class: 'pixel mp-ow mp-owm', width: 32, height: 32 }), id: +id }));
+    let k = 0;
+    const pump = () => {
+      if (!items.length || k > 0 && !document.querySelector('.bd-menu')) return;      // the menu was closed
+      for (const end = Math.min(items.length, k + 24); k < end; k++) {
+        const sp = owSprite(m, items[k].id, 1), c = items[k].pic;
+        if (sp) { c.width = sp.width; c.height = sp.height; c.getContext('2d').drawImage(sp, 0, 0); } else c.classList.add('none');
+      }
+      if (k < items.length) setTimeout(pump, 0);
+    };
+    setTimeout(pump, 0);
+    return items;
+  }
   const evName = (m, k, e) => k === 'obj' ? (DSMapSprites[m.kind][e.gfx] || 'Sprite ' + e.gfx) : k === 'warp' ? '→ ' + (m.header(e.header) ? label(m, e.header) : '#' + e.header)
     : k === 'bg' ? (DSMaps.BGTYPE[e.type] || 'Type ' + e.type) + ' · script ' + e.script : 'Script ' + e.script + ' · ' + e.w + '×' + e.l;
 
@@ -915,7 +931,7 @@ const DSMapsUI = (() => {
     const rows = [];
     if (k === 'obj') {
       const nm = DSMapSprites[m.kind][e.gfx] || 'Sprite ' + e.gfx;
-      const btn = h('button', { class: 'mp-pickbtn', 'data-k': 'ev-gfx', onclick: () => Board.menu(btn, Object.entries(DSMapSprites[m.kind]).map(([id, n]) => ({ label: n, game: true, end: id, on: +id === e.gfx, find: n + ' ' + id, go: () => set('gfx', 'sprite')(+id) })), { find: true }) },
+      const btn = h('button', { class: 'mp-pickbtn', 'data-k': 'ev-gfx', onclick: () => Board.menu(btn, spriteItems(m, e.gfx, v => set('gfx', 'sprite')(v)), { find: true }) },
         owThumb(m, e.gfx, e.dir, 'big'), h('bdi', { dir: 'auto' }, txt(nm)), h('small', {}, txt('#' + e.gfx)));
       rows.push(row('Sprite', btn),
         row('Moves', m.kind === 'pt' ? sel(Array.from({ length: 55 }, (_, n) => [n, DSMaps.moveName('pt', n)]), e.move, set('move', 'movement'), 'ev-move') : num('move', 'movement', 0, 65535)),

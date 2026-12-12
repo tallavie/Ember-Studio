@@ -137,3 +137,6 @@ body.fr-with-side .mp-this { inset-inline-end: calc(var(--side-room) + 16px); }
 .mp-adds .fr-btn.danger { color: #FF8A80; }
 .mp-adds .fr-btn[disabled] { opacity: .45; cursor: default; }
 .wb-hint.mp-warn { color: #F4C430; }
+/* pictures in the Sprite menu */
+.bd-menu .mp-owm { width: 24px; height: 24px; margin: -4px 6px -4px 0; flex: none; }
+.bd-menu .mp-owm.none { visibility: hidden; }

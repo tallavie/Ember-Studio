@@ -167,6 +167,11 @@ for (const f of process.argv.slice(2)) {
       let threw = false; try { g.change('hidden', () => I.setHidden(M, firstHid.bg, { item: 18, qty: 2 })); } catch (x) { threw = true; }
       check(threw && !img.overrides.size, 'HeartGold / SoulSilver hidden items are read-only');
     }
+    // the trainers on the maps (People & doors' Trainer row and + Trainer): every one is a trainer of the game
+    {
+      const T = I.users(M).trainers; let people = 0; for (const l of T.values()) people += l.length;
+      check(T.size > 300 && [...T.keys()].every(t => t > 0 && t < g.trainerCount), 'trainers on the maps: ' + T.size + ' trainers, ' + people + ' people');
+    }
     // a new item ball: a script of its own at the end of the item scripts' file and a free flag; every old ball still
     // gives what it gave; the built game reads the same; Undo takes all of it back
     {

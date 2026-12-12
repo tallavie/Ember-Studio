@@ -149,21 +149,28 @@ const DSMapItems = (() => {
   // ---------- who else uses the same script or flag (across every events file, as they are now) ----------
   // → { balls: Map(script → [{ file, i }]), hidden: Map(script → [{ file, i }]), flags: Map(flag → [{ file, i }]) }
   const usage = new WeakMap();
+  // the trainer a person battles: script 3000 + id - 1, or 5000 + id - 1 for the second of a double battle; 0 for none
+  const trainerOf = o => o.script >= 3000 && o.script < 5000 ? o.script - 2999 : o.script >= 5000 && o.script < BALL ? o.script - 4999 : 0;
+  // users(M).trainers: trainer id → the people (file, index) who battle as that trainer
   function users(M) {
     const ev = M.arcOf('events');
     if (usage.has(ev)) return usage.get(ev);
-    const u = { balls: new Map(), hidden: new Map(), flags: new Map() };
+    const u = { balls: new Map(), hidden: new Map(), flags: new Map(), trainers: new Map() };
     const add = (map, key, v) => { const l = map.get(key); if (l) l.push(v); else map.set(key, [v]); };
     for (let f = 0; f < ev.length; f++) {
       let E; try { E = M.events(f); } catch (e) { continue; }
-      E.obj.forEach((o, i) => { if (o.script >= BALL && o.script < HIDDEN) add(u.balls, o.script, { file: f, i }); if (o.flag) add(u.flags, o.flag, { file: f, i }); });
+      E.obj.forEach((o, i) => {
+        if (o.script >= BALL && o.script < HIDDEN) add(u.balls, o.script, { file: f, i });
+        if (o.flag) add(u.flags, o.flag, { file: f, i });
+        const t = trainerOf(o); if (t) add(u.trainers, t, { file: f, i });
+      });
       E.bg.forEach((b, i) => { if (b.type === 2 && b.script >= HIDDEN) add(u.hidden, b.script, { file: f, i }); });
     }
     usage.set(ev, u);
     return u;
   }
 
-  return { BALL, HIDDEN, FREE, starts, ballFile, ball, setBall, hiddenTable, hidden, hiddenWritable, setHidden, users, freeFlags, addBallScript, addBall };
+  return { BALL, HIDDEN, FREE, starts, ballFile, ball, setBall, hiddenTable, hidden, hiddenWritable, setHidden, users, trainerOf, freeFlags, addBallScript, addBall };
 })();
 
 if (typeof module !== 'undefined') module.exports = DSMapItems;

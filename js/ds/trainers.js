@@ -1,7 +1,8 @@
 // Ember Studio DS: the trainers beyond their record and team (js/ds/game.js): what they say in battle, the AI rules by
 // name, where each one is fought, and Platinum's Vs. Seeker rematches. Read from the user's ROM at run time (no ROM
-// bytes in the editor). Only the battle lines are written, and only through DSGame's setLine (one line, same bank);
-// everything else here is read-only. Runs in node too (tests/ds/trainers.js).
+// bytes in the editor). Only the battle lines are written: one line through DSGame's setLine (same bank, same number),
+// or lines a trainer has not added with addLines (the table, its offsets and the bank together); everything else here
+// is read-only. Runs in node too (tests/ds/trainers.js).
 //
 // What was checked on the three US games (tests/ds/trainers.js):
 //   battle lines  Platinum poketool/trmsg/trtbl.narc (u16 pairs: trainer id, line kind) + trtblofs.narc (a byte offset
@@ -387,7 +388,52 @@ const DSTrainers = (() => {
       missing: maps.length ? NEEDS[t.double ? 'double' : 'single'].filter(k => !has.has(k)) : [] };
   }
 
-  return { AI, KINDS, kind, shown, className, pairs, offsets, lines, setLine, lineBank, aiRules, aiMasks, aiName, unpack, arm9, headers, where, rematches, meetings, kindOf, brief, standing, NEEDS, movesAt, DEF };
+  // ---------- adding lines a trainer has not (a double battle's 3 to 10, a single battle's 0 to 2) ----------
+  // The game (trainer_data.c) finds a line from the trainer's offset: the text loop walks to the end of trtbl for the
+  // (trainer, kind) it wants, but the check whether a line exists stops at the first entry of another trainer. So a
+  // trainer's lines must stay one run from its offset: a new line goes at the end of the trainer's run, the bank gets a
+  // line at the same number (line i is entry i), and every offset past it moves by 4 a line. A trainer with no run gets
+  // one at the end of the table (its offset, 0 for "none" until now, points there). Kinds the trainer already has are
+  // left as they are. -> how many lines were added
+  function addLines(g, id, add) {
+    const d = def(g), P = pairs(g), ofs = offsets(g), bank = d.lineBank;
+    if (!(id >= 1 && id < g.trainerCount)) throw new Error('No such trainer');
+    if (id >= ofs.length) throw new Error('This game keeps no place for the lines of trainer #' + id);
+    const run = P.runs.get(id) || [], have = new Set(run.map(k => P.list[k][1]));
+    const todo = add.filter((x, j) => x.kind >= 0 && x.kind < 0x10000 && !have.has(x.kind) && add.findIndex(y => y.kind === x.kind) === j);
+    if (!todo.length) return 0;
+    const n = todo.length, at = run.length ? run[run.length - 1] + 1 : P.list.length;
+    const tb0 = narc(g, d.trtbl)[0], ob0 = narc(g, d.trofs)[0], bk = g.bank(bank);
+    // only a table as the games keep it: one line a 4-byte entry (its size ends the game's loop), the trainer's run whole
+    // and its offset at the run's start (a hacked game may differ: nothing is written then)
+    if (bk.lines.length !== P.list.length || tb0.length !== P.list.length * 4) throw new Error('The battle lines and their table do not match: nothing was added');
+    if (run.length && (ofs[id] !== run[0] * 4 || run.some((k, j) => j && k !== run[j - 1] + 1))) throw new Error('The lines of trainer #' + id + ' are not kept as the game keeps them: nothing was added');
+    if (tb0.length + 4 * n > 0xFFFC) throw new Error('The battle lines table would pass 64 KB: nothing was added');
+    // the table: the new entries at entry `at`
+    const tb = new Uint8Array(tb0.length + 4 * n);
+    tb.set(tb0.subarray(0, at * 4)); tb.set(tb0.subarray(at * 4), (at + n) * 4);
+    todo.forEach((x, j) => { N.w16(tb, (at + j) * 4, id); N.w16(tb, (at + j) * 4 + 2, x.kind); });
+    // the offsets: past the new entries, 4 bytes a line further; a trainer with no run until now points at its new one
+    const ob = ob0.slice();
+    if (run.length) { for (let t = 0; t < ofs.length; t++) if (t !== id && ofs[t] >= at * 4) N.w16(ob, t * 2, ofs[t] + 4 * n); }
+    else N.w16(ob, id * 2, at * 4);
+    // the bank: the new lines at the same number
+    const L = bk.lines.slice(); L.splice(at, 0, ...todo.map(x => DSText.textLine(x.text)));
+    g.t.msg.edit(bank, () => DSText.encode({ seed: bk.seed, lines: L }));
+    delete g.cache['b' + bank]; delete g.cache['L' + bank];             // as DSGame's setLine
+    for (const [p, b] of [[d.trtbl, tb], [d.trofs, ob]]) { const A = new N.Arc(g.img, p); A.put(0, b); A.save(); g.touched(p); }
+    return n;
+  }
+  // the lines a trainer on a map would lack as a double (or single) battle, with a first text to change on the board:
+  // each of the two says what the trainer says alone (and the reverse); "only one Pokémon" gets a line of its own
+  const ONE = 'You have only one Pokémon?\nCome back with two!';
+  function linesFor(g, id, double) {
+    const by = new Map(lines(g, id).map(l => [l.kind, l.text])), from = (...ks) => { for (const k of ks) if (by.has(k)) return by.get(k); return null; };
+    const want = double ? { 3: [0, 7], 4: [1, 8], 5: [2, 9], 6: [10], 7: [0, 3], 8: [1, 4], 9: [2, 5], 10: [6] } : { 0: [3, 7, 17], 1: [4, 8], 2: [5, 9] };
+    return Object.entries(want).filter(([k]) => !by.has(+k)).map(([k, ks]) => ({ kind: +k, text: from(...ks) || (+k === 6 || +k === 10 ? ONE : '…') }));
+  }
+
+  return { AI, KINDS, kind, shown, className, pairs, offsets, lines, setLine, lineBank, aiRules, aiMasks, aiName, unpack, arm9, headers, where, rematches, meetings, kindOf, brief, standing, NEEDS, addLines, linesFor, movesAt, DEF };
 })();
 
 if (typeof module !== 'undefined') module.exports = DSTrainers;

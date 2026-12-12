@@ -32,7 +32,7 @@ const DS = {
     this.show('home');
     toast(Tf('{game} is open', { game: g.name }));
   },
-  async open() {
+  async openGame() {                                          // the file dialog (not open(place, id) below, which goes to a place)
     if (Host.ok) {
       const p = await Host.dialog('open', T('Open a game'), { filters: [['DS ROM', ['*.nds']]] }).catch(() => '');
       if (p) await this.openPath(p);
@@ -200,7 +200,7 @@ DS.screens.start = function (root) {
     h('div', { class: 'panel home-hero' }, h('h2', {}, h('img', { src: 'ember/icon.png', alt: '' }), 'Ember Studio DS', h('span', { class: 'ds-tag' }, T('Preview'))),
       h('p', { class: 'muted' }, T('Edit the maps, Pokémon, moves, trainers, wild Pokémon and all the text of Pokémon Platinum, HeartGold and SoulSilver.'))),
     h('div', { class: 'homecards' },
-      card('open', 'Open a DS game', T('Platinum, HeartGold or SoulSilver (US). Your file stays as it is: you download a new .nds when you want.'), () => this.open(), true)));
+      card('open', 'Open a DS game', T('Platinum, HeartGold or SoulSilver (US). Your file stays as it is: you download a new .nds when you want.'), () => this.openGame(), true)));
   if (Host.ok) {
     const roms = this.recent();
     if (roms.length) wrap.append(h('div', { class: 'panel' }, h('h3', {}, T('Recent games')),

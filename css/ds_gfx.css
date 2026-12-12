@@ -52,3 +52,7 @@
 .ds-kind { display: inline-flex; align-items: center; gap: 6px; }
 canvas.ds-mark { width: 32px; height: 16px; vertical-align: middle; }
 canvas.ds-mark.none { display: none; }
+
+/* the Pokédex card: height and weight as the game prints them, metric under them */
+.bd-dexv { display: flex; flex-direction: column; gap: 1px; padding: 4px 5px; font-variant-numeric: tabular-nums; }
+.bd-dexv small { color: var(--ink3); font-size: 11px; }

@@ -60,6 +60,15 @@ const DSMonBoard = (() => {
     const add2 = h('button', { class: 'bd-type add', type: 'button', title: 'Add a second type' }, Frame.icon('plus')); add2.onclick = () => typeMenu(add2, 1);
     const more = h('button', { class: 'bd-btn sq', type: 'button', title: 'More' }, '⋯');
     more.onclick = () => Board.menu(more, [{ label: 'Full editor', sub: T('every field, TMs & HMs, evolutions'), go: () => goMode('editor') }]);
+    // History of this Pokémon: the steps named after it, here and in the full editor (a click goes back to one)
+    const hist = h('button', { class: 'bd-btn', type: 'button', 'data-hist': sp, title: T('The changes to this Pokémon: click one to go back to it') }, Frame.icon('hist'), T('History of this Pokémon'));
+    hist.onclick = () => {
+      const all = g.steps(), now = g.undo.length, pre = T('Pokémon') + ' · ' + name(sp) + ': ';
+      const mine = all.map((st, i) => ({ st, i })).filter(x => x.st.label.startsWith(pre));
+      Board.menu(hist, mine.length ? mine.map(({ st, i }) => ({ label: st.label.slice(pre.length), game: true, sub: i >= now ? T('greyed: not in the game you see now') : '',
+        end: new Date(st.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }), on: i === now - 1, go: () => DS.goTo(i + 1) }))
+        : [{ label: 'No changes to this Pokémon yet', go: () => {} }]);
+    };
     const el = h('div', { class: 'bd-node', 'data-sp': sp },
       tile, h('div', { class: 'bd-nmrow' }, nm),
       h('div', { class: 'bd-idrow' },
@@ -67,7 +76,7 @@ const DSMonBoard = (() => {
         h('span', { class: 'bd-dex' }, txt('#' + p3(sp))),
         h('button', { class: 'bd-step-btn', type: 'button', title: 'The next one', onclick: () => go(step(1)) }, svg(CHEV)),
         pill(t1, 0), t2 !== t1 ? pill(t2, 1) : add2),
-      h('div', { class: 'bd-acts' }, more));
+      h('div', { class: 'bd-acts' }, hist, more));
     if (rg) { el.style.setProperty('--ring', 'rgb(' + rg.join(',') + ')'); el.style.setProperty('--ring-rgb', rg.join(',')); }
     return el;
   }
@@ -264,6 +273,22 @@ const DSMonBoard = (() => {
     return inp;
   }
 
+  // ---------- Pokédex: category and entry edited in place, height and weight as the Pokédex prints them ----------
+  function dex(sp) {
+    const g = G(), d = typeof DSDex !== 'undefined' ? DSDex.read(g, sp) : null;
+    if (!d) return Board.card('Pokédex', '', h('div', { class: 'bd-empty' }, T('No Pokédex page for this Pokémon.')));
+    const L = DSDex.limits(g);
+    const fixed = (label, text, v, unit) => h('div', { title: T('As the Pokédex prints it (read only here)') }, h('small', {}, T(label)),
+      h('span', { class: 'bd-dexv' }, h('bdi', { dir: 'ltr' }, txt(text)), v != null ? h('small', {}, ltr((v / 10).toFixed(1) + ' ' + unit)) : ''));
+    return Board.card('Pokédex', Tf('No. {n}', { n: p3(sp) }) + (d.form ? ' · ' + T(d.form) : ''),
+      h('div', { class: 'bd-dexrow' },
+        h('div', {}, h('small', {}, T('Category')), textEdit('cat', d.cat, { cls: 'g', max: L.cat, title: 'Click to change',
+          set: v => edit(sp, T('Category') + ' ' + ltr(d.cat + ' → ' + v), () => DSDex.setCategory(g, sp, v)) })),
+        fixed('Height', d.height, d.dm, 'm'), fixed('Weight', d.weight, d.hg, 'kg')),
+      textEdit('desc', d.entry, { cls: 'bd-desc', lines: L.lines, title: Tf('Click to change (Ctrl+Enter keeps it). {n} lines of {w} letters at most', { n: L.lines, w: L.width }),
+        set: v => edit(sp, T('Pokédex entry'), () => DSDex.setEntry(g, sp, v)) }));
+  }
+
   // ---------- the board of one Pokémon ----------
   function render(root, sp) {
     const g = G(), ids = DS.monIds();
@@ -275,11 +300,14 @@ const DSMonBoard = (() => {
     B = P.open(host, g.name + ':' + sp);
     const nd = node(sp); B.put(nd, 0, 0);
     const box = { x: 0, y: 0, w: nd.offsetWidth, h: nd.offsetHeight };
-    const cBasics = basics(sp), cFam = family(sp), cMoves = moves(sp), cApp = appears(sp), cPics = pictures(sp);
-    B.column('start', [cBasics, cFam], box);
-    B.column('end', [cMoves, cApp], box);
+    const cBasics = basics(sp), cFam = family(sp), cDex = dex(sp), cMoves = moves(sp), cApp = appears(sp), cPics = pictures(sp);
+    // the Pokédex card goes under the shorter column (as 0.7)
+    const hs = el => { B.world.append(el); return el.offsetHeight + 18; };
+    const startH = hs(cBasics) + hs(cFam), endH = hs(cMoves) + hs(cApp);
+    B.column('start', startH <= endH ? [cBasics, cFam, cDex] : [cBasics, cFam], box);
+    B.column('end', startH <= endH ? [cMoves, cApp] : [cMoves, cApp, cDex], box);
     B.row('below', [cPics], box);
-    for (const c of [cBasics, cMoves, cApp, cPics]) B.link(c, nd);
+    for (const c of [cBasics, cDex, cMoves, cApp, cPics]) B.link(c, nd);
     B.link(cFam, nd, 'relation', nd.style.getPropertyValue('--ring') || 'var(--acc)');
     B.view.append(Board.ladder(steps('board'), B));
     Board.show(B);

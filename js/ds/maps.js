@@ -52,35 +52,83 @@ const DSMapsUI = (() => {
   }
 
   // ---------- what this place remembers (not the page: it is drawn again on every Undo) ----------
-  const S = { g: null, sel: null, rsel: null, click: { i: -1, t: 0 }, views: {}, tool: 'coll', block: true, size: 1, beh: 0, ev: null, hide: {}, B: null, keep: null, center: null };
+  // look, k and alpha are how the map is shown (kept from one game to the next): the game's look or the ground types,
+  // slanted (k = 0.5) or flat (0), and how strongly a paint tool's colours cover the map
+  const S = { g: null, sel: null, rsel: null, click: { i: -1, t: 0 }, views: {}, tool: 'coll', block: true, size: 1, beh: 0, ev: null, hide: {}, B: null, keep: null, center: null,
+    look: 'game', k: 0.5, alpha: 0.55 };
   const M = () => DSMaps.of(DS.g);
-  function reset() { Object.assign(S, { g: DS.g, sel: null, rsel: null, click: { i: -1, t: 0 }, views: {}, tool: 'coll', block: true, size: 1, beh: 0, ev: null, hide: {}, B: null, keep: null, center: null }); W = null; RC = null; }
+  function reset() {
+    Object.assign(S, { g: DS.g, sel: null, rsel: null, click: { i: -1, t: 0 }, views: {}, tool: 'coll', block: true, size: 1, beh: 0, ev: null, hide: {}, B: null, keep: null, center: null });
+    W = null; RC = null; if (RM) RM.stop = true; RM = null;
+  }
   const home = m => { const id = m.kind === 'pt' ? 'T01' : 'T20'; const h0 = m.headers().find(h => h.id === id); return h0 ? h0.i : 0; };
   const label = (m, i) => m.placeName(i) + ' ' + m.header(i).id;
   const evName = (m, k, e) => k === 'obj' ? (DSMapSprites[m.kind][e.gfx] || 'Sprite ' + e.gfx) : k === 'warp' ? '→ ' + (m.header(e.header) ? label(m, e.header) : '#' + e.header)
     : k === 'bg' ? (DSMaps.BGTYPE[e.type] || 'Type ' + e.type) + ' · script ' + e.script : 'Script ' + e.script + ' · ' + e.w + '×' + e.l;
 
   // ========== the region (matrix 0) ==========
-  const K = 2, SC = 3;                                        // backing pixels per tile; board pixels per tile
-  let RC = null;
-  function regionImage(m) {
-    const img = DS.g.img, key = [DS.g, img.overrides.get(DSMaps.PERM) || null, img.overrides.get(img.id(m.F.events)) || null];
-    if (RC && RC.key.every((v, i) => v === key[i])) return RC;
-    const mx = m.matrix(0), Wt = mx.w * 32, Ht = mx.h * 32, P = pal(m.kind), used = {};
-    const cv = h('canvas', { class: 'mp-rg', width: Wt * K, height: Ht * K }), ctx = cv.getContext('2d'), id = ctx.createImageData(Wt * K, Ht * K), d = id.data, rw = Wt * K;
+  const K = 2, SC = 4, RT = 4;                                 // overlay pixels a tile; board pixels a tile; map pixels a tile
+  let RC = null, RM = null;
+  // the region as the game draws it (js/ds/maprender.js), RT pixels a tile. Until a chunk is drawn its ground-type
+  // colours stand in for it; chunks are drawn north to south, a few at a time, so the page stays quick
+  function regionMap(m) {
+    if (RM && RM.g === DS.g && RM.k === S.k) return RM;
+    if (RM) RM.stop = true;
+    const mx = m.matrix(0), Wt = mx.w * 32, Ht = mx.h * 32, P = pal(m.kind);
+    const cv = h('canvas', { class: 'mp-rg mp-rgmap', width: Wt * RT, height: Ht * RT }), ctx = cv.getContext('2d');
+    const ph = h('canvas', { width: Wt, height: Ht }), pc = ph.getContext('2d'), id = pc.createImageData(Wt, Ht), d = id.data, queue = [];
     for (let c = 0; c < mx.w * mx.h; c++) {
       const l = mx.land[c]; if (l === 0xFFFF || l >= m.landCount) continue;
+      queue.push(c);
       const p = m.perm(l), cx = c % mx.w, cz = (c / mx.w) | 0;
-      for (let t = 0; t < 1024; t++) {
-        const b = p[t * 2], src = p[t * 2 + 1] & 0x80 ? P.shut : P.open, x = cx * 32 + (t & 31), z = cz * 32 + (t >> 5);
-        const gname = DSMaps.behGroup(m.kind, b); used[gname] = (used[gname] || 0) + 1;
-        for (let dy = 0; dy < K; dy++) { let o = ((z * K + dy) * rw + x * K) * 4; for (let dx = 0; dx < K; dx++, o += 4) { d[o] = src[b * 3]; d[o + 1] = src[b * 3 + 1]; d[o + 2] = src[b * 3 + 2]; d[o + 3] = 255; } }
-      }
+      for (let t = 0; t < 1024; t++) { const b = p[t * 2], o = ((cz * 32 + (t >> 5)) * Wt + cx * 32 + (t & 31)) * 4; d[o] = P.dimOpen[b * 3]; d[o + 1] = P.dimOpen[b * 3 + 1]; d[o + 2] = P.dimOpen[b * 3 + 2]; d[o + 3] = 255; }
     }
-    ctx.putImageData(id, 0, 0);
+    pc.putImageData(id, 0, 0); ctx.imageSmoothingEnabled = false; ctx.drawImage(ph, 0, 0, Wt * RT, Ht * RT);
+    const R = { g: DS.g, k: S.k, cv, total: queue.length, done: 0, failed: 0, stop: false, prog: null, made: new Map() };
+    const RR = DSMapRender.of(m);
+    const one = c => {
+      const l = mx.land[c], a = RR.areaFor(0, c, mx.headers ? mx.headers[c] : 0), key = l + ':' + a;
+      let piece = R.made.get(key);
+      if (!piece) {                                          // drawn at twice the size and shrunk: no shimmer
+        const r = RR.render(l, a, { k: R.k, ppu: RT / 8, nocache: true }), s = DSMapRender.shrink(r, 2);
+        const pcv = h('canvas', { width: s.w, height: s.h }); pcv.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(s.px.buffer), s.w, s.h), 0, 0);
+        piece = { cv: pcv, ox: r.ox / 2, oy: r.oy / 2 }; R.made.set(key, piece);
+      }
+      const x = (c % mx.w) * 32 * RT, y = ((c / mx.w) | 0) * 32 * RT;
+      ctx.clearRect(x, y, 32 * RT, 32 * RT); ctx.drawImage(piece.cv, Math.round(x - piece.ox), Math.round(y - piece.oy));
+    };
+    const pump = () => {
+      if (R.stop) return;
+      const t0 = performance.now();
+      while (queue.length && performance.now() - t0 < 24) { const c = queue.shift(); try { one(c); } catch (e) { R.failed++; console.warn('A chunk of the region was not drawn', e); } R.done++; }
+      if (R.prog && R.prog.isConnected) R.prog.textContent = queue.length ? Tf('Drawing the map: {n} of {t} chunks', { n: R.done, t: R.total }) : '';
+      if (queue.length) setTimeout(pump, 0); else R.made = null;
+    };
+    setTimeout(pump, 30);
+    return (RM = R);
+  }
+  // what goes over it: the borders between maps, the people, doors, signs and triggers (and the ground types if asked)
+  function regionImage(m) {
+    const img = DS.g.img, key = [DS.g, S.look, img.overrides.get(DSMaps.PERM) || null, img.overrides.get(img.id(m.F.events)) || null];
+    if (RC && RC.key.every((v, i) => v === key[i])) return RC;
+    const mx = m.matrix(0), Wt = mx.w * 32, Ht = mx.h * 32, P = pal(m.kind), used = {};
+    const cv = h('canvas', { class: 'mp-rg mp-rgo', width: Wt * K, height: Ht * K }), ctx = cv.getContext('2d');
+    if (S.look === 'types') {
+      const id = ctx.createImageData(Wt * K, Ht * K), d = id.data, rw = Wt * K;
+      for (let c = 0; c < mx.w * mx.h; c++) {
+        const l = mx.land[c]; if (l === 0xFFFF || l >= m.landCount) continue;
+        const p = m.perm(l), cx = c % mx.w, cz = (c / mx.w) | 0;
+        for (let t = 0; t < 1024; t++) {
+          const b = p[t * 2], src = p[t * 2 + 1] & 0x80 ? P.shut : P.open, x = cx * 32 + (t & 31), z = cz * 32 + (t >> 5);
+          const gname = DSMaps.behGroup(m.kind, b); used[gname] = (used[gname] || 0) + 1;
+          for (let dy = 0; dy < K; dy++) { let o = ((z * K + dy) * rw + x * K) * 4; for (let dx = 0; dx < K; dx++, o += 4) { d[o] = src[b * 3]; d[o + 1] = src[b * 3 + 1]; d[o + 2] = src[b * 3 + 2]; d[o + 3] = 255; } }
+        }
+      }
+      ctx.putImageData(id, 0, 0);
+    }
     // the borders between maps, then the people, doors, signs and triggers of every map on the region
     if (mx.headers) {
-      ctx.fillStyle = 'rgba(8,9,10,.85)';
+      ctx.fillStyle = S.look === 'game' ? 'rgba(8,9,10,.55)' : 'rgba(8,9,10,.85)';
       const at = (x, z) => x < 0 || z < 0 || x >= mx.w || z >= mx.h || mx.land[z * mx.w + x] === 0xFFFF ? -1 : mx.headers[z * mx.w + x];
       for (let z = 0; z < mx.h; z++) for (let x = 0; x < mx.w; x++) {
         const a = at(x, z); if (a < 0) continue;
@@ -93,7 +141,9 @@ const DSMapsUI = (() => {
       if (hd.matrix !== 0 || seen.has(hd.events) || hd.events >= m.eventCount) continue;
       seen.add(hd.events);
       const E = m.events(hd.events);
-      for (const k of ['trig', 'bg', 'warp', 'obj']) { ctx.fillStyle = EVC[k]; for (const e of E[k]) if (e.x < Wt && e.z < Ht) ctx.fillRect(e.x * K - 1, e.z * K - 1, K + 2, K + 2); }
+      for (const k of ['trig', 'bg', 'warp', 'obj']) {
+        for (const e of E[k]) if (e.x < Wt && e.z < Ht) { ctx.fillStyle = 'rgba(10,11,12,.7)'; ctx.fillRect(e.x * K - 1, e.z * K - 1, K + 2, K + 2); ctx.fillStyle = EVC[k]; ctx.fillRect(e.x * K, e.z * K, K, K); }
+      }
     }
     return (RC = { key, cv, Wt, Ht, used });
   }
@@ -103,7 +153,7 @@ const DSMapsUI = (() => {
     const c = (tz >> 5) * mx.w + (tx >> 5); return mx.land[c] === 0xFFFF ? -1 : mx.headers[c];
   }
   function drawRegion(root) {
-    const m = M(), mx = m.matrix(0), R = regionImage(m);
+    const m = M(), mx = m.matrix(0), R = regionImage(m), RG = regionMap(m);
     if (S.sel == null) S.sel = home(m);
     // the map shown chosen on the region: the one chosen, or (back from a house or a cave) the place it is in
     let rs = S.sel; const hs = m.header(rs);
@@ -114,10 +164,12 @@ const DSMapsUI = (() => {
       m.writable ? null : h('span', { class: 'lab ds-hint' }, T('HeartGold and SoulSilver: map headers can only be read'))]);
     const host = h('div', { class: 'bd-host mp-host' }); root.append(host);
     let B = null;
-    B = Board.create(host, { pad: Board.pad, onZoom: z => { if (B) B.world.style.setProperty('--inv', 1 / z); host.classList.toggle('mp-far', z < .5); } });
+    B = Board.create(host, { pad: Board.pad, onZoom: z => { if (B) B.world.style.setProperty('--inv', 1 / z); host.classList.toggle('mp-far', z < .5); host.classList.toggle('mp-near', z * SC >= RT); } });
     S.B = B;
-    R.cv.style.width = R.Wt * SC + 'px'; R.cv.style.height = R.Ht * SC + 'px';
-    R.cv.remove(); B.put(R.cv, 0, 0);                         // the same canvas as the last board: put() keeps a placed element where it was
+    for (const cv of [RG.cv, R.cv]) {                        // the same canvases as the last board: put() keeps a placed element where it was
+      cv.style.width = R.Wt * SC + 'px'; cv.style.height = R.Ht * SC + 'px';
+      cv.remove(); B.put(cv, 0, 0);
+    }
     // place names: one a name, in the middle of all its chunks (towns stay when zoomed out)
     const by = new Map();
     for (const hd of m.headers()) {
@@ -130,7 +182,7 @@ const DSMapsUI = (() => {
     for (const [nm, g] of by) B.put(h('div', { class: 'mp-lbl' + (g.town ? ' town' : '') }, h('bdi', { dir: 'auto' }, txt(nm))), g.x / g.n * SC, g.z / g.n * SC);
     // the chosen map
     for (const c of m.cells(rs)) B.put(h('div', { class: 'mp-cell', style: { width: 32 * SC + 'px', height: 32 * SC + 'px' } }), (c % mx.w) * 32 * SC, ((c / mx.w) | 0) * 32 * SC);
-    host.append(thisCard(m, rs), legend(m, R));
+    host.append(thisCard(m, rs), legend(m, R, RG));
     B.view.append(Board.ladder([
       { name: 'Game', go: () => DS.show('home') },
       { name: 'Region', on: true },
@@ -169,7 +221,7 @@ const DSMapsUI = (() => {
       B.setState({ x: (vw - 330) / 2 - cx * z, y: P.t + vh / 2 - cz * z, z, fitted: false });   // the middle of what the card leaves
     }
     S.center = null; S.keep = B.state();
-    B.world.style.setProperty('--inv', 1 / B.zoom); host.classList.toggle('mp-far', B.zoom < .5);
+    B.world.style.setProperty('--inv', 1 / B.zoom); host.classList.toggle('mp-far', B.zoom < .5); host.classList.toggle('mp-near', B.zoom * SC >= RT);
   }
   // the context pill: find a map by its name, its code (T01R0202) or its number
   function finder(m) {
@@ -219,12 +271,22 @@ const DSMapsUI = (() => {
       h('div', { class: 'wb-hint' }, T('Double-click a map to open it. Drag to move around, the wheel zooms.')));
     return card;
   }
-  function legend(m, R) {
-    const groups = Object.entries(R.used).sort((a, b) => b[1] - a[1]).slice(0, 9).map(x => x[0]);
+  // the corner of the region: how it looks (the game's look or the ground types, slanted or flat) and what the dots are
+  function legend(m, R, RG) {
+    const groups = S.look === 'types' ? Object.entries(R.used).sort((a, b) => b[1] - a[1]).slice(0, 9).map(x => x[0]) : [];
+    const pick = (v, l, title, on, set) => h('button', { class: on ? 'on' : '', title: T(title), onclick: () => { set(v); DS.show('maps'); } }, T(l));
+    RG.prog = h('span', { class: 'mp-prog' }, RG.done < RG.total ? txt(Tf('Drawing the map: {n} of {t} chunks', { n: RG.done, t: RG.total })) : null);
     return h('div', { class: 'mp-legend' },
+      h('div', { class: 'mp-seg mp-look' },
+        pick('game', 'Game look', 'The map as the game draws it', S.look === 'game', v => { S.look = v; }),
+        pick('types', 'Ground types', 'Every tile coloured by its ground type', S.look === 'types', v => { S.look = v; })),
+      h('div', { class: 'mp-seg mp-look' },
+        pick(0.5, 'Slanted', 'Houses and trees stand up, like in the game', S.k > 0, v => { S.k = v; }),
+        pick(0, 'Flat', 'Straight down: on hills the tiles line up with the ground', S.k === 0, v => { S.k = v; })),
       ...groups.map(g => h('span', {}, h('i', { style: { background: GC[g] } }), T(GN[g]))),
-      h('span', {}, h('i', { class: 'shut' }), T('Blocked (darker)')),
-      ...ORDER.map(k => h('span', {}, h('i', { class: 'dot', style: { background: EVC[k] } }), T(EVN[k][1]))));
+      groups.length ? h('span', {}, h('i', { class: 'shut' }), T('Blocked (darker)')) : null,
+      ...ORDER.map(k => h('span', {}, h('i', { class: 'dot', style: { background: EVC[k] } }), T(EVN[k][1]))),
+      RG.prog);
   }
 
   // ========== the editor (the workbench) ==========
@@ -285,22 +347,49 @@ const DSMapsUI = (() => {
     return { mx, mi: hd.matrix, own, x0, y0, x1, y1, cw: x1 - x0 + 1, ch: y1 - y0 + 1, fit };
   }
   const permOf = (m, l) => (S.stroke && S.stroke.edits.get(l)) || m.perm(l);
-  // the map at one pixel a tile (drawn bigger by draw())
+  // what a paint tool lays over the map, one pixel a tile (drawn bigger by draw()): Collision tints blocked tiles red and
+  // open ones a little blue; Ground types colours every type but plain ground. The other tools lay nothing
   function buildBase() {
-    const A = W.A; if (A.empty) { W.base = null; return; }
-    const m = M(), P = pal(m.kind), w = A.cw * 32, hh = A.ch * 32;
+    const A = W.A; if (A.empty || (S.tool !== 'coll' && S.tool !== 'beh')) { W.base = null; return; }
+    const m = M(), P = pal(m.kind), w = A.cw * 32, hh = A.ch * 32, coll = S.tool === 'coll';
     if (!W.base || W.base.width !== w || W.base.height !== hh) W.base = h('canvas', { width: w, height: hh });
     const ctx = W.base.getContext('2d'), id = ctx.createImageData(w, hh), d = id.data;
     for (let cy = A.y0; cy <= A.y1; cy++) for (let cx = A.x0; cx <= A.x1; cx++) {
       const c = cy * A.mx.w + cx, l = A.mx.land[c]; if (l === 0xFFFF || l >= m.landCount) continue;
-      const p = permOf(m, l), own = A.own.has(c), ox = (cx - A.x0) * 32, oz = (cy - A.y0) * 32;
+      const p = permOf(m, l), ox = (cx - A.x0) * 32, oz = (cy - A.y0) * 32;
       for (let t = 0; t < 1024; t++) {
-        const b = p[t * 2], shut = p[t * 2 + 1] & 0x80, src = own ? (shut ? P.shut : P.open) : (shut ? P.dimShut : P.dimOpen);
-        const o = ((oz + (t >> 5)) * w + ox + (t & 31)) * 4;
-        d[o] = src[b * 3]; d[o + 1] = src[b * 3 + 1]; d[o + 2] = src[b * 3 + 2]; d[o + 3] = 255;
+        const b = p[t * 2], shut = p[t * 2 + 1] & 0x80, o = ((oz + (t >> 5)) * w + ox + (t & 31)) * 4;
+        if (coll) { if (shut) { d[o] = 232; d[o + 1] = 64; d[o + 2] = 64; d[o + 3] = 255; } else { d[o] = 70; d[o + 1] = 150; d[o + 2] = 255; d[o + 3] = 96; } }
+        else if (b) { d[o] = P.open[b * 3]; d[o + 1] = P.open[b * 3 + 1]; d[o + 2] = P.open[b * 3 + 2]; d[o + 3] = 255; }
       }
     }
     ctx.putImageData(id, 0, 0);
+  }
+  // the map as the game draws it, 16 pixels a tile: the chunks of the editor's area, put down north to south as they come
+  function buildMap() {
+    const A = W.A; if (A.empty) { if (W.map) W.map.stop = true; W.map = null; return; }
+    const m = M(), key = [S.sel, S.k, A.mi, A.x0, A.y0, A.x1, A.y1].join(':');
+    if (W.map && W.map.key === key) return;
+    if (W.map) W.map.stop = true;
+    const cv = h('canvas', { width: A.cw * 512, height: A.ch * 512 }), ctx = cv.getContext('2d'), tmp = h('canvas');
+    const RR = DSMapRender.of(m), queue = [];
+    for (let cy = A.y0; cy <= A.y1; cy++) for (let cx = A.x0; cx <= A.x1; cx++) { const c = cy * A.mx.w + cx; if (A.mx.land[c] !== 0xFFFF && A.mx.land[c] < m.landCount) queue.push(c); }
+    const J = W.map = { key, cv, stop: false, total: queue.length, done: 0, failed: 0 }, sel = S.sel, k = S.k;
+    const pump = () => {
+      if (J.stop || !W || W.map !== J) return;
+      const c = queue.shift();
+      try {
+        const r = RR.render(A.mx.land[c], RR.areaFor(A.mi, c, A.mx.headers ? A.mx.headers[c] : sel), { k, ppu: 1 });
+        tmp.width = r.w; tmp.height = r.h; tmp.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(r.px.buffer), r.w, r.h), 0, 0);
+        const x = ((c % A.mx.w) - A.x0) * 512, y = (((c / A.mx.w) | 0) - A.y0) * 512;
+        ctx.clearRect(x, y, 512, 512); ctx.drawImage(tmp, x - r.ox, y - r.oy);
+      } catch (e) { J.failed++; console.warn('A chunk of the map was not drawn', e); }
+      J.done++;
+      if (W.prog && W.prog.isConnected) W.prog.textContent = J.done < J.total ? Tf('drawing {n} of {t}', { n: J.done, t: J.total }) : J.failed ? Tf('{n} chunks could not be drawn', { n: J.failed }) : '';
+      draw();
+      if (queue.length) setTimeout(pump, 0);
+    };
+    setTimeout(pump, 0);
   }
   // pan and zoom of the editor, per map: the first look fits the map (a room: its walls)
   function view() {
@@ -336,7 +425,7 @@ const DSMapsUI = (() => {
     Workbench.status([A.empty ? T('no chunk of its own') : Tf('{w} × {h} chunks', { w: A.fit.x1 - A.fit.x0 + 1, h: A.fit.y1 - A.fit.y0 + 1 }),
       shared ? Tf('{n} shared with other maps', { n: shared }) : '', T('every stroke is one step in History')].filter(Boolean).map(x => '⁨' + x + '⁩').join(' · '));
     W.cv.dataset.tool = S.tool;
-    buildBase(); cards(); draw();
+    buildBase(); buildMap(); cards(); draw();
   }
   // ---------- drawing the stage ----------
   function draw() {
@@ -347,13 +436,17 @@ const DSMapsUI = (() => {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, bw, bh); ctx.imageSmoothingEnabled = false;
     const A = W.A;
     W.warn.textContent = A.empty ? T('This map has no chunk of its own in its matrix and no people or doors to show. Its header is in Map header.') : '';
-    if (A.empty || !W.base) return;
-    const m = M(), v = view(), z = v.z, w = A.cw * 32, hh = A.ch * 32;
-    ctx.drawImage(W.base, v.x, v.y, w * z, hh * z);
+    if (A.empty) return;
+    const m = M(), v = view(), z = v.z, w = A.cw * 32, hh = A.ch * 32, paint = S.tool === 'coll' || S.tool === 'beh';
+    // the map (smoothed only when it is drawn smaller than it is), the tool's colours over it, the neighbours dimmed
+    if (W.map) { ctx.imageSmoothingEnabled = z < 16; ctx.drawImage(W.map.cv, v.x, v.y, w * z, hh * z); ctx.imageSmoothingEnabled = false; }
+    if (W.base) { ctx.globalAlpha = S.alpha; ctx.drawImage(W.base, v.x, v.y, w * z, hh * z); ctx.globalAlpha = 1; }
+    ctx.fillStyle = 'rgba(15,16,18,.55)';
+    for (let cy = A.y0; cy <= A.y1; cy++) for (let cx = A.x0; cx <= A.x1; cx++) if (!A.own.has(cy * A.mx.w + cx)) ctx.fillRect(v.x + (cx - A.x0) * 32 * z, v.y + (cy - A.y0) * 32 * z, 32 * z, 32 * z);
     const tx0 = clamp(Math.floor(-v.x / z), 0, w), tx1 = clamp(Math.ceil((bw - v.x) / z), 0, w), tz0 = clamp(Math.floor(-v.y / z), 0, hh), tz1 = clamp(Math.ceil((bh - v.y) / z), 0, hh);
     const tileP = (lx, lz) => { const cx = A.x0 + (lx >> 5), cy = A.y0 + (lz >> 5), l = A.mx.land[cy * A.mx.w + cx]; return l === 0xFFFF || l >= m.landCount ? null : [permOf(m, l), ((lz & 31) * 32 + (lx & 31)) * 2, A.own.has(cy * A.mx.w + cx)]; };
-    // blocked tiles hatched, the tile grid when close enough, the chunks' edges, the map's own edge
-    if (z >= 7) {
+    // Collision: blocked tiles hatched; the paint tools: the tile grid when close enough. Then the chunks' edges, the map's own edge
+    if (S.tool === 'coll' && z >= 7) {
       ctx.beginPath();
       for (let lz = tz0; lz < tz1; lz++) for (let lx = tx0; lx < tx1; lx++) {
         const p = tileP(lx, lz); if (!p || !(p[0][p[1] + 1] & 0x80)) continue;
@@ -362,7 +455,7 @@ const DSMapsUI = (() => {
       }
       ctx.strokeStyle = 'rgba(0,0,0,.42)'; ctx.lineWidth = 1.2; ctx.stroke();
     }
-    if (z >= 10) {
+    if (paint && z >= 10) {
       ctx.beginPath();
       for (let lx = tx0; lx <= tx1; lx++) { const x = Math.round(v.x + lx * z) + .5; ctx.moveTo(x, v.y + tz0 * z); ctx.lineTo(x, v.y + tz1 * z); }
       for (let lz = tz0; lz <= tz1; lz++) { const y = Math.round(v.y + lz * z) + .5; ctx.moveTo(v.x + tx0 * z, y); ctx.lineTo(v.x + tx1 * z, y); }
@@ -371,7 +464,7 @@ const DSMapsUI = (() => {
     ctx.beginPath();
     for (let c = 0; c <= A.cw; c++) { const x = Math.round(v.x + c * 32 * z) + .5; ctx.moveTo(x, v.y); ctx.lineTo(x, v.y + hh * z); }
     for (let c = 0; c <= A.ch; c++) { const y = Math.round(v.y + c * 32 * z) + .5; ctx.moveTo(v.x, y); ctx.lineTo(v.x + w * z, y); }
-    ctx.strokeStyle = 'rgba(255,255,255,.16)'; ctx.lineWidth = 1; ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.lineWidth = 1; ctx.stroke();
     ctx.beginPath();
     const own = (cx, cy) => A.own.has(cy * A.mx.w + cx) && cx >= A.x0 && cx <= A.x1 && cy >= A.y0 && cy <= A.y1;
     for (const c of A.own) {
@@ -381,7 +474,8 @@ const DSMapsUI = (() => {
       if (!own(cx - 1, cy)) { ctx.moveTo(x, y); ctx.lineTo(x, y + s); }
       if (!own(cx + 1, cy)) { ctx.moveTo(x + s, y); ctx.lineTo(x + s, y + s); }
     }
-    ctx.strokeStyle = 'rgba(232,116,42,.9)'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.strokeStyle = 'rgba(244,196,48,.95)'; ctx.lineWidth = 2; ctx.stroke();
+    nameTabs(ctx, m, A, v, z);
     // people, doors, signs and triggers (all of them in People & doors; dimmer under the paint tools)
     const hd = m.header(S.sel), E = hd.events < m.eventCount ? m.events(hd.events) : null, ox = A.x0 * 32, oz = A.y0 * 32;
     if (E) {
@@ -402,6 +496,27 @@ const DSMapsUI = (() => {
       const [lx, lz] = S.hover, n = S.size, a = -((n - 1) >> 1);
       ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.strokeRect(v.x + (lx + a) * z + .5, v.y + (lz + a) * z + .5, n * z - 1, n * z - 1);
     }
+  }
+  // the map's name on a yellow tab at its north-west corner (as 0.7 does), each neighbour's on a dark one at its own
+  function nameTabs(ctx, m, A, v, z) {
+    if (z < 2.5) return;
+    const tab = (x, y, text, mine) => {
+      ctx.font = '600 11px system-ui, sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+      const tw = ctx.measureText(text).width + 12;
+      ctx.fillStyle = mine ? 'rgba(244,196,48,.96)' : 'rgba(20,22,24,.8)'; ctx.fillRect(x, y, tw, 18);
+      ctx.fillStyle = mine ? '#1B1C1E' : '#D3D7DB'; ctx.fillText(text, x + 6, y + 9.5);
+    };
+    if (A.mx.headers) {
+      const first = new Map();
+      for (let cy = A.y0; cy <= A.y1; cy++) for (let cx = A.x0; cx <= A.x1; cx++) {
+        const c = cy * A.mx.w + cx; if (A.own.has(c) || A.mx.land[c] === 0xFFFF) continue;
+        if (!first.has(A.mx.headers[c])) first.set(A.mx.headers[c], [cx, cy]);
+      }
+      for (const [i, [cx, cy]] of first) if (m.header(i)) tab(v.x + (cx - A.x0) * 32 * z + 3, v.y + (cy - A.y0) * 32 * z + 3, m.placeName(i) + '  ' + m.header(i).id, false);
+    }
+    let nw = null;
+    for (const c of A.own) { const cx = c % A.mx.w, cy = (c / A.mx.w) | 0; if (!nw || cy < nw[1] || (cy === nw[1] && cx < nw[0])) nw = [cx, cy]; }
+    if (nw) tab(v.x + (nw[0] - A.x0) * 32 * z + 1, v.y + (nw[1] - A.y0) * 32 * z + 1, m.placeName(S.sel) + '  ' + m.header(S.sel).id, true);
   }
   // one event on the stage: a person a circle (with the way it faces), a door a square, a sign a diamond, a trigger its area
   function mark(ctx, k, e, x, y, z, sel) {
@@ -553,13 +668,24 @@ const DSMapsUI = (() => {
     else if (S.tool === 'beh') out.push(behCard(m));
     else if (S.tool === 'events') { out.push(eventsCard(m)); if (S.ev) { const c = evCard(m); if (c) out.push(c); } }
     else out.push(headerCard(m));
-    out.push(mapCard(m));
+    out.push(viewCard(), mapCard(m));
     W.cards.replaceChildren(...out);
     W.cards.querySelectorAll('.mp-scroll').forEach((e, i) => { if (tops[i] != null) e.scrollTop = tops[i]; });
     if (fk) { const e = W.cards.querySelector('[data-k="' + fk + '"]'); if (e) e.focus(); }
   }
   const seg = (items, cur, set) => h('div', { class: 'mp-seg' }, ...items.map(([v, l, title]) => h('button', { class: v === cur ? 'on' : '', title: title || '', onclick: () => { set(v); cards(); draw(); } }, T(l))));
   const row = (label, ...kids) => h('div', { class: 'mp-row' }, h('span', {}, T(label)), ...kids);
+  // how the map is shown: slanted like the game or flat, and how strongly the paint tool's colours cover it
+  function viewCard() {
+    const J = W.map, paint = S.tool === 'coll' || S.tool === 'beh';
+    W.prog = h('span', {}, txt(J && J.done < J.total ? Tf('drawing {n} of {t}', { n: J.done, t: J.total }) : J && J.failed ? Tf('{n} chunks could not be drawn', { n: J.failed }) : ''));
+    const op = h('input', { type: 'range', min: 0, max: 100, step: 5, value: Math.round(S.alpha * 100), 'data-k': 'view-alpha', title: T('How strongly the colours cover the map'),
+      oninput: e => { S.alpha = e.target.value / 100; draw(); } });
+    return Workbench.card('View', W.prog,
+      row('Look', seg([[0.5, 'Slanted', 'Houses and trees stand up, like in the game'], [0, 'Flat', 'Straight down: on hills the tiles line up with the ground']], S.k, v => { S.k = v; buildMap(); })),
+      paint ? row(S.tool === 'coll' ? 'Collision colours' : 'Type colours', op) : null,
+      h('div', { class: 'wb-hint' }, T('The map is drawn from the game: its 3D ground, buildings and textures. On hills the slanted view lifts the ground a little to the north; Flat shows every tile where it is.')));
+  }
   function collCard() {
     return Workbench.card('Collision', T(TOOL_NOTE.coll),
       seg([[true, 'Block', 'The player cannot walk here'], [false, 'Open', 'The player can walk here']], S.block, v => { S.block = v; }),

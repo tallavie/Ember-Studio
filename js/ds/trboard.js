@@ -1,7 +1,7 @@
 // Ember Studio DS: Cast › Trainers as a board, in the 0.7 design (js/board.js, the GBA js/trboard.js). One trainer is a
 // node (the class picture, name, number, class); "In battle" (the items they use, how smart, rule by rule, double
 // battle) and "Where they battle" on the start side, the team on the end side (one small card per Pokémon), and
-// "What they say" under the node. Everything is edited in place and each change is one History step named after the
+// "What they say" under the node once "More" opens it (as 0.7, the board shows it only when asked). Everything is edited in place and each change is one History step named after the
 // trainer. Every write goes through DSGame (setTrainer, setLine via DSTrainers.setLine); nothing else is written.
 //
 // The screen of js/ds/app.js stays as it is: the Table view is its table, and the ladder's last stop ("Editor") is its
@@ -29,8 +29,13 @@ const DSTrBoard = (() => {
     try { const c = Gx[kind](g, ...a); return c && !c.classList.contains('none') ? c : null; } catch (e) { console.error(e); return null; }
   };
 
+  // the class picture cut to the figure, for the 24-pixel pictures of menus (Find, the class menu; 0.7's pic: scaled(…, 24))
+  const figOf = cls => (typeof DSTrsBoard !== 'undefined' && DSTrsBoard.figCopy(cls)) || picOf('trainerPic', cls) || '';
+
   const P = Board.keeper();
-  let B = null, cur = 1, mode = 'board', filter = 'map', rulesOpen = false;   // mode: 'board', 'all' or 'editor'
+  // mode: 'board', 'all' or 'editor'. rulesOpen / sayOpen: the AI rules one by one, and "What they say" under the node,
+  // shown (as 0.7, the board shows neither until asked: the rules are in How smart's menu, the lines behind "More")
+  let B = null, cur = 1, mode = 'board', filter = 'map', rulesOpen = false, sayOpen = false, refit = false;
 
   // the trainer as the game shows them ("Youngster Tristan"), and the start of every History step about them
   // (as 0.7: with the number when another trainer has the same class and name, so History tells them apart)
@@ -100,7 +105,7 @@ const DSTrBoard = (() => {
       set: v => edit(Tf('Name {a}', { a: ltr(name + ' → ' + v) }), () => { if (v.length > max) throw new Error(Tf('{n} letters at most', { n: max })); g.setLine(g.def.banks.trNames, id, v); }) });
     const clsBtn = h('button', { class: 'bd-type bd-cls', type: 'button', title: 'Change the class (its picture and prize money come with it)' }, h('bdi', { dir: 'auto' }, txt(cls[t.cls] || '#' + t.cls)), svg(DOWN));
     clsBtn.onclick = () => Board.menu(clsBtn, cls.map((c, i) => real(c) ? { label: c, game: true, end: '#' + i, find: c + ' ' + i, on: i === t.cls,
-      pic: picOf('trainerPic', i) || '',
+      pic: figOf(i),
       go: () => i !== t.cls && save(T('Class') + ' ' + ltr((cls[t.cls] || '#' + t.cls) + ' → ' + c), c2 => { c2.cls = i; }) } : null).filter(Boolean), { find: true });
     // History of this trainer: the steps whose name starts with theirs (a click goes back to one), as 0.7's historyOf
     const hist = h('button', { class: 'bd-btn', type: 'button', 'data-hist': id, title: T('The changes to this trainer: click one to go back to it') }, Frame.icon('hist'), T('History of this trainer'));
@@ -183,7 +188,7 @@ const DSTrBoard = (() => {
     aiBtn.onclick = () => Board.menu(aiBtn, [
       ...X.aiMasks(g).slice(0, 8).map(({ mask, n }) => ({ label: X.aiName(mask), sub: Tf('{n} trainers', { n }), on: mask === t.ai,
         go: () => mask !== t.ai && save(T('How smart') + ' ' + ltr(short(t.ai) + ' → ' + short(mask)), c => { c.ai = mask; }) })),
-      { sep: true }, { label: rulesOpen ? 'Hide the rules' : 'Rule by rule…', go: () => { rulesOpen = !rulesOpen; DS.redraw(); } }]);
+      { sep: true }, { label: rulesOpen ? 'Hide the rules' : 'Rule by rule…', sub: rulesOpen ? '' : T('each rule on or off, here'), go: () => { rulesOpen = !rulesOpen; DS.redraw(); } }]);
     // one rule on or off: only its own bit of the 32 (the others, the game's unknown ones too, stay as they are)
     const ruleRows = rulesOpen ? h('div', { class: 'ds-tr-rules' },
       ...rules.map(r => h('div', { class: 'bd-kv', title: T(r.help) }, h('span', {}, T(r.name)),
@@ -197,7 +202,7 @@ const DSTrBoard = (() => {
       ruleRows,
       h('div', { class: 'bd-kv' }, h('span', {}, T('Double battle')), h('small', {}, T('2 against 2')),
         sw(t.double, 'double', T('Double battle (2 against 2)'), () => save(T('Double battle') + ': ' + T(t.double ? 'turned off' : 'turned on'), c => { c.double = !t.double; }))),
-      h('button', { class: 'bd-more', type: 'button', 'data-rules': '', onclick: () => { rulesOpen = !rulesOpen; DS.redraw(); } }, Frame.icon(rulesOpen ? 'x' : 'plus'), T(rulesOpen ? 'Hide the rules' : 'Rule by rule')));
+      rulesOpen ? h('button', { class: 'bd-more', type: 'button', 'data-rules': '', onclick: () => { rulesOpen = false; DS.redraw(); } }, Frame.icon('x'), T('Hide the rules')) : '');
   }
 
   // ---------- What they say: their lines of the battle text bank, by kind ----------
@@ -236,6 +241,11 @@ const DSTrBoard = (() => {
     if (scripts.length) kids.push(h('div', { class: 'bd-chips' }, ...scripts.map(spot)),
       h('div', { class: 'bd-say ds-tr-small' }, T('"In a script": a map\'s story starts this battle (a step on a spot, or after a talk). Read from the script bytes: less sure than a person standing there.')));
     if (!at.length) kids.push(h('div', { class: 'bd-say' }, w ? T('Not on any map, and no map\'s script was seen starting this battle.') : T('The maps of this game were not found.')));
+    // as 0.7's "More" row: what they say opens under the node (0.7 sends it to the full editor, which DS's has not)
+    const nl = X.lines(g, id).length;
+    kids.push(h('button', { class: 'bd-more', type: 'button', 'data-say': '', onclick: () => { sayOpen = !sayOpen; refit = true; DS.redraw(); } },
+      Frame.icon(sayOpen ? 'x' : 'plus'), T(sayOpen ? 'Hide what they say' : 'More'),
+      h('small', {}, sayOpen ? '' : nl ? T('what they say in battle') + ' · ' + (nl === 1 ? T('1 line') : Tf('{n} lines', { n: nl })) : T('what they say in battle'))));
     const n = new Set(at.map(a => a.place)).size;
     return Board.card('Where they battle', n ? (n === 1 ? T('1 place') : Tf('{n} places', { n })) : '', ...kids);
   }
@@ -363,11 +373,12 @@ const DSTrBoard = (() => {
       if (!q) { Board.closeMenu(); return; }
       const w = X.where(g), hits = [];
       for (let id = 1; id < g.trainerCount && hits.length < 12; id++) {
+        if (!(g.trainerName(id) || '').trim()) continue;        // as 0.7: a slot with no name is not a trainer to find
         const lb = label(id);
         if (lb.toLowerCase().includes(q) || String(id) === q || (w && (w.get(id) || []).some(a => (a.place || '').toLowerCase().includes(q)))) hits.push(id);
       }
       first = hits[0] || 0;
-      Board.menu(inp, hits.map(id => ({ label: label(id), game: true, end: '#' + id, go: () => go(id) })), { focus: false });
+      Board.menu(inp, hits.map(id => ({ label: plain(id) || '#' + id, game: true, pic: figOf(g.t.trdata.get(id)[1]), end: '#' + id, go: () => go(id) })), { focus: false });
     });
     inp.placeholder = T('Name, class, # or place…');
     inp.addEventListener('keydown', e => { if (e.key === 'Enter' && first) { e.preventDefault(); Board.closeMenu(); go(first); } });
@@ -378,8 +389,9 @@ const DSTrBoard = (() => {
       filter = k; const list = ids(k);
       if (list.length && !list.includes(id)) go(list[0]); else DS.show('trainers');
     } }, T(l))));
+    // as 0.7's pill: the filters, Find, and the difficulty curve (on All trainers); no count here
     DSFrame.context([...viewSeg(), DataTable.dv(), X.where(g) ? seg : null, X.where(g) ? DataTable.dv() : null, finder(),
-      h('span', { class: 'cnt' }, Tf('{n} trainers', { n: ids(filter).length }))]);
+      ...(hasAll() ? [DataTable.dv(), h('button', { 'data-curve': '', title: T('The strongest level of every trainer, in story order'), onclick: () => { mode = 'all'; DSTrsBoard.setCurve(true); } }, T('Difficulty along the story'))] : [])]);
   }
 
   // ---------- the ladder: Game · All trainers · Trainer · Editor ----------
@@ -418,16 +430,18 @@ const DSTrBoard = (() => {
     const hs = tall(start, 18), he = tall(end, 12);
     B.column('start', start, box, 18, Math.min(0, (box.h - hs) / 2));
     B.column('end', end, box, 12, Math.min(0, (box.h - he) / 2));
-    // what they say: under the node, between the two columns
-    const say = sayCard(id); B.row('below', [say], box);
+    // what they say: under the node, between the two columns, once "More" opened it
+    const say = sayOpen ? sayCard(id) : null;
+    if (say) B.row('below', [say], box);
     for (const c of start) B.link(c, nd);
-    B.link(say, nd);
+    if (say) B.link(say, nd);
     for (const c of mems) B.link(c, nd, 'relation', rc ? 'rgb(' + rc.join(',') + ')' : 'var(--acc)');
     // over everything: every time you meet them, centred on the node
     const ms = meetStrip(id);
     if (ms) { B.world.append(ms); const top = Math.min(0, (box.h - hs) / 2, (box.h - he) / 2); B.put(ms, (box.w - ms.offsetWidth) / 2, top - ms.offsetHeight - 36); }
     B.view.append(Board.ladder(steps('board'), B));
     Board.show(B);
+    if (refit) { refit = false; B.fit(null); }        // "More" opened or closed what they say: show the whole board again
   }
 
   // ---------- into the DS app (loaded after js/ds/app.js) ----------
@@ -448,7 +462,7 @@ const DSTrBoard = (() => {
     const g = G(), b = g && X.brief(g, id); if (!b) return null;
     const open = o.open || (() => DS.open('trainers', id));
     return h('div', { class: 'bd-card ds-trm', 'data-tr': id },
-      h('div', { class: 'ds-trm-pic' }, picOf('trainerPic', b.cls) || svg(PERSON)),
+      h('div', { class: 'ds-trm-pic' }, figOf(b.cls) || svg(PERSON)),
       h('div', { class: 'ds-trm-tx' },
         h('small', { class: 'ds-trm-k' }, T('Trainer'), txt(' · ' + ltr('#' + id))),
         h('bdi', { class: 'ds-trm-n', dir: 'auto' }, txt(b.label || '#' + id)),

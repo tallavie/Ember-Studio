@@ -54,15 +54,14 @@ button.bd-chip.ds-tr-at { cursor: pointer; }
 /* a small card of one trainer (DSTrBoard.mini, for the map bench's People & doors) */
 .ds-trm { display: flex; gap: 12px; align-items: center; padding: 12px; }
 .ds-trm-pic { width: 64px; height: 64px; flex: none; display: grid; place-items: center; }
-.ds-trm-pic canvas { width: 64px; height: 64px; image-rendering: pixelated; }
+.ds-trm-pic canvas { width: auto; height: auto; max-width: 64px; max-height: 64px; image-rendering: pixelated; }
 .ds-trm-pic .ds-tr-none { width: 44px; height: 44px; }
-.ds-trm-tx { display: flex; flex-direction: column; gap: 3px; min-width: 0; align-items: flex-start; }
+.ds-trm-tx { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1 1 0; align-items: flex-start; }
 .ds-trm-k { color: var(--ink3); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
 .ds-trm-n { font-weight: 700; font-size: 15px; color: var(--ink); }
-.ds-trm-say { color: var(--ink2); font-size: 12.5px; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ds-trm-say { color: var(--ink2); font-size: 12.5px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ds-trm-t { color: var(--ink3); font-size: 11.5px; }
 .ds-trm .bd-btn { margin-top: 4px; }
 /* item icons from the ROM (ds-items) in front of the item's name */
 .bd-txt .ds-iticon { width: 20px; height: 20px; image-rendering: pixelated; vertical-align: -5px; margin-inline-end: 4px; }
 /* All trainers: the overworld figure on a tile, at its game size (32), as 0.7's small figures */
-.bd-tt img.ds-tt-ow { width: 32px; height: 32px; margin: 6px; image-rendering: pixelated; }

@@ -76,44 +76,43 @@ const DSTrsBoard = (() => {
   }
 
   // ---------- drawing ----------
-  let thumbs = new Map(), thumbG = null;
-  function thumb(cls) {
-    if (thumbG !== G()) { thumbs = new Map(); thumbG = G(); }
-    if (!thumbs.has(cls)) { let u = ''; try { u = crop(cls); } catch (e) { console.error(e); } thumbs.set(cls, u); }
-    return thumbs.get(cls);
+  // as 0.7's thumb(p.pic): every tile is the battle picture (Gen 4: the class's), cut to the figure (its painted pixels),
+  // square and standing on the bottom, so the whole person fits the tile as 0.7's 64-pixel pictures do. The figure is
+  // kept as a canvas per class (figure(cls)); the tiles use its data URL. The overworld person is on the trainer's
+  // board ("On the map"), as 0.7 keeps it in the full editor.
+  let figs = new Map(), urls = new Map(), figG = null;
+  function figure(cls) {
+    if (figG !== G()) { figs = new Map(); urls = new Map(); figG = G(); }
+    if (!figs.has(cls)) { let c = null; try { c = crop(cls); } catch (e) { console.error(e); } figs.set(cls, c); }
+    return figs.get(cls);
   }
-  // the class picture cut to the figure (its painted pixels), square and standing on the bottom: the whole person fits
-  // the tile, as 0.7's 64-pixel pictures do
+  function thumb(cls) {
+    const c = figure(cls);
+    if (!urls.has(cls)) urls.set(cls, c ? c.toDataURL() : '');
+    return urls.get(cls);
+  }
   function crop(cls) {
-    const cv = picOf('trainerPic', cls); if (!cv) return '';
+    const cv = picOf('trainerPic', cls); if (!cv) return null;
     const raw = typeof DSGfx.trainer === 'function' ? DSGfx.trainer(G(), cls) : null;
-    if (!raw) return cv.toDataURL();
+    if (!raw) return cv;
     let x0 = raw.w, y0 = raw.h, x1 = -1, y1 = -1;
     for (let y = 0; y < raw.h; y++) for (let x = 0; x < raw.w; x++) if (raw.px[y * raw.w + x]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-    if (x1 < 0) return cv.toDataURL();
+    if (x1 < 0) return cv;
     const bw = x1 - x0 + 1, bh = y1 - y0 + 1, side = Math.max(bw, bh) + 2, c = document.createElement('canvas');
     c.width = c.height = side;
     c.getContext('2d').drawImage(cv, x0, y0, bw, bh, Math.floor((side - bw) / 2), side - bh - 1, bw, bh);
-    return c.toDataURL();
+    return c;
   }
-  // as 0.7: the small figure that stands on the map (ds-mons' overworld sprite, at its game size), when the trainer is a
-  // person on a map; a trainer only a script starts keeps the class picture
-  function owThumb(sprite) {
-    const key = 'o' + sprite;
-    if (!thumbs.has(key)) {
-      let u = '';
-      try { const cv = picOf('overworldPic', sprite); if (cv && cv.width <= 32 && cv.height <= 32) u = cv.toDataURL(); } catch (e) { console.error(e); }
-      thumbs.set(key, u);
-    }
-    return thumbs.get(key);
+  // a copy of the figure as a canvas (one canvas can stand in one place only): for menus (Find, the class menu)
+  function figCopy(cls) {
+    const f = figure(cls); if (!f) return null;
+    const c = h('canvas', { width: f.width, height: f.height, class: 'pixel' }); c.getContext('2d').drawImage(f, 0, 0); return c;
   }
   const initials = s => s.split(/[\s&]+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('');
   function tile(p) {
-    const c = X.className(G(), p.cls), w = X.where(G());
-    thumb(p.cls);                              // (also resets the cache for another game)
-    const at = ((w && w.get(p.first)) || []).find(a => a.kind === 'person'), ow = at ? owThumb(at.sprite) : '', u = ow || thumb(p.cls);
+    const c = X.className(G(), p.cls), u = thumb(p.cls);
     const el = h('div', { class: 'bd-tt' + (p.kind !== 'other' ? ' k-' + p.kind : ''), 'data-p': p.i, 'data-tr': p.first },
-      u ? h('img', { src: u, alt: '', draggable: 'false', class: ow ? 'ds-tt-ow' : null }) : h('span', { class: 'ds-tt-l' }, txt(initials(c))));
+      u ? h('img', { src: u, alt: '', draggable: 'false' }) : h('span', { class: 'ds-tt-l' }, txt(initials(c))));
     if (p.n > 1) el.append(h('span', { class: 'bd-ttn' }, txt(p.n)));
     return el;
   }
@@ -341,5 +340,5 @@ const DSTrsBoard = (() => {
     if (B.kept && !jumpTop) Board.show(B);
     else { jumpTop = false; B.setState({ x: Math.max(16, (B.view.clientWidth - width) / 2), y: Board.pad().t + 18, z: 1 }); Board.drawn(B.world); }
   }
-  return { render, persons, bands: () => bands(), curve: () => curve(people), onCurve, setCurve, get people() { return people; }, get board() { return B; } };
+  return { render, persons, bands: () => bands(), curve: () => curve(people), onCurve, setCurve, figCopy, get people() { return people; }, get board() { return B; } };
 })();

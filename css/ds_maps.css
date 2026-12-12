@@ -164,3 +164,18 @@ body.fr-with-side .mp-this { inset-inline-end: calc(var(--side-room) + 16px); }
 .mp-row input[type=number] { min-width: 44px; flex: 0 1 74px; }
 .mp-row > span:first-child { flex: 0 1 104px; min-width: 72px; }
 .mp-row .mp-seg { min-width: min-content; }
+
+/* Drag onto the map (0.7's library): beside the region and in the editor's People & doors */
+.mp-lib { border-top: 1px solid var(--line, #2A2D31); padding-top: 8px; display: flex; flex-direction: column; gap: 7px; }
+.mp-lib > summary { cursor: pointer; font-weight: 600; font-size: 13px; color: var(--ink); list-style-position: inside; }
+.mp-lib[open] { gap: 7px; }
+.mp-lib.in-bench { border-top: 0; padding-top: 0; }
+.mp-lib .mp-lib-tabs { display: flex; }
+.mp-lib-find { height: 28px; min-width: 0; width: 100%; box-sizing: border-box; }
+.mp-lib-list { max-height: 260px; overflow-y: auto; scrollbar-width: thin; display: flex; flex-direction: column; gap: 1px; }
+.mp-lib-row { display: flex; align-items: center; gap: 7px; min-height: 28px; padding: 2px 6px; border-radius: 7px; cursor: grab; font-size: 12.5px; }
+.mp-lib-row:hover { background: var(--hover, rgba(255,255,255,.05)); }
+.mp-lib-row:active { cursor: grabbing; }
+.mp-lib-row canvas, .mp-lib-pic { width: 24px; height: 24px; flex: none; image-rendering: pixelated; }
+.mp-lib-row bdi { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mp-lib-row small { color: var(--ink3); flex: none; }

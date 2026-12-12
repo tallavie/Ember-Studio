@@ -277,6 +277,7 @@ const DSMapsUI = (() => {
       tip.hidden = false; Object.assign(tip.style, { left: e.clientX + 14 + 'px', top: e.clientY + 16 + 'px' });
     });
     B.view.addEventListener('pointerleave', () => { tip.hidden = true; });
+    acceptDrops(B.view, e => { const [x, z] = tileAt(e), i = regionHdr(m, x, z); return i >= 0 ? { i, x, z } : null; });
     B.view.addEventListener('click', e => {
       if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5 || e.target.closest('.bd-ladder')) return;
       const [x, z] = tileAt(e), i = regionHdr(m, x, z);
@@ -344,7 +345,8 @@ const DSMapsUI = (() => {
     }
     card.append(h('div', { class: 'mp-opens' }, h('button', { class: 'fr-btn pri mp-open', onclick: () => goMap(i) }, T('Open the map')),
       h('button', { class: 'fr-btn mp-open', onclick: () => openBench(i) }, ico(IC.coll), T('Editor'))),
-      h('div', { class: 'wb-hint' }, T('Double-click a map to open it. Drag to move around, the wheel zooms.')));
+      h('div', { class: 'wb-hint' }, T('Double-click a map to open it. Drag to move around, the wheel zooms.')),
+      libCard(m));
     return card;
   }
   // the corner of the region: how it looks (the game's look or the ground types, slanted or flat) and what the dots are
@@ -748,6 +750,7 @@ const DSMapsUI = (() => {
   }
   function bindCanvas(cv) {
     cv.addEventListener('contextmenu', e => e.preventDefault());
+    acceptDrops(cv, e => { if (!W || W.A.empty) return null; const t = tileOf(e); return t.inside ? { i: S.sel, x: t.gx, z: t.gz } : null; });
     cv.addEventListener('wheel', e => { e.preventDefault(); if (W.A.empty) return; const r = cv.getBoundingClientRect(); zoomAt(view().z * (e.deltaY < 0 ? 1.2 : 1 / 1.2), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
     cv.addEventListener('pointerdown', e => {
       if (!W || W.A.empty) return;
@@ -867,9 +870,62 @@ const DSMapsUI = (() => {
     }
     return [x, z];
   }
-  function groundAt(m, x, z) {
-    const A = W.A, l = A.mx.land[(z >> 5) * A.mx.w + (x >> 5)];
+  // the ground's height at tile x, z of map i (the bench's map when not given), from its matrix's chunk
+  function groundAt(m, x, z, i = S.sel) {
+    const mx = m.matrix(m.header(i).matrix); if (x < 0 || z < 0 || x >= mx.w * 32 || z >= mx.h * 32) return NaN;
+    const l = mx.land[(z >> 5) * mx.w + (x >> 5)];
     return l === 0xFFFF || l >= m.landCount ? NaN : DSMapRender.of(m).ground(l)[(z & 31) * 32 + (x & 31)];
+  }
+  const nextId = E => E.obj.reduce((a, o) => Math.max(a, o.id), -1) + 1;
+  // after something was put on map i: chosen in the editor when the editor shows that map, else the region drawn again
+  const placed = (i, k) => { if (benchOn() && S.sel === i) { S.ev = { k: 'obj', i: k }; S.kindF = null; benchUpdate(); } else { S.sel = i; DS.sel.maps = i; DS.show('maps'); } };
+
+  // ---------- Drag onto the map (0.7's library): an item becomes an item ball, a trainer a trainer person ----------
+  // A list beside the region and in the editor's People & doors; a row dropped on the region or on the editor's map is
+  // put on the map under the pointer, at that tile, as + Item ball / + Trainer would (one History step)
+  const DRAG = 'application/x-ember-ds';
+  const LIB = { kind: 'item', q: '', open: true };
+  const itemIds = m => (typeof DSItems !== 'undefined' && DSItems.ids ? DSItems.ids(m.g) : m.g.itemNames.map((n, j) => j).filter(j => m.g.itemNames[j] && !/^\?+$/.test(m.g.itemNames[j].trim()))).filter(j => j > 0);
+  function libCard(m, cls) {
+    const list = h('div', { class: 'mp-lib-list' }), tabs = h('div', { class: 'mp-seg mp-lib-tabs' });
+    const fill = () => {
+      list.replaceChildren(); const q = LIB.q.trim().toLowerCase(); let n = 0;
+      const row = (id, name, pic, extra) => {
+        if (q && !name.toLowerCase().includes(q) && String(id) !== q) return;
+        if (n++ >= 120) return;
+        const el = h('div', { class: 'mp-lib-row', draggable: 'true', title: T('Drag onto the map'), 'data-lib': LIB.kind + ':' + id }, pic || h('span', { class: 'mp-lib-pic' }), h('bdi', { dir: 'auto' }, txt(name)), h('small', {}, txt(extra)));
+        el.addEventListener('dragstart', e => { e.dataTransfer.setData(DRAG, JSON.stringify({ kind: LIB.kind, id })); e.dataTransfer.effectAllowed = 'copy'; });
+        list.append(el);
+      };
+      if (LIB.kind === 'item') for (const j of itemIds(m)) row(j, m.g.itemNames[j] || '#' + j, itIcon(m, j), '#' + j);
+      else for (const t of trainerIds(m)) {
+        let pic = null; try { const at = trainerLook(m, t); pic = owThumb(m, m.events(at.file).obj[at.i].gfx, 1); } catch (x) { /* no picture */ }
+        row(t, trName(m, t) || '#' + t, pic, (isDouble(m, t) ? T('double') + ' · ' : '') + '#' + t);
+      }
+      if (n > 120) list.append(h('div', { class: 'wb-hint' }, Tf('{n} more: search to find them', { n: n - 120 })));
+      if (!n) list.append(h('div', { class: 'wb-hint' }, T('Nothing found.')));
+    };
+    for (const [k, l] of [['item', 'Item'], ['trainer', 'Trainer']]) tabs.append(h('button', { class: k === LIB.kind ? 'on' : '', type: 'button', 'data-lib-kind': k,
+      onclick: () => { LIB.kind = k; [...tabs.children].forEach(b => b.classList.toggle('on', b.dataset.libKind === k)); fill(); } }, T(l)));
+    const find = h('input', { type: 'search', class: 'mp-lib-find', placeholder: T('Search…'), value: LIB.q, oninput: e => { LIB.q = e.target.value; fill(); } });
+    fill();
+    const d = h('details', { class: 'mp-lib' + (cls ? ' ' + cls : ''), open: LIB.open, ontoggle: e => { LIB.open = e.target.open; } },
+      h('summary', {}, T('Drag onto the map')),
+      h('div', { class: 'wb-hint' }, T('An item becomes an item ball (a script and a flag of its own), a trainer a trainer who battles (a double battle: its two people). One step each in History.')),
+      tabs, find, list);
+    return d;
+  }
+  // drops: where(e) -> { i, x, z } (the map and the tile under the pointer) or null
+  function acceptDrops(el, where) {
+    el.addEventListener('dragover', e => { if ([...e.dataTransfer.types].includes(DRAG)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });
+    el.addEventListener('drop', e => {
+      const raw = e.dataTransfer.getData(DRAG); if (!raw) return;
+      e.preventDefault(); e.stopPropagation();
+      const m = M(), p = where(e), d = JSON.parse(raw);
+      if (!p || !m.header(p.i)) { no('Drop it on a map.'); return; }
+      if (d.kind === 'item') placeBall(m, p.i, p.x, p.z, d.id);
+      else if (d.kind === 'trainer') placeTrainer(m, p.i, p.x, p.z, d.id);
+    });
   }
   const no = msg => { toast(T(msg), 'err'); return false; };
   function addEv(k) {
@@ -907,42 +963,55 @@ const DSMapsUI = (() => {
   // never a copy of another ball, which would share its script and flag
   function addBall() {
     const m = M(), hd = m.header(S.sel); if (hd.events >= m.eventCount) return no('This map has no events file.');
-    const E = m.events(hd.events), [x, z] = newTile(clone(E)), id = E.obj.reduce((a, o) => Math.max(a, o.id), -1) + 1;
+    const [x, z] = newTile(clone(m.events(hd.events)));
+    return placeBall(m, S.sel, x, z, 17);
+  }
+  // a new item ball giving one of item on map i at tile x, z (+ Item ball, and an item dropped on a map)
+  function placeBall(m, i, x, z, item) {
+    const hd = m.header(i); if (hd.events >= m.eventCount) return no('This map has no events file.');
+    const E = m.events(hd.events), id = nextId(E);
     if (E.obj.length >= 56 || id >= 0xF0) return no('The game cannot show more people on one map.');
     if (!DSMapItems.freeFlags(m).length) return no('No free flag is left for a new item ball.');
-    const o = { id, x, z }, y = groundAt(m, x, z); if (y === y) o.y = Math.round(y * 4096);
+    const o = { id, x, z }, y = groundAt(m, x, z, i); if (y === y) o.y = Math.round(y * 4096);
     let k = -1;
-    if (DS.step(label(m, S.sel) + ': ' + T('new item ball'), () => { k = DSMapItems.addBall(m, hd.events, o, { item: 17, qty: 1 }); }) && k >= 0) { S.ev = { k: 'obj', i: k }; S.kindF = null; }
-    benchUpdate();
-    return true;
+    if (DS.step(label(m, i) + ': ' + Tf('new item ball: {item}', { item: itName(m, item) }), () => { k = DSMapItems.addBall(m, hd.events, o, { item, qty: 1 }); }) && k >= 0) placed(i, k);
+    else benchUpdate();
+    return k >= 0;
   }
   // a new trainer person (as 0.7's + Trainer): the trainer is picked from a menu; the person copies how the game shows
   // that trainer elsewhere (or another of its class, or the first trainer), standing still, never hidden by a flag
   function addTrainer(btn) {
     const m = M(), hd = m.header(S.sel); if (hd.events >= m.eventCount) return no('This map has no events file.');
-    Board.menu(btn, trainerItems(m, 0, t => {
-      const E = m.events(hd.events), N = clone(E), two = isDouble(m, t), [x, z] = newTile(clone(E));
-      let id = E.obj.reduce((a, o) => Math.max(a, o.id), -1) + 1;
+    Board.menu(btn, trainerItems(m, 0, t => { const [x, z] = newTile(clone(m.events(hd.events))); placeTrainer(m, S.sel, x, z, t); }), { find: true });
+    return true;
+  }
+  // how the game shows trainer t on a map (the person to copy: { file, i }): that trainer elsewhere (each of a pair: the
+  // 3000 one and the 5000 one), else another of the class, else the first trainer person
+  function trainerLook(m, t, second) {
+    const U = DSMapItems.users(m).trainers, cls = tid => { try { return m.g.trainer(tid).cls; } catch (x) { return -1; } };
+    const mineOf = l => l.find(a => (m.events(a.file).obj[a.i].script >= 5000) === !!second) || l[0];
+    if (U.has(t)) return mineOf(U.get(t));
+    const c = cls(t); for (const [tid, l] of U) if (cls(tid) === c) return mineOf(l);
+    return U.values().next().value[0];
+  }
+  // a new trainer person for trainer t on map i at tile x, z (a double battle: its two people side by side)
+  function placeTrainer(m, i, x, z, t) {
+    const hd = m.header(i); if (hd.events >= m.eventCount) return no('This map has no events file.');
+    {
+      const E = m.events(hd.events), N = clone(E), two = isDouble(m, t);
+      let id = nextId(E);
       if (E.obj.length + (two ? 2 : 1) > 56 || id + (two ? 1 : 0) >= 0xF0) return no('The game cannot show more people on one map.');
-      const U = DSMapItems.users(m).trainers, cls = tid => { try { return m.g.trainer(tid).cls; } catch (x) { return -1; } };
-      // how the game shows this trainer (each of a pair: the 3000 one and the 5000 one), else another of the class
-      const like = second => {
-        const all = [...(U.get(t) || [])], mineOf = l => l.find(a => (m.events(a.file).obj[a.i].script >= 5000) === second) || l[0];
-        if (all.length) return mineOf(all);
-        for (const [tid, l] of U) if (cls(tid) === cls(t)) return mineOf(l);
-        return U.values().next().value[0];
-      };
       const make = (second, dx) => {
-        const at = like(second), o = Object.assign(clone(m.events(at.file).obj[at.i]), { id: id++, x: x + dx, z, flag: 0, script: (second ? 5000 : 3000) + t - 1, rx: 0, rz: 0 });
+        const at = trainerLook(m, t, second), o = Object.assign(clone(m.events(at.file).obj[at.i]), { id: id++, x: x + dx, z, flag: 0, script: (second ? 5000 : 3000) + t - 1, rx: 0, rz: 0 });
         if (!o.trainer) o.trainer = 1; if (!o.p0) o.p0 = 3;
-        const y = groundAt(m, o.x, z); if (y === y) o.y = Math.round(y * 4096);
+        const y = groundAt(m, o.x, z, i); if (y === y) o.y = Math.round(y * 4096);
         N.obj.push(o);
       };
       make(false, 0); if (two) make(true, 1);
-      if (DS.step(label(m, S.sel) + ': ' + Tf('new trainer: {who}', { who: trName(m, t) }), () => m.setEvents(hd.events, N))) { S.ev = { k: 'obj', i: E.obj.length }; S.kindF = null; }
+      if (DS.step(label(m, i) + ': ' + Tf('new trainer: {who}', { who: trName(m, t) }), () => m.setEvents(hd.events, N))) { placed(i, E.obj.length); return true; }
       benchUpdate();
-    }), { find: true });
-    return true;
+      return false;
+    }
   }
   // a door other doors lead to is not taken away (they would lead nowhere); doors past it are renumbered in the same step
   function doorsInto(m, i, n) { const hd = m.header(i); return m.incoming(hd.events, n).filter(r => r.anchor === n && !(r.file === hd.events && r.index === n)); }
@@ -975,7 +1044,7 @@ const DSMapsUI = (() => {
     const m = M(), out = [];
     if (S.tool === 'coll') out.push(collCard());
     else if (S.tool === 'beh') out.push(behCard(m));
-    else if (S.tool === 'events') { out.push(eventsCard(m)); if (S.ev) { const t = trainerCard(m), c = evCard(m); if (t) out.push(t); if (c) out.push(c); } }
+    else if (S.tool === 'events') { out.push(eventsCard(m)); if (S.ev) { const t = trainerCard(m), c = evCard(m); if (t) out.push(t); if (c) out.push(c); } out.push(h('div', { class: 'wb-card' }, libCard(m, 'in-bench'))); }
     else out.push(headerCard(m));
     out.push(viewCard(), mapCard(m));
     W.cards.replaceChildren(...out);
@@ -1115,10 +1184,10 @@ const DSMapsUI = (() => {
   }
   // the menu of trainers: only those that can stand on a map; dbl true / false keeps to double / single battles. Those
   // on no map yet are marked: mostly trainers the game never uses (no other person shares their number)
+  const trainerIds = (m, cur, dbl) => { const out = []; for (let t = 1; t < (m.g.trainerCount || 0); t++) if (t === cur || (trainerOK(m, t) && (dbl == null || isDouble(m, t) === dbl))) out.push(t); return out; };
   function trainerItems(m, cur, go, dbl) {
-    const n = m.g.trainerCount || 0, out = [], on = DSMapItems.users(m).trainers;
-    for (let t = 1; t < n; t++) {
-      if (t !== cur && (!trainerOK(m, t) || (dbl != null && isDouble(m, t) !== dbl))) continue;
+    const out = [], on = DSMapItems.users(m).trainers;
+    for (const t of trainerIds(m, cur, dbl)) {
       const nm = trName(m, t) || '#' + t;
       out.push({ label: nm + (isDouble(m, t) ? ' · ' + T('double battle') : '') + (on.has(t) ? '' : ' · ' + T('on no map')), game: true, end: '#' + t, find: nm + ' ' + t, on: t === cur, go: () => go(t) });
     }

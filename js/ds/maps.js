@@ -64,8 +64,16 @@ const DSMapsUI = (() => {
   }
   const home = m => { const id = m.kind === 'pt' ? 'T01' : 'T20'; const h0 = m.headers().find(h => h.id === id); return h0 ? h0.i : 0; };
   const label = (m, i) => m.placeName(i) + ' ' + m.header(i).id;
-  // a person's look as the game draws it (js/ds/overworld.js), or null (a sign, a berry patch, a look set by a variable)
-  const owSprite = (m, gfx, dir) => (typeof DSOverworld !== 'undefined' ? DSOverworld.canvas(m.g, gfx, { dir }) : null) || owModel(m, gfx);
+  // a person's look as the game draws it (ds-mons' DSGfx.overworld, js/ds/gfx.js: the one overworld reader), else a 3D
+  // model below, else null (berry soil, a look set by a variable). A canvas is made once per frame DSGfx gives (it gives
+  // the same object until the model archive changes)
+  const OWC = new WeakMap();
+  const owPic = (m, gfx, dir) => { try { return typeof DSGfx !== 'undefined' && DSGfx.overworld ? DSGfx.overworld(m.g, gfx, { dir: dir & 3 }) : null; } catch (e) { return null; } };
+  const owSprite = (m, gfx, dir) => {
+    const pic = owPic(m, gfx, dir); if (!pic) return owModel(m, gfx);
+    let c = OWC.get(pic); if (!c) { c = DSGfx.canvas(pic, 0, 'ds-ow'); OWC.set(pic, c); }
+    return c;
+  };
   // Platinum's signs, the book and the Elite Four door are 3D models in mmodel.narc (board_a–f, book, door) reached by a
   // table of their own: drawn with the map's rasterizer, slanted as the map, into a canvas laid out like a sprite's (the
   // tile's centre 8 pixels above the bottom middle)
@@ -904,7 +912,7 @@ const DSMapsUI = (() => {
     const m = M(), out = [];
     if (S.tool === 'coll') out.push(collCard());
     else if (S.tool === 'beh') out.push(behCard(m));
-    else if (S.tool === 'events') { out.push(eventsCard(m)); if (S.ev) { const c = evCard(m); if (c) out.push(c); } }
+    else if (S.tool === 'events') { out.push(eventsCard(m)); if (S.ev) { const t = trainerCard(m), c = evCard(m); if (t) out.push(t); if (c) out.push(c); } }
     else out.push(headerCard(m));
     out.push(viewCard(), mapCard(m));
     W.cards.replaceChildren(...out);
@@ -1020,7 +1028,7 @@ const DSMapsUI = (() => {
       if (b >= 0 && DSMaps.behGroup(m.kind, b) !== 'warp') notes.push(Tf('A door works on a tile with a door, stairs or mat ground type. This tile is {beh}: set one in Ground types.', { beh: DSMaps.behName(m.kind, b) }));
     }
     if (k === 'trig' && e.var === 0 && e.value !== 0) notes.push(T('Variable 0 is read as the number 0, so this trigger never runs until its variable and value are set.'));
-    return Workbench.card(EVN[k][0] + ' ' + (i + 1), txt(k === 'obj' ? 'id ' + e.id : ''), ...rows,
+    return Workbench.card(EVN[k][0] + ' ' + (i + 1), txt(k === 'obj' ? 'id ' + e.id : ''), evHead(m, k, e), ...rows,
       ...notes.map(t => h('div', { class: 'wb-hint mp-warn' }, txt(t))),
       h('div', { class: 'mp-adds' }, h('button', { class: 'fr-btn danger', type: 'button', 'data-act': 'delete', disabled: !canDel, onclick: () => deleteEv() }, T('Delete'))));
   }
@@ -1215,13 +1223,41 @@ const DSMapsUI = (() => {
       h('div', { class: 'bd-foot' }, h('small', { class: 'bd-cap' }, m.writable ? T('Name, music, weather and more: in Map header.') : T('HeartGold and SoulSilver: map headers can only be read.')),
         h('button', { class: 'bd-link', type: 'button', onclick: () => toBench(i, 'header') }, T('Map header'), ico(IC.go))));
   }
+  // the trainer a person is (as js/ds/trainers.js reads it): script 3000 + id - 1, or 5000 + id - 1 for the second
+  // person of a double battle; 0 for anyone else
+  const trainerOf = (m, e) => {
+    const s = e.script, id = s >= 3000 && s < 5000 ? s - 2999 : s >= 5000 && s < 7000 ? s - 4999 : 0;
+    return id > 0 && id < (m.g.trainerCount || 0) ? id : 0;
+  };
+  // the chosen person's trainer as ds-trainers' small card (DSTrBoard.mini: class picture, name, the line before the
+  // battle, the team in short, Open the trainer), as 0.7 shows it under the person
+  function trainerCard(m) {
+    if (!S.ev || S.ev.k !== 'obj' || typeof DSTrBoard === 'undefined' || !DSTrBoard.mini) return null;
+    const e = (m.events(m.header(S.sel).events).obj || [])[S.ev.i], id = e && trainerOf(m, e); if (!id) return null;
+    let c = null; try { c = DSTrBoard.mini(id); } catch (x) { console.error(x); }
+    return c;
+  }
   // People & doors: what is on the map by kind, the first of them; a click opens one in the editor
   const evKind = (m, k, e) => {
-    if (k !== 'obj') return k === 'warp' ? 'door' : k === 'bg' ? 'sign' : 'trigger';
+    if (k !== 'obj') return k === 'warp' ? 'door' : k === 'bg' ? (e.type === 2 ? 'hidden' : 'sign') : 'trigger';
     const nm = (DSMapSprites[m.kind][e.gfx] || '').toLowerCase();
-    return /item ball|poke ball|pokeball/.test(nm) ? 'item' : /sign|board|post|mailbox/.test(nm) ? 'sign' : e.trainer ? 'trainer' : 'person';
+    return /item ball|poke ball|pokeball/.test(nm) ? 'item' : /sign|board|post|mailbox/.test(nm) ? 'sign' : e.trainer || trainerOf(m, e) ? 'trainer' : 'person';
   };
-  const KINDS = [['person', 'People'], ['trainer', 'Trainers'], ['item', 'Items'], ['sign', 'Signs'], ['door', 'Doors'], ['trigger', 'Triggers']];
+  const KINDS = [['person', 'People'], ['trainer', 'Trainers'], ['item', 'Items'], ['sign', 'Signs'], ['hidden', 'Hidden items'], ['door', 'Doors'], ['trigger', 'Triggers']];
+  const KIND1 = { person: 'Person', trainer: 'Trainer', item: 'Item ball', sign: 'Sign', hidden: 'Hidden item', door: 'Door', trigger: 'Trigger' };
+  // the top of the chosen event's card (as 0.7): its picture, what kind it is, its name and what it says
+  function evHead(m, k, e) {
+    const kind = evKind(m, k, e);
+    const pic = k === 'obj' ? owThumb(m, e.gfx, e.dir, 'head') : null;
+    const name = k === 'obj' ? (DSMapSprites[m.kind][e.gfx] || 'Sprite ' + e.gfx)
+      : k === 'warp' ? '→ ' + (m.header(e.header) ? label(m, e.header) : '#' + e.header)
+      : k === 'bg' ? T(DSMaps.BGTYPE[e.type] || 'Sign') + ' · ' + Tf('script {n}', { n: e.script }) : Tf('{w} × {l} tiles · script {n}', { w: e.w, l: e.l, n: e.script });
+    let say = ''; if (k === 'obj' || k === 'bg') { try { say = (m.says(S.sel, e.script) || '').replace(/\\[rnf]|[\r\n\f]+/g, ' ').replace(/\s+/g, ' ').trim(); } catch (x) { say = ''; } }
+    return h('div', { class: 'mp-evhead' },
+      h('div', { class: 'mp-evpic' }, pic || ico(k === 'warp' ? IC.door : k === 'obj' ? IC.person : IC.go)),
+      h('div', { class: 'mp-evtx' }, h('small', { class: 'mp-evk' }, T(KIND1[kind] || 'Person')), h('bdi', { class: 'mp-evn', dir: 'auto' }, txt(name)),
+        say ? h('div', { class: 'mp-evq', title: say }, h('bdi', { dir: 'auto' }, txt('“' + say + '”'))) : ''));
+  }
   function boardPeopleCard(m, i) {
     const hd = m.header(i);
     if (hd.events >= m.eventCount) return Board.card('People & doors', '', h('div', { class: 'bd-empty' }, T('This map has no events file.')));
@@ -1238,7 +1274,9 @@ const DSMapsUI = (() => {
     return Board.card('People & doors', txt(Tf('{n} on this map', { n: all.length })),
       all.length ? pills : h('div', { class: 'bd-empty' }, T('Nobody and nothing on this map.')),
       h('div', { class: 'bd-pdl' }, ...show.map(row)),
-      rest > 0 ? h('button', { class: 'bd-more', type: 'button', onclick: () => toBench(i, 'events') }, txt(Tf('and {n} more', { n: rest })), h('small', {}, T('in the editor'))) : null);
+      rest > 0 ? h('button', { class: 'bd-more', type: 'button', onclick: () => toBench(i, 'events') }, txt(Tf('and {n} more', { n: rest })), h('small', {}, T('in the editor'))) : null,
+      // as 0.7: a way to add one from here (the editor's People & doors has the buttons)
+      h('button', { class: 'bd-add mp-addrow', type: 'button', 'data-act': 'add', onclick: () => toBench(i, 'events', null) }, txt('+ ' + T('Add…')), h('small', {}, T('a person, sign, door or trigger'))));
   }
   // Wild Pokémon: the area's kinds of encounter (the first three), each Pokémon with its share and levels
   function boardWildCard(m, i) {

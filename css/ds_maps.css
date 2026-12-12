@@ -142,3 +142,15 @@ body.fr-with-side .mp-this { inset-inline-end: calc(var(--side-room) + 16px); }
 .bd-menu .mp-owm.none { visibility: hidden; }
 /* the ladder in the editor: the middle of the stage's bottom */
 .mp-box .bd-ladder { left: 50%; bottom: 12px; }
+
+/* the top of the chosen event's card (as 0.7's object card): picture, kind, name, what it says */
+.mp-evhead { display: flex; gap: 12px; align-items: center; margin: 2px 0 8px; }
+.mp-evpic { width: 56px; height: 56px; flex: none; display: grid; place-items: center; border-radius: 10px; background: var(--bg3, rgba(255,255,255,.04)); }
+.mp-evpic .mp-ow.head { width: 48px; height: 48px; margin: 0; }
+.mp-evpic svg { width: 26px; height: 26px; opacity: .7; }
+.mp-evtx { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.mp-evk { color: var(--ink3); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+.mp-evn { font-weight: 700; font-size: 15px; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mp-evq { color: var(--ink2); font-size: 12.5px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.mp-addrow { margin-top: 4px; }
+.mp-addrow small { color: var(--ink3); margin-inline-start: 6px; font-size: 11px; }

@@ -1028,7 +1028,7 @@ const DSMapsUI = (() => {
       if (b >= 0 && DSMaps.behGroup(m.kind, b) !== 'warp') notes.push(Tf('A door works on a tile with a door, stairs or mat ground type. This tile is {beh}: set one in Ground types.', { beh: DSMaps.behName(m.kind, b) }));
     }
     if (k === 'trig' && e.var === 0 && e.value !== 0) notes.push(T('Variable 0 is read as the number 0, so this trigger never runs until its variable and value are set.'));
-    return Workbench.card(EVN[k][0] + ' ' + (i + 1), txt(k === 'obj' ? 'id ' + e.id : ''), ...rows,
+    return Workbench.card(EVN[k][0] + ' ' + (i + 1), txt(k === 'obj' ? 'id ' + e.id : ''), evHead(m, k, e), ...rows,
       ...notes.map(t => h('div', { class: 'wb-hint mp-warn' }, txt(t))),
       h('div', { class: 'mp-adds' }, h('button', { class: 'fr-btn danger', type: 'button', 'data-act': 'delete', disabled: !canDel, onclick: () => deleteEv() }, T('Delete'))));
   }
@@ -1239,11 +1239,25 @@ const DSMapsUI = (() => {
   }
   // People & doors: what is on the map by kind, the first of them; a click opens one in the editor
   const evKind = (m, k, e) => {
-    if (k !== 'obj') return k === 'warp' ? 'door' : k === 'bg' ? 'sign' : 'trigger';
+    if (k !== 'obj') return k === 'warp' ? 'door' : k === 'bg' ? (e.type === 2 ? 'hidden' : 'sign') : 'trigger';
     const nm = (DSMapSprites[m.kind][e.gfx] || '').toLowerCase();
     return /item ball|poke ball|pokeball/.test(nm) ? 'item' : /sign|board|post|mailbox/.test(nm) ? 'sign' : e.trainer || trainerOf(m, e) ? 'trainer' : 'person';
   };
-  const KINDS = [['person', 'People'], ['trainer', 'Trainers'], ['item', 'Items'], ['sign', 'Signs'], ['door', 'Doors'], ['trigger', 'Triggers']];
+  const KINDS = [['person', 'People'], ['trainer', 'Trainers'], ['item', 'Items'], ['sign', 'Signs'], ['hidden', 'Hidden items'], ['door', 'Doors'], ['trigger', 'Triggers']];
+  const KIND1 = { person: 'Person', trainer: 'Trainer', item: 'Item ball', sign: 'Sign', hidden: 'Hidden item', door: 'Door', trigger: 'Trigger' };
+  // the top of the chosen event's card (as 0.7): its picture, what kind it is, its name and what it says
+  function evHead(m, k, e) {
+    const kind = evKind(m, k, e);
+    const pic = k === 'obj' ? owThumb(m, e.gfx, e.dir, 'head') : null;
+    const name = k === 'obj' ? (DSMapSprites[m.kind][e.gfx] || 'Sprite ' + e.gfx)
+      : k === 'warp' ? '→ ' + (m.header(e.header) ? label(m, e.header) : '#' + e.header)
+      : k === 'bg' ? T(DSMaps.BGTYPE[e.type] || 'Sign') + ' · ' + Tf('script {n}', { n: e.script }) : Tf('{w} × {l} tiles · script {n}', { w: e.w, l: e.l, n: e.script });
+    let say = ''; if (k === 'obj' || k === 'bg') { try { say = (m.says(S.sel, e.script) || '').replace(/\\[rnf]|[\r\n\f]+/g, ' ').replace(/\s+/g, ' ').trim(); } catch (x) { say = ''; } }
+    return h('div', { class: 'mp-evhead' },
+      h('div', { class: 'mp-evpic' }, pic || ico(k === 'warp' ? IC.door : k === 'obj' ? IC.person : IC.go)),
+      h('div', { class: 'mp-evtx' }, h('small', { class: 'mp-evk' }, T(KIND1[kind] || 'Person')), h('bdi', { class: 'mp-evn', dir: 'auto' }, txt(name)),
+        say ? h('div', { class: 'mp-evq', title: say }, h('bdi', { dir: 'auto' }, txt('“' + say + '”'))) : ''));
+  }
   function boardPeopleCard(m, i) {
     const hd = m.header(i);
     if (hd.events >= m.eventCount) return Board.card('People & doors', '', h('div', { class: 'bd-empty' }, T('This map has no events file.')));

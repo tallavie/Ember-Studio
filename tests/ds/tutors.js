@@ -40,6 +40,26 @@ for (const file of process.argv.slice(2)) {
   check(img.overrides.size === 0, 'reading changed nothing');
   const out = img.build().u8;
   check(out.length === raw.length && out.every((v, i) => v === raw[i]), 'the built ROM is the original');
+  // writing: Platinum a move and who learns it (overlay 5, unpacked); HGSS who learns it only (waza_oshie.bin)
+  const img2 = new NDS.Image(raw.slice()), g2 = DSGame.detect(img2), flame = g2.moveNames.indexOf('Flamethrower');
+  check(Tu.movesWritable(g2) === pt && Tu.learnWritable(g2), 'writable: moves ' + Tu.movesWritable(g2) + ', who learns ' + Tu.learnWritable(g2));
+  if (pt) {
+    g2.change('Dive teaches Flamethrower', () => Tu.setMove(g2, 0, flame));
+    const m2 = Tu.moves(g2);
+    check(m2[0].move === flame && m2.slice(1).every((m, k) => m.move === mv[k + 1].move && m.tutor === mv[k + 1].tutor), 'tutor move 0 teaches Flamethrower, the others as they were');
+    check(m2[0].cost.join() === mv[0].cost.join() && m2[0].tutor === mv[0].tutor, 'its cost and tutor as they were');
+  } else {
+    let threw = false; try { Tu.setMove(g2, 0, flame); } catch (e) { threw = true; }
+    check(threw && img2.overrides.size === 0, 'HGSS: changing a tutor move is refused, nothing changes');
+  }
+  const before = Tu.ofMon(g2, 1).length;
+  g2.change('Bulbasaur learns tutor move 0', () => Tu.setLearn(g2, [[1, 0, true], [7, 0, false]]));
+  check(Tu.canLearn(g2, 1, 0) && !Tu.canLearn(g2, 7, 0) && Tu.ofMon(g2, 1).length === before + 1, 'Bulbasaur can learn tutor move 0, Squirtle cannot');
+  check(Tu.learners(g2, 1).join() === Tu.learners(g, 1).join() && Tu.ofMon(g2, 4).join() === Tu.ofMon(g, 4).join(), 'the other moves and Pokémon as they were');
+  const b2 = new NDS.Image(img2.build().u8), g3 = DSGame.detect(b2);
+  check(Tu.canLearn(g3, 1, 0) && !Tu.canLearn(g3, 7, 0) && (!pt || Tu.moves(g3)[0].move === flame), 'the built ROM reads them back');
+  g2.back(); g2.back();
+  check(img2.overrides.size === 0 && Tu.canLearn(g2, 7, 0) && Tu.moves(g2)[0].move === mv[0].move, 'Undo: as it was');
   console.log(`  ${mv.length} moves, ${Tu.tutors(g).length} tutors, Dive: ${Tu.learners(g, 0).length} Pokémon; ${((Date.now() - t0) / 1000).toFixed(1)} s`);
 }
 console.log(fails ? fails + ' FAIL' : 'all good');

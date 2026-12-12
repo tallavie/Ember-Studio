@@ -140,3 +140,5 @@ body.fr-with-side .mp-this { inset-inline-end: calc(var(--side-room) + 16px); }
 /* pictures in the Sprite menu */
 .bd-menu .mp-owm { width: 24px; height: 24px; margin: -4px 6px -4px 0; flex: none; }
 .bd-menu .mp-owm.none { visibility: hidden; }
+/* the ladder in the editor: the middle of the stage's bottom */
+.mp-box .bd-ladder { left: 50%; bottom: 12px; }

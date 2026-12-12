@@ -359,7 +359,13 @@ const DSMapsUI = (() => {
       h('button', { title: 'Show the whole map', onclick: () => { delete S.views[S.sel]; draw(); } }, ico(IC.fit)),
       h('button', { title: 'Zoom in', onclick: () => zoomAt(view().z * 1.25) }, '+'));
     W.mini = h('canvas', { class: 'mp-mini', title: T('The whole area: click or drag to look there') });
-    W.box = h('div', { class: 'mp-box' }, cv, W.pos, W.zoom, W.mini);
+    // the ladder (as 0.7's editor): back to the map, the region or the game
+    const ladder = Board.ladder([
+      { name: 'Game', go: () => { Workbench.close(); DS.show('home'); } },
+      { name: 'Region', title: T('Every map of the region'), go: () => { const i = S.sel, m = M(); if (m.header(i).matrix === 0 && m.cells(i).length) S.center = i; S.level = 'region'; Workbench.close(); } },
+      { name: 'Map', title: T('This map with everything on it'), go: () => { S.level = 'map'; Workbench.close(); } },
+      { name: 'Editor', on: true }]);
+    W.box = h('div', { class: 'mp-box' }, cv, W.pos, W.zoom, W.mini, ladder);
     const miniGo = e => { const r = W.mini.getBoundingClientRect(), s = W.miniS || 1, v = view(), tx = (e.clientX - r.left) / s, tz = (e.clientY - r.top) / s;
       v.x = W.box.clientWidth / 2 - tx * v.z; v.y = W.box.clientHeight / 2 - tz * v.z; S.views[S.sel] = v; draw(); };
     W.mini.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); W.mini.setPointerCapture(e.pointerId); miniGo(e); });
@@ -569,6 +575,21 @@ const DSMapsUI = (() => {
       if (!own(cx + 1, cy)) { ctx.moveTo(x + s, y); ctx.lineTo(x + s, y + s); }
     }
     ctx.strokeStyle = 'rgba(244,196,48,.95)'; ctx.lineWidth = 2; ctx.stroke();
+    // the value of each tile printed on it when there is room (as 0.7): × on a blocked tile, a ground type's number
+    if (paint && z >= 24) {
+      ctx.font = '600 ' + Math.round(z * .34) + 'px ui-monospace, Consolas, monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const ml = Math.ceil(W.maxLift || 0) + 1;
+      for (let lz = Math.max(0, tz0 - ml); lz < Math.min(hh, tz1 + ml); lz++) for (let lx = tx0; lx < tx1; lx++) {
+        const c = (A.y0 + (lz >> 5)) * A.mx.w + A.x0 + (lx >> 5); if (!A.own.has(c)) continue;
+        const l = A.mx.land[c]; if (l === 0xFFFF || l >= m.landCount) continue;
+        const p = permOf(m, l), o = ((lz & 31) * 32 + (lx & 31)) * 2;
+        const t = S.tool === 'coll' ? (p[o + 1] & 0x80 ? '×' : '') : p[o] ? p[o].toString(16).toUpperCase().padStart(2, '0') : '';
+        if (!t) continue;
+        const x = v.x + (lx + .5) * z, y = v.y + (lz - liftAt(lx, lz) + .5) * z;
+        if (y < -z || y > bh + z) continue;
+        ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillText(t, x + 1, y + 1); ctx.fillStyle = 'rgba(255,255,255,.95)'; ctx.fillText(t, x, y);
+      }
+    }
     nameTabs(ctx, m, A, v, z);
     drawMini(v, bw, bh);
     if (W.zseg && W.zseg.isConnected) { const now = zoomNow(); [...W.zseg.children].forEach((b, n) => b.classList.toggle('on', ZSTOPS[n] === now)); }

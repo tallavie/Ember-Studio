@@ -1,8 +1,8 @@
 // Ember Studio DS: the trainers beyond their record and team (js/ds/game.js): what they say in battle, the AI rules by
 // name, where each one is fought, and Platinum's Vs. Seeker rematches. Read from the user's ROM at run time (no ROM
 // bytes in the editor). Only the battle lines are written: one line through DSGame's setLine (same bank, same number),
-// or lines a trainer has not added with addLines (the table, its offsets and the bank together); everything else here
-// is read-only. Runs in node too (tests/ds/trainers.js).
+// or lines a trainer has not added with addLines (its run copied to the end of the table and the bank, its offset
+// moved there); everything else here is read-only. Runs in node too (tests/ds/trainers.js).
 //
 // What was checked on the three US games (tests/ds/trainers.js):
 //   battle lines  Platinum poketool/trmsg/trtbl.narc (u16 pairs: trainer id, line kind) + trtblofs.narc (a byte offset
@@ -98,20 +98,25 @@ const DSTrainers = (() => {
   const narc = (g, p) => N.NARC.parse(g.img.file(p)).files;
 
   // ---------- battle lines ----------
-  // the pairs of trtbl: [trainer id, kind] per line of the bank, and each trainer's run of them
+  // the pairs of trtbl: [trainer id, kind] per line of the bank, and each trainer's run of them: the rows the game reads
+  // for that trainer, from its offset on while they are the trainer's (trainer_data.c). In the games as they come each
+  // trainer has one run and its offset points at it; a run addLines moved to the end leaves its old rows where they
+  // were (a lookup from the old offset still finds the trainer's own lines there). A trainer past the offsets
+  // (HeartGold's last 3, which the game cannot look up) gets its first rows, to be shown.
   function pairs(g) {
     const d = def(g);
-    return cached(g, 'pairs', [d.trtbl], () => {
-      const a = narc(g, d.trtbl)[0], list = [], runs = new Map();
-      for (let o = 0, k = 0; o + 3 < a.length; o += 4, k++) {
-        const id = u16(a, o), kd = u16(a, o + 2); list.push([id, kd]);
-        if (!runs.has(id)) runs.set(id, []);
-        runs.get(id).push(k);
+    return cached(g, 'pairs', [d.trtbl, d.trofs], () => {
+      const a = narc(g, d.trtbl)[0], list = [], first = new Map(), runs = new Map(), ofs = offsets(g);
+      for (let o = 0, k = 0; o + 3 < a.length; o += 4, k++) { const id = u16(a, o); list.push([id, u16(a, o + 2)]); if (!first.has(id)) first.set(id, k); }
+      for (const [id, k0] of first) {
+        const s = id < ofs.length ? ofs[id] / 4 : k0, run = [];
+        for (let k = s; Number.isInteger(k) && k < list.length && list[k][0] === id; k++) run.push(k);
+        if (run.length) runs.set(id, run);
       }
       return { list, runs };
     });
   }
-  // the offsets file (only to check the runs: the game finds each trainer's run from it)
+  // the offsets file: a byte offset into trtbl per trainer, where the game starts looking for its lines
   function offsets(g) { const a = narc(g, def(g).trofs)[0], out = []; for (let o = 0; o + 1 < a.length; o += 2) out.push(u16(a, o)); return out; }
   // a trainer's lines: [{ i (line of the bank), kind, label, help, text }]
   function lines(g, id) {
@@ -389,12 +394,14 @@ const DSTrainers = (() => {
   }
 
   // ---------- adding lines a trainer has not (a double battle's 3 to 10, a single battle's 0 to 2) ----------
-  // The game (trainer_data.c) finds a line from the trainer's offset: the text loop walks to the end of trtbl for the
-  // (trainer, kind) it wants, but the check whether a line exists stops at the first entry of another trainer. So a
-  // trainer's lines must stay one run from its offset: a new line goes at the end of the trainer's run, the bank gets a
-  // line at the same number (line i is entry i), and every offset past it moves by 4 a line. A trainer with no run gets
-  // one at the end of the table (its offset, 0 for "none" until now, points there). Kinds the trainer already has are
-  // left as they are. -> how many lines were added
+  // The game (trainer_data.c) finds a trainer's lines from its offset: the text loop walks on to the end of trtbl, but
+  // the check whether a line exists stops at the first row of another trainer, so the lines must be one run from the
+  // offset. New lines are never put in the middle: every later row and bank line would move (in Platinum that lost a
+  // moved trainer's in-battle line in the game, though the files were as the decomp reads them: ds-trainers-double).
+  // Instead the trainer's run, with the new lines after it, is copied to the end of the table and of the bank, and only
+  // its own offset changes; every other trainer's rows, offsets and line numbers stay as they were. The old rows stay
+  // too (a lookup from the old offset still finds the same lines). A run already at the end only grows. A trainer with
+  // no run gets one at the end. Kinds it already has are left as they are. -> how many lines were added
   function addLines(g, id, add) {
     const d = def(g), P = pairs(g), ofs = offsets(g), bank = d.lineBank;
     if (!(id >= 1 && id < g.trainerCount)) throw new Error('No such trainer');
@@ -402,27 +409,21 @@ const DSTrainers = (() => {
     const run = P.runs.get(id) || [], have = new Set(run.map(k => P.list[k][1]));
     const todo = add.filter((x, j) => x.kind >= 0 && x.kind < 0x10000 && !have.has(x.kind) && add.findIndex(y => y.kind === x.kind) === j);
     if (!todo.length) return 0;
-    const n = todo.length, at = run.length ? run[run.length - 1] + 1 : P.list.length;
-    const tb0 = narc(g, d.trtbl)[0], ob0 = narc(g, d.trofs)[0], bk = g.bank(bank);
-    // only a table as the games keep it: one line a 4-byte entry (its size ends the game's loop), the trainer's run whole
-    // and its offset at the run's start (a hacked game may differ: nothing is written then)
-    if (bk.lines.length !== P.list.length || tb0.length !== P.list.length * 4) throw new Error('The battle lines and their table do not match: nothing was added');
-    if (run.length && (ofs[id] !== run[0] * 4 || run.some((k, j) => j && k !== run[j - 1] + 1))) throw new Error('The lines of trainer #' + id + ' are not kept as the game keeps them: nothing was added');
-    if (tb0.length + 4 * n > 0xFFFC) throw new Error('The battle lines table would pass 64 KB: nothing was added');
-    // the table: the new entries at entry `at`
-    const tb = new Uint8Array(tb0.length + 4 * n);
-    tb.set(tb0.subarray(0, at * 4)); tb.set(tb0.subarray(at * 4), (at + n) * 4);
-    todo.forEach((x, j) => { N.w16(tb, (at + j) * 4, id); N.w16(tb, (at + j) * 4 + 2, x.kind); });
-    // the offsets: past the new entries, 4 bytes a line further; a trainer with no run until now points at its new one
-    const ob = ob0.slice();
-    if (run.length) { for (let t = 0; t < ofs.length; t++) if (t !== id && ofs[t] >= at * 4) N.w16(ob, t * 2, ofs[t] + 4 * n); }
-    else N.w16(ob, id * 2, at * 4);
-    // the bank: the new lines at the same number
-    const L = bk.lines.slice(); L.splice(at, 0, ...todo.map(x => DSText.textLine(x.text)));
+    const tb0 = narc(g, d.trtbl)[0], ob0 = narc(g, d.trofs)[0], bk = g.bank(bank), end = P.list.length;
+    // only a table as the games keep it: one line a 4-byte entry (its size ends the game's loop)
+    if (bk.lines.length !== end || tb0.length !== end * 4) throw new Error('The battle lines and their table do not match: nothing was added');
+    const atEnd = run.length && run[run.length - 1] === end - 1;
+    const rows = [...(atEnd ? [] : run.map(k => ({ kind: P.list[k][1], line: bk.lines[k] }))), ...todo.map(x => ({ kind: x.kind, line: DSText.textLine(x.text) }))];
+    if (tb0.length + 4 * rows.length > 0xFFFC) throw new Error('The battle lines table would pass 64 KB: nothing was added');
+    // the table and the bank: the rows at the end; the offset: the start of the trainer's run there
+    const tb = new Uint8Array(tb0.length + 4 * rows.length); tb.set(tb0);
+    rows.forEach((r, j) => { N.w16(tb, (end + j) * 4, id); N.w16(tb, (end + j) * 4 + 2, r.kind); });
+    const ob = ob0.slice(); if (!atEnd) N.w16(ob, id * 2, end * 4);
+    const L = bk.lines.concat(rows.map(r => r.line));
     g.t.msg.edit(bank, () => DSText.encode({ seed: bk.seed, lines: L }));
     delete g.cache['b' + bank]; delete g.cache['L' + bank];             // as DSGame's setLine
     for (const [p, b] of [[d.trtbl, tb], [d.trofs, ob]]) { const A = new N.Arc(g.img, p); A.put(0, b); A.save(); g.touched(p); }
-    return n;
+    return todo.length;
   }
   // the lines a trainer on a map would lack as a double (or single) battle, with a first text to change on the board:
   // each of the two says what the trainer says alone (and the reverse); "only one Pokémon" gets a line of its own

@@ -87,13 +87,26 @@ const DSItems = (() => {
 
   // ---------- icons: 32×32, 4 bits a pixel in 8×8 tiles (NCGR) and 16 colours in BGR555 (NCLR, colour 0 clear) ----------
   // The item map names each item's picture and palette in the icon archive (ICONS). Read only: nothing is kept.
+  // The archive is read again after it changes (an icon written, its Undo): kept per game and per state of the file (the
+  // edited copy is a new object; the original is null)
   const iconArcs = new WeakMap();
+  const iconsId = g => g.img.id(ICONS[g.key]);
+  const iconState = g => g.img.overrides.get(iconsId(g)) || null;
+  function iconFiles(g) {
+    let c = iconArcs.get(g); const st = iconState(g);
+    if (!c || c.st !== st) { c = { st }; try { c.files = N.NARC.parse(g.img.file(ICONS[g.key])).files; } catch (e) { c.files = null; } iconArcs.set(g, c); }
+    return c.files;
+  }
   const magic = (a, s) => a && a.length > 16 && String.fromCharCode(a[0], a[1], a[2], a[3]) === s;
-  // { w, h, px: Uint8Array (a colour number a pixel, 0 = clear), pal: [[r, g, b] × 16] } or null
+  // where the dots of an NCGR and the colours of an NCLR start
+  const picAt = a => { const s = u16(a, 12); return s + 8 + N.u32(a, s + 28); };
+  const palAt = a => { const p = u16(a, 12); return p + 8 + N.u32(a, p + 20); };
+  // the 16 colours of a palette file, BGR555 (as the pixel editor keeps them)
+  function rawPal(a) { const at = palAt(a), out = []; for (let k = 0; k < 16; k++) out.push(u16(a, at + k * 2) & 0x7FFF); return out; }
+  // { w, h, px: Uint8Array (a colour number a pixel, 0 = clear), pal: [[r, g, b] × 16], raw: [BGR555 × 16] } or null
   function icon(g, i) {
     if (!ok(g) || !(i >= 0 && i < count(g))) return null;
-    let c = iconArcs.get(g);
-    if (!c) { c = {}; try { c.files = N.NARC.parse(g.img.file(ICONS[g.key])).files; } catch (e) { c.files = null; } iconArcs.set(g, c); }
+    const c = { files: iconFiles(g) };
     if (!c.files) return null;
     const chr = c.files[iconOf(g, i)], pl = c.files[palOf(g, i)];
     if (!magic(chr, 'RGCN') || !magic(pl, 'RLCN')) return null;
@@ -106,16 +119,79 @@ const DSItems = (() => {
         px[((t >> 2) * 8 + y) * 32 + (t & 3) * 8 + x] = x & 1 ? b >> 4 : b & 15;
       }
       for (let k = 0; k < 16; k++) { const v = u16(pl, cols + k * 2); pal.push([(v & 31) * 255 / 31 | 0, (v >> 5 & 31) * 255 / 31 | 0, (v >> 10 & 31) * 255 / 31 | 0]); }
-      return { w: 32, h: 32, px, pal };
+      return { w: 32, h: 32, px, pal, raw: rawPal(pl) };
     } catch (e) { return null; }
+  }
+
+  // ---------- writing an icon ----------
+  // who uses an item's picture and its palette: several items share one (Potion, Super Potion and Hyper Potion one
+  // picture in three palettes; the TMs of a type one palette) → { pic, pal, picUsers, palUsers } (the item itself first)
+  function iconUsers(g, i) {
+    const pic = iconOf(g, i), pal = palOf(g, i), picUsers = [i], palUsers = [i];
+    for (const k of ids(g)) { if (k === i) continue; if (iconOf(g, k) === pic) picUsers.push(k); if (palOf(g, k) === pal) palUsers.push(k); }
+    return { pic, pal, picUsers, palUsers };
+  }
+  // what a new icon would change: { dots, colours } (each true when it differs from the game's)
+  function iconDiff(g, i, px, pal) {
+    const cur = icon(g, i); if (!cur) return { dots: false, colours: false };
+    return { dots: px.some((v, k) => (v & 15) !== cur.px[k]), colours: pal.some((v, k) => (v & 0x7FFF) !== cur.raw[k]) };
+  }
+  // iconWrite(g, i, px (32 × 32, a colour number a dot), pal (16 BGR555), own): the dots into the item's picture file, the
+  // colours into its palette file, each only when it changed. A file other items share is written for all of them, or
+  // with own (Platinum: the item map is in the game code, which HeartGold and SoulSilver keep packed) copied to the end
+  // of the archive for this item alone, the item map pointing at the copy: the others keep theirs (0.7 does this too).
+  // Call inside a History step (the archive and the game code are one step). → { dots, colours, own } what was done
+  function iconWrite(g, i, px, pal, own) {
+    const id = iconsId(g); if (id < 0) throw new Error('The item icons were not found in this game');
+    const files = iconFiles(g); if (!files) throw new Error('The item icons could not be read');
+    const U = iconUsers(g, i), d = iconDiff(g, i, px, pal), list = [], to = {};
+    let next = files.length;
+    const copyNeeded = users => own && users.length > 1;
+    if ((d.dots && copyNeeded(U.picUsers)) || (d.colours && copyNeeded(U.palUsers))) {
+      if (!g.arm9Writable) throw new Error('HeartGold and SoulSilver keep the item map in their packed game code: a shared icon can only be changed for every item that uses it');
+    }
+    if (d.dots) {
+      const b = files[U.pic].slice(), at = picAt(b);
+      if (at + 512 > b.length) throw new Error('This icon is shorter than 32 × 32');
+      for (let t = 0; t < 16; t++) for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x += 2) {   // the inverse of icon()
+        const o = ((t >> 2) * 8 + y) * 32 + (t & 3) * 8 + x;
+        b[at + t * 32 + y * 4 + (x >> 1)] = (px[o] & 15) | (px[o + 1] & 15) << 4;
+      }
+      if (copyNeeded(U.picUsers)) { list.push([next, b]); to.pic = next++; } else list.push([U.pic, b]);
+    }
+    if (d.colours) {
+      const b = files[U.pal].slice(), at = palAt(b);
+      if (at + 32 > b.length) throw new Error('This palette is shorter than 16 colours');
+      for (let k = 0; k < 16; k++) w16(b, at + k * 2, pal[k] & 0x7FFF);
+      if (copyNeeded(U.palUsers)) { list.push([next, b]); to.pal = next++; } else list.push([U.pal, b]);
+    }
+    if (!list.length) return { dots: false, colours: false, own: false };
+    // in place when every file keeps its place and size, else the archive built again (a copy is a file more: only an
+    // archive without file names, as every game's item icons are, can take one)
+    const cur = g.img.file(id), n = N.NARC.parse(cur);
+    if (list.some(([k]) => k >= n.files.length) && n.fnt.length !== 8) throw new Error('The item icon archive has file names: a copy cannot be added to it');
+    if (list.every(([k, b]) => n.files[k] && n.files[k].length === b.length)) {
+      const out = cur.slice();
+      for (const [k, b] of list) out.set(b, n.files[k].byteOffset - cur.byteOffset);
+      g.img.set(id, out);
+    } else {
+      const all = n.files.slice(); for (const [k, b] of list) all[k] = b;
+      g.img.set(id, N.NARC.build(all, { fnt: n.fnt, pad: n.pad, flags: n.flags }));
+    }
+    if (to.pic != null || to.pal != null) {
+      const L = locate(g);
+      g.editArm9(c => { if (to.pic != null) w16(c, L.map + i * 8 + 2, to.pic); if (to.pal != null) w16(c, L.map + i * 8 + 4, to.pal); });
+    }
+    return { dots: d.dots, colours: d.colours, own: to.pic != null || to.pal != null };
   }
   // in the page: the icon as a canvas (class "pixel ds-pic ds-iticon", the game's size: CSS sets the size shown), an
   // image address (cached per picture and palette, for <img>), or an <img> (an empty box when there is none)
   const drawn = new WeakMap();
   function iconData(g, i) {
     if (!ok(g) || !(i > 0 && i < count(g))) return null;
-    let c = drawn.get(g); if (!c) drawn.set(g, c = new Map());
-    const key = iconOf(g, i) + ':' + palOf(g, i);
+    let s = drawn.get(g); const st = iconState(g);
+    if (!s || s.st !== st) drawn.set(g, s = { st, map: new Map() });   // the archive changed: draw again
+    const c = s.map, key = iconOf(g, i) + ':' + palOf(g, i);
     if (!c.has(key)) {
       const ic = icon(g, i); let im = null;
       if (ic) {
@@ -247,7 +323,7 @@ const DSItems = (() => {
     arc.save();
   }
 
-  return { ICONS, POCKETS, BATTLE, FIELDS, FIELD, FIRST_TM, TMS, HMS, locate, ok, count, dataOf, iconOf, palOf, used, ids, icon, iconCanvas, iconURL, iconImg, item, setItem, sharers,
+  return { ICONS, POCKETS, BATTLE, FIELDS, FIELD, FIRST_TM, TMS, HMS, locate, ok, count, dataOf, iconOf, palOf, used, ids, icon, iconUsers, iconDiff, iconWrite, iconCanvas, iconURL, iconImg, item, setItem, sharers,
     banks, name, desc, setName, setDesc, tmName, tmItem, tmOfItem, isHM, tmMove, tmMoves, typePalettes, setTmMove, wrapForBag, moveDesc,
     canLearn, learners, setLearn, getF, putF };
 })();

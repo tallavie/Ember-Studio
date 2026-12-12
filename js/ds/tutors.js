@@ -58,17 +58,43 @@ const DSTutorsUI = (() => {
     DSFrame.context([...DS.tutorSeg(), ...this.viewSwitch('tms'), hint()]);
     const cur = Math.max(0, Math.min(all.length - 1, this.sel.tutors | 0)), m = all[cur], Mv = g.move(m.move);
     const items = all.map(x => [x.k, mv[x.move] || '?', tutorName(x.tutor) + ' · ' + costWords(g, x)]);
-    const learners = Tu.hasLearners(g) ? Tu.learners(g, cur) : null;
+    const learners = Tu.hasLearners(g) ? Tu.learners(g, cur) : null, L = T('Move tutors') + ' · ' + (mv[m.move] || '?');
+    const canMove = Tu.movesWritable(g), canLearn = Tu.learnWritable(g);
+    const movePick = canMove ? this.pick(mv, m.move, v => this.step(L + ': ' + Tf('teaches {move}', { move: mv[v] }), () => Tu.setMove(g, cur, v), true), 'tumove', { from: 1 })
+      : h('div', { class: 'ds-ro' }, D(mv[m.move] || '?'));
+    // who can learn it, as on a TM's card: every Pokémon a chip, on or off; Find shows some
+    let whoSec = null;
+    if (learners && canLearn) {
+      const grid = h('div', { class: 'ds-learn' }), cnt = h('span', { class: 'ds-lcount' });
+      const count = () => { cnt.textContent = Tf('{n} of {all} Pokémon can learn it', { n: grid.querySelectorAll('.ds-lchip.on').length, all: grid.children.length }); };
+      for (const s of this.monIds()) {
+        if (s > 493) continue;
+        const b = h('button', { class: 'ds-lchip' + (Tu.canLearn(g, s, cur) ? ' on' : ''), 'data-n': g.species[s].toLowerCase(), onclick: () => {
+          const now = !b.classList.contains('on');
+          if (this.step(L + ': ' + g.species[s] + ' ' + (now ? T('can learn it') : T('cannot learn it')), () => Tu.setLearn(g, [[s, cur, now]]))) { b.classList.toggle('on', now); count(); }
+        } }, D(g.species[s]));
+        b.dataset.sp = s; grid.append(b);
+      }
+      const find = h('input', { type: 'search', class: 'ds-lfind', placeholder: 'Find a Pokémon…', value: this.q.tutorsLearn || '', oninput: () => { this.q.tutorsLearn = find.value; filter(); } });
+      const filter = () => { const q = find.value.trim().toLowerCase(); for (const b of grid.children) b.classList.toggle('ds-out', !!q && !b.dataset.n.includes(q)); };
+      filter(); count();
+      const shown = () => [...grid.children].filter(b => !b.classList.contains('ds-out')).map(b => +b.dataset.sp);
+      const all = on => { const l = shown(); if (l.length) this.step(L + ': ' + (on ? T('the Pokémon shown can learn it') : T('the Pokémon shown cannot learn it')), () => Tu.setLearn(g, l.map(s => [s, cur, on])), true); };
+      whoSec = this.sec('Who can learn it', h('div', { class: 'ds-lhead' }, cnt, find),
+        h('div', { class: 'row', style: { margin: '6px 0 8px' } }, this.mini('All shown can learn it', () => all(true), { icon: 'ok' }), this.mini('None shown', () => all(false), { icon: 'x' })), grid);
+    } else if (learners) whoSec = this.sec('Who can learn it', h('div', { class: 'ds-lhead' }, h('span', { class: 'ds-lcount' }, Tf('{n} Pokémon can learn it', { n: learners.length })), h('span', { class: 'muted' }, T('Click one to open it.'))),
+      h('div', { class: 'mv-who' }, ...learners.map(s => h('button', { class: 'chip', onclick: () => this.open('pokemon', s) }, D(g.species[s])))));
     const cardEl = this.card(h('bdi', {}, D(mv[m.move] || '?')), h('span', { class: 'ds-sub' }, this.typePill(Mv.type), D(' '), T(CATS[Mv.cat] || '')),
       h('div', { class: 'fields ds-tufields' },
         this.field('Taught by', h('div', { class: 'ds-ro' }, D(tutorName(m.tutor))), Tf('{n} moves', { n: all.filter(x => x.tutor === m.tutor).length }) + ' · ' + T('the tutors are numbered as the game numbers them')),
         this.field('Cost', h('div', { class: 'ds-ro' }, cost(g, m)), m.cost ? 'Shards, in the order of the shard items (not checked in the game)' : 'Battle Points'),
+        this.field('Move it teaches', movePick, canMove ? 'Its cost and tutor stay' : 'Read only in HeartGold and SoulSilver: the moves are in their packed field overlay'),
         h('div', { class: 'field' }, T('The move'), h('div', { class: 'ds-itrow' },
           h('span', { class: 'muted' }, D(Tf('Power {p} · Accuracy {a} · PP {pp}', { p: Mv.power || '—', a: Mv.acc || '—', pp: Mv.pp }))),
           this.mini('Open the move', () => this.open('moves', m.move))))),
-      h('p', { class: 'muted ds-help' }, T('Read only: the tutors\' moves and costs are in the game\'s field overlay, and who can learn them next to it. Changing them is not built yet.')),
-      learners ? this.sec('Who can learn it', h('div', { class: 'ds-lhead' }, h('span', { class: 'ds-lcount' }, Tf('{n} Pokémon can learn it', { n: learners.length })), h('span', { class: 'muted' }, T('Click one to open it.'))),
-        h('div', { class: 'mv-who' }, ...learners.map(s => h('button', { class: 'chip', onclick: () => this.open('pokemon', s) }, D(g.species[s]))))) : null);
+      h('p', { class: 'muted ds-help' }, canMove ? T('The tutors\' moves and costs are in the game\'s field overlay, and who can learn them next to it. The costs are read only.')
+        : T('The tutors\' moves and costs are read only (packed field overlay); who can learn them is a file of its own and can be changed.')),
+      whoSec);
     root.append(this.split(this.list(items, cur, k => { this.sel.tutors = k; this.show('tms'); }, 'tutors', true), cardEl));
   }
 
@@ -103,6 +129,16 @@ const DSTutorsUI = (() => {
     });
     return h('div', {}, el || '', ...rows);
   };
+
+  // the Moves table's "Taught by" column (0.7's moves table: TM / HM / Tutor): the discs that teach a move, then the tutors
+  if (typeof DS !== 'undefined') (DS.moveCols = DS.moveCols || []).push(g => {
+    const by = new Map(), add = (mv, x) => { if (!(mv > 0)) return; if (!by.has(mv)) by.set(mv, []); if (!by.get(mv).includes(x)) by.get(mv).push(x); };
+    try { if (DSItems.ok(g)) DSItems.tmMoves(g).forEach((mv, k) => add(mv, DSItems.tmName(k))); } catch (e) { console.error(e); }
+    try { DSTutors.moves(g).forEach(m => add(m.move, T('Tutor'))); } catch (e) { console.error(e); }
+    const of = i => by.get(i) || [];
+    return [{ k: 'taught', name: 'Taught by', w: 120, get: i => of(i).join(' · '),
+      cell: i => { const l = of(i); return l.length ? h('span', {}, D(l.join(' · '))) : h('span', { class: 'dim' }, '—'); } }];
+  });
 
   return { get showing() { return showing; }, render };
 })();

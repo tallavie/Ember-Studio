@@ -7,12 +7,15 @@
 //             Pokémon from #1.
 // The table is found by its shape (the longest run of such rows), not by its address or its moves, so a hack that
 // moved it or changed its moves is still read. Only Pokémon #1-#493 (the rows past them, eggs and forms, are not
-// mapped yet). Nothing here writes.
+// mapped yet).
+// Writing: Platinum keeps overlay 5 unpacked, so a tutor's move and who can learn it are written there (setMove, setLearn).
+// HeartGold / SoulSilver keep the moves in packed overlay 1: read only; who can learn them is a file of its own (setLearn).
 'use strict';
 
 const DSTutors = (() => {
   const u16 = (a, o) => a[o] | a[o + 1] << 8;
   const u32 = (a, o) => (a[o] | a[o + 1] << 8 | a[o + 2] << 16 | a[o + 3] << 24) >>> 0;
+  const w16 = (a, o, v) => { a[o] = v & 255; a[o + 1] = v >> 8 & 255; };
   const SPECIES = 493, MIN = 8;
   const LAYOUT = {
     pt: { ov: 5, row: 12, shards: true },
@@ -48,7 +51,7 @@ const DSTutors = (() => {
       if (L.shards) learn = { u8: d, at: at + n * L.row, per: Math.ceil(n / 8) };
       else {
         const id = g.img.id(L.file), f = id >= 0 ? g.img.file(id) : null;
-        if (f && L.per * 8 >= n && f.length >= SPECIES * L.per) learn = { u8: f, at: 0, per: L.per };
+        if (f && L.per * 8 >= n && f.length >= SPECIES * L.per) learn = { u8: f, at: 0, per: L.per, id };   // read again each time: it can be edited
       }
       if (learn && learn.at + SPECIES * learn.per > learn.u8.length) learn = null;
       out = { L, d, at, n, learn };
@@ -72,7 +75,38 @@ const DSTutors = (() => {
   // can Pokémon sp (1-493) learn tutor move k
   function canLearn(g, sp, k) {
     const t = locate(g); if (!t || !t.learn || sp < 1 || sp > SPECIES || k < 0 || k >= t.n) return false;
-    const L = t.learn; return !!((L.u8[L.at + (sp - 1) * L.per + (k >> 3)] >> (k & 7)) & 1);
+    const L = t.learn, u8 = L.id != null ? g.img.file(L.id) : L.u8;
+    return !!((u8[L.at + (sp - 1) * L.per + (k >> 3)] >> (k & 7)) & 1);
+  }
+
+  // ---------- writing (call inside a History step) ----------
+  // overlay n's file and whether it is stored packed
+  function ovFile(g, n) {
+    const a = g.img.u8, t = g.img.ovt9; if (!t || !t.size) return null;
+    for (let o = t.off; o + 32 <= t.off + t.size; o += 32) if (u32(a, o) === n) return { id: u32(a, o + 0x18), packed: a[o + 0x1F] & 1 };
+    return null;
+  }
+  // the tutors' moves can be changed (Platinum: its overlay is unpacked); who can learn them (both, when found)
+  const movesWritable = g => { const t = locate(g), f = t && ovFile(g, t.L.ov); return !!(f && !f.packed && t.L.shards); };
+  const learnWritable = g => { const t = locate(g); return !!(t && t.learn && (t.learn.id != null || movesWritable(g))); };
+  // tutor move k teaches another move
+  function setMove(g, k, move) {
+    const t = locate(g);
+    if (!movesWritable(g)) throw new Error('HeartGold and SoulSilver keep the tutors\' moves in their packed field overlay: read only');
+    if (!(k >= 0 && k < t.n) || !(move > 0 && move < (g.moveNames || []).length)) throw new Error('No such tutor move or move');
+    const f = ovFile(g, t.L.ov), b = g.img.file(f.id).slice();
+    w16(b, t.at + k * t.L.row, move); g.img.set(f.id, b);
+  }
+  // [[species, tutor move k, can learn]]: who can learn them
+  function setLearn(g, list) {
+    const t = locate(g); if (!learnWritable(g)) throw new Error('Who can learn the tutor moves was not found in this game');
+    const L = t.learn, id = L.id != null ? L.id : ovFile(g, t.L.ov).id, b = g.img.file(id).slice();
+    for (const [sp, k, on] of list) {
+      if (!(sp >= 1 && sp <= SPECIES && k >= 0 && k < t.n)) continue;
+      const o = L.at + (sp - 1) * L.per + (k >> 3), bit = 1 << (k & 7);
+      b[o] = on ? b[o] | bit : b[o] & ~bit;
+    }
+    g.img.set(id, b);
   }
   const upto = g => Math.min(SPECIES, (g.monCount || SPECIES + 1) - 1);
   function learners(g, k) { const out = []; for (let s = 1; s <= upto(g); s++) if (canLearn(g, s, k)) out.push(s); return out; }
@@ -80,6 +114,6 @@ const DSTutors = (() => {
   const tutors = g => [...new Set(moves(g).map(m => m.tutor))].sort((a, b) => a - b);
   const hasLearners = g => { const t = locate(g); return !!(t && t.learn); };
 
-  return { SHARDS, locate, ok, moves, canLearn, learners, ofMon, tutors, hasLearners, layout: g => LAYOUT[g.key] || null };
+  return { SHARDS, locate, ok, moves, canLearn, learners, ofMon, tutors, hasLearners, movesWritable, learnWritable, setMove, setLearn, layout: g => LAYOUT[g.key] || null };
 })();
 if (typeof module !== 'undefined') module.exports = DSTutors;

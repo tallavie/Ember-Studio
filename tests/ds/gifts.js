@@ -29,7 +29,7 @@ const HG = {
     [7, 'gift', 'Pallet Town', [5]], [255, 'gift', 'Saffron City', [5]], [179, 'egg', 'Violet City', []]],
   legends: [[249, 'battle', 'Whirl Islands', [70, 45]], [250, 'battle', 'Bell Tower', [45, 70]], [150, 'battle', 'Cerulean Cave', [70]],
     [130, 'battle', 'Lake of Rage', [30]], [185, 'battle', 'Route 36', [20]], [380, 'battle', 'Pewter City', [40]], [381, 'battle', 'Pewter City', [40]]],
-  not: [27, 100, 53, 97, 427 /* Buneary: a species set for a Pokégear call, not given */],
+  not: [27, 100, 53, 97, 427 /* Buneary: 0x8004 = 427, 0x8005 = 1, then a standard script (0x14 0x07F1): an argument, not a gift */],
 };
 
 for (const f of process.argv.slice(2)) {

@@ -21,8 +21,11 @@
 //   Lv 45 and 70, both shown). A SetVar counts only when it reaches the command (see reaches()).
 // - starters: the table the game makes them from: Platinum overlay 78 +0x1BC0 (choose_starter_app.c), HGSS arm9
 //   +0x108514 (choose_starter.c), three u32; nothing when they do not look like three Pokémon.
+//   The offsets are those of the USA games; elsewhere the three values must still look like Pokémon, else nothing.
 // Not seen: roaming Pokémon (Mesprit, Cresselia, the birds in Platinum, the beasts in HGSS), trades, and anything given
-// or battled through other commands or a variable set in another file.
+// or battled through other commands or a variable set in another file. Known to be missed that way: HGSS's Shuckle
+// (Cianwood), the Spearow with mail and the Togepi Egg; Platinum's Shaymin and the Distortion World's Giratina.
+// HGSS's Tentacool Lv 15 (file 878, Cianwood City) is a whole GiveMon, but whether the game reaches it is not known.
 (function (root, make) {
   const m = make(root);
   if (typeof module !== 'undefined' && module.exports) module.exports = m; else root.DSGifts = m;

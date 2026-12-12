@@ -64,3 +64,5 @@ button.bd-chip.ds-tr-at { cursor: pointer; }
 .ds-trm .bd-btn { margin-top: 4px; }
 /* item icons from the ROM (ds-items) in front of the item's name */
 .bd-txt .ds-iticon { width: 20px; height: 20px; image-rendering: pixelated; vertical-align: -5px; margin-inline-end: 4px; }
+/* All trainers: the overworld figure on a tile, at its game size (32), as 0.7's small figures */
+.bd-tt img.ds-tt-ow { width: 32px; height: 32px; margin: 6px; image-rendering: pixelated; }

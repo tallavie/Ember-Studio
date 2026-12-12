@@ -233,6 +233,34 @@ for (const f of process.argv.slice(2)) {
     // a female picture side by side: Torchic differs only from behind, Raichu only from the front
     check(DSGfx.monRaw(g, 255, { back: true, female: true }) && !DSGfx.monRaw(g, 255, { female: true }), 'Torchic: a female back, no female front');
     check(DSGfx.monRaw(g, 26, { female: true }) && !DSGfx.monRaw(g, 26, { back: true, female: true }), 'Raichu: a female front, no female back');
+
+    // ---------- writing a menu icon ----------
+    {
+      let bad = 0;                                       // every icon reads back as the same bytes it was read from
+      for (let n = 1; n < 494; n++) { const r = DSGfx.iconRaw(g, n); if (!r || DSGfx.iconWrite(g, n, r.px) !== false) bad++; }
+      check(!bad && !img.overrides.size, `every icon writes back as it was (${bad} not)`);
+      const n = DSGfx.iconNumber(g, 25, 0), r = DSGfx.iconRaw(g, n), q = r.px.slice(), next = DSGfx.iconRaw(g, n + 1).px;
+      for (let x = 4; x < 28; x++) { q[16 * 32 + x] = 1; q[(32 + 16) * 32 + x] = 2; }
+      const id = img.id(DSGfx.GAMES[g.key].icons), f0 = img.file(id);
+      g.change('icon stroke', () => DSGfx.iconWrite(g, n, q));
+      const st = g.undo[g.undo.length - 1], kept = st && st.runs ? st.runs.reduce((a, [, rs]) => a + rs.reduce((b, x) => b + x[1].length, 0), 0) : -1;
+      const back = DSGfx.iconRaw(g, n), pic = DSGfx.icon(g, 25, { frame: 1 });
+      check(same(back.px, q) && pic && pic.px[16 * 32 + 10] === 2 && same(DSGfx.iconRaw(g, n + 1).px, next), 'Pikachu icon: both frames read back, Raichu\'s unchanged');
+      check(st && st.runs && kept > 0 && kept < 200 && !st.after.has(id), `an icon stroke keeps ${kept} bytes, not the ${f0.length}-byte archive`);
+      g.back(); check(same(img.file(id), f0) && !img.overrides.size, 'icon stroke undone');
+      g.undo.length = 0; g.redo.length = 0;
+      // the palette an icon uses (Platinum: a byte in the game code; HGSS keep their code packed)
+      const t = DSGfx.iconPals(g), pn = t.pals[n], other = (pn + 1) % 3;
+      if (g.arm9Writable) {
+        g.change('icon palette', () => DSGfx.iconPalSet(g, n, other));
+        check(DSGfx.iconPals(g).pals[n] === other && DSGfx.iconRaw(g, n).pn === other && DSGfx.iconPals(g).pals[n + 1] === t.pals[n + 1], 'icon palette changed for that icon only');
+        g.back(); check(DSGfx.iconPals(g).pals[n] === pn && !img.overrides.size, 'icon palette undone');
+        g.undo.length = 0; g.redo.length = 0;
+      } else {
+        let threw = false; try { DSGfx.iconPalSet(g, n, other); } catch (e) { threw = true; }
+        check(threw && !img.overrides.size, 'icon palette: refused where the game code is packed');
+      }
+    }
     console.log(`  writing: ${n} pictures scramble back to the same bytes; one picture written in ${ms} ms (twin #${twinSp})`);
   }
 

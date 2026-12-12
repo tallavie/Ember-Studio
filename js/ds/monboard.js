@@ -242,13 +242,14 @@ const DSMonBoard = (() => {
   }
 
   // ---------- Pictures: the four battle pictures, the icon, and (HeartGold / SoulSilver) the Pokémon following you ----------
-  // a battle picture opens the pixel workbench on it (js/ds/monpix.js, as 0.7); the icon and the follower the Editor
+  // a battle picture or the menu icon opens the pixel workbench on it (js/ds/monpix.js, as 0.7); the follower the Editor
   function pictures(sp) {
     const g = G(), pix = typeof DSMonPix !== 'undefined';
     const cell = (c, label, o) => {
       const k = o && pix ? (o.back ? 'back' : 'front') + (o.shiny ? 'S' : '') : null;
-      return h('button', { class: 'bd-pic', type: 'button', 'data-pic': k || '', title: T(k ? 'Draw on it in the workbench' : 'In the Editor: every picture, its animation, Save as PNG'),
-        onclick: () => { if (k) { DSMonPix.open(sp, k); return; } if (o) Object.assign(DSGfx.view, o); goMode('editor'); } }, h('span', { class: 'bx' }, c || ''), h('span', {}, T(label)));
+      const ic = !o && pix && label === 'Menu icon';
+      return h('button', { class: 'bd-pic', type: 'button', 'data-pic': k || (ic ? 'icon' : ''), title: T(k || ic ? 'Draw on it in the workbench' : 'In the Editor: every picture, its animation, Save as PNG'),
+        onclick: () => { if (k) { DSMonPix.open(sp, k); return; } if (ic) { DSMonPix.openIcon(sp); return; } if (o) Object.assign(DSGfx.view, o); goMode('editor'); } }, h('span', { class: 'bx' }, c || ''), h('span', {}, T(label)));
     };
     // six pictures (with the follower) in the width of 0.7's five: smaller cells
     let fid = null; try { fid = g.key !== 'pt' ? DSGfx.followerId(g, sp) : null; } catch (e) { console.error(e); }

@@ -251,6 +251,37 @@ const DSGfx = (() => {
     }
     patch(g.img, P.mons, out);
   }
+  // ---------- writing a menu icon (by its icon number: iconNumber) ----------
+  // 32 × 64 dots (frame 0 on top) in 8 × 8 tiles, 4 a row, not scrambled; its colours are one of the 3 palettes of 16
+  // that every icon shares (the number is a byte a icon in the game code: iconPals). Only the dots are written here.
+  function iconRaw(g, n) {
+    const P = GAMES[g.key]; if (!P) return null;
+    const e = narc(g.img, P.icons), count = e && e.files ? e.files.length - ICON0 : 0;
+    if (!(n > 0 && n < count)) return null;
+    const f = e.files[ICON0 + n]; if (!f || !f.length) return null;
+    const c = ncgr(f); if (c.bpp !== 4 || c.data.length < 1024) return null;
+    const t = iconPals(g), pn = t ? t.pals[n] : 0, colours = nclr(e.files[0]);
+    const pal = Array.from({ length: 16 }, (_, i) => colours[pn * 16 + i] || 0);
+    return { px: pixels(c.data.subarray(0, 1024), 32, 64, false, 4), w: 32, h: 64, pal, pn, palettes: Math.floor(colours.length / 16), palFound: !!t, file: ICON0 + n };
+  }
+  function iconWrite(g, n, px) {
+    const P = GAMES[g.key], r = iconRaw(g, n); if (!P || !r) throw new Error('This icon was not found in the game');
+    const e = narc(g.img, P.icons), pic = e.files[r.file].slice(), c = ncgr(pic), data = new Uint8Array(1024);
+    for (let t = 0; t < 32; t++) {                     // the inverse of pixels(data, 32, 64, false, 4)
+      const x0 = (t % 4) * 8, y0 = (t >> 2) * 8;
+      for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x += 2) data[t * 32 + y * 4 + (x >> 1)] = (px[(y0 + y) * 32 + x0 + x] & 15) | (px[(y0 + y) * 32 + x0 + x + 1] & 15) << 4;
+    }
+    if (sameBytes(c.data.subarray(0, 1024), data)) return false;
+    c.data.set(data); patch(g.img, P.icons, [[r.file, pic]]); return true;
+  }
+  // which of the 3 palettes an icon uses: one byte in the game code (Platinum; HGSS keep it packed: g.arm9Writable)
+  function iconPalSet(g, n, pn) {
+    const t = iconPals(g); if (!t) throw new Error('The icon palette table was not found in the game code');
+    if (!(n >= 0 && n < t.pals.length) || !(pn >= 0 && pn <= 2)) throw new Error('No such icon or palette');
+    if (t.pals[n] === pn) return false;
+    g.editArm9(c => { c[t.at + n] = pn; }); return true;
+  }
+
   // put members of a NARC of the image: in place when every one keeps its size, else the NARC is built again
   function patch(img, path, list) {
     const id = img.id(path), cur = img.file(id), n = N.NARC.parse(cur);
@@ -663,7 +694,7 @@ const DSGfx = (() => {
       h('div', { class: 'ds-mhead-main' }, ...kids));
   }
 
-  return { GAMES, SPECIES, ICON0, FORM_ICONS, FORM_ICONS_HGSS, ncgr, nclr, rgba, unscramble, scramble, pixels, arm9, narc, mon, monRaw, monWrite, animation, animFrames, hasFemale, icon, iconNumber, iconPals, findIconPals, trainer, trainerCount,
+  return { GAMES, SPECIES, ICON0, FORM_ICONS, FORM_ICONS_HGSS, ncgr, nclr, rgba, unscramble, scramble, pixels, arm9, narc, mon, monRaw, monWrite, animation, animFrames, hasFemale, icon, iconNumber, iconPals, findIconPals, iconRaw, iconWrite, iconPalSet, trainer, trainerCount,
     TYPE_MARKS, lz10, typeIcon, kindIcon, typeCanvas, kindCanvas, overlay, owTable, overworld, overworldInfo, overworldIds, followTables, followerId, followerHasFemale,
     toRGBA, canvas, player, monCanvas, iconCanvas, trainerCanvas, trainerPic, monIcon, monPic, overworldPic, owCanvas, savePNG, monHead, view };
 })();

@@ -114,5 +114,71 @@ const DSMonPix = (() => {
     return B;
   }
 
-  return { open, pictures, stack, side, get on() { return !!(B && B.ed && B.ed.el && B.ed.el.isConnected); } };
+  // ---------- the menu icon: a workbench of its own, as 0.7 keeps it apart from the battle pictures ----------
+  // 32 × 64: its two frames, the first on top. Its colours are one of the 3 palettes every icon shares: they are not
+  // changed here; the icon picks another of the three (a byte in the game code: Platinum).
+  function iconPicture(sp) {
+    const g = G(), n = DSGfx.iconNumber(g, sp, 0);
+    return { k: 'icon', kind: 'icon', set: 'normal', label: 'Menu icon', ground: false, n,
+      read: () => { if (G() !== g) return null; const r = DSGfx.iconRaw(g, n); return r && { px: r.px, pal: r.pal, w: 32, h: 64 }; },
+      write: px => { if (G() !== g) throw new Error('Another game is open now: this picture was not written'); DSGfx.iconWrite(g, n, px); } };
+  }
+  function iconCard(sp, p, ed) {
+    const g = G(), r = DSGfx.iconRaw(g, p.n), nm = name(sp);
+    // no double-click on a colour: the three palettes belong to every icon
+    ed.parts.swatches.addEventListener('dblclick', e => { e.stopPropagation(); toast(T('These colours are shared by every Pokémon icon: pick one of the three palettes instead')); }, true);
+    requestAnimationFrame(() => { const t = ed.parts.swatches.nextElementSibling; if (t && t.classList.contains('wb-hint')) t.textContent = T('Click a colour to draw with it.'); });
+    const can = r && r.palFound && g.arm9Writable;
+    const all = r ? DSGfx.nclr(DSGfx.narc(g.img, DSGfx.GAMES[g.key].icons).files[0]) : [];
+    const strip = k => { const c = h('canvas', { class: 'pixel ds-pb-ipal', width: 16, height: 1 }), id = c.getContext('2d').createImageData(16, 1);
+      for (let i = 0; i < 16; i++) { const v = all[k * 16 + i] || 0, c5 = x => (x << 3) | (x >> 2); id.data.set([c5(v & 31), c5(v >> 5 & 31), c5(v >> 10 & 31), i ? 255 : 0], i * 4); }
+      c.getContext('2d').putImageData(id, 0, 0); return c; };
+    const pals = h('div', { class: 'ds-pb-ipals' }, ...[0, 1, 2].map(k => h('button', { class: 'fr-btn' + (r && r.pn === k ? ' on' : ''), disabled: !can || null,
+      title: T(can ? 'Draw this icon with these colours' : 'Not in this game'),
+      onclick: () => History.step('Pokémon · ' + nm + ': ' + T('Menu icon') + ' · ' + T('palette') + ' ' + k, () => DSGfx.iconPalSet(g, p.n, k)) }, h('b', {}, String(k)), strip(k))));
+    const cv = h('canvas', { class: 'pixel ds-pb-menu', width: 64, height: 32 });
+    const draw = () => { const both = new Uint8Array(64 * 32); for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) { both[y * 64 + x] = ed.px[y * 32 + x]; both[y * 64 + 32 + x] = ed.px[(32 + y) * 32 + x]; }
+      cv.getContext('2d').putImageData(Gfx.toImageData(both, 64, 32, ed.pal, true), 0, 0); };
+    draw(); ed.onChange(draw);
+    return Workbench.card('Palette', T('one of the three every icon shares'), pals,
+      h('div', { class: 'wb-hint' }, T(!r || !r.palFound ? 'The palette table was not found in the game code: the colours shown may not be the ones the game uses.'
+        : g.arm9Writable ? 'The palette is a byte in the game code; the colours themselves are the same for every icon.'
+        : 'HeartGold and SoulSilver keep this in their packed game code: picking another palette is not switched on yet.')),
+      h('div', { class: 'ds-pb-field' }, cv), h('div', { class: 'wb-hint' }, T('In the menu: the two frames, side by side')));
+  }
+  async function importIcon(sp, p, file) {
+    try {
+      const d = p.read(); if (!d) return false;
+      let px = null;
+      try { const cv = await ImgTools.load(file); if (cv.width === 32 && cv.height === 64) px = ImgTools.quantize(ImgTools.data(cv), d.pal, 1); } catch (e) { /* the import window says what is wrong */ }
+      if (!px) {
+        const res = await PixelImport.open(file, { w: 32, h: 32, pal: d.pal, transparent: true, allowNew: false, ground: false });
+        if (!res) return false;
+        px = new Uint8Array(32 * 64); px.set(res.px.subarray(0, 1024)); px.set(res.px.subarray(0, 1024), 1024);
+      }
+      History.step('Pokémon · ' + name(sp) + ': ' + T('Menu icon') + ' · ' + T('Import PNG'), () => p.write(px));
+      toast(T('Imported, in the icon\'s own colours'));
+      return true;
+    } catch (x) { toast(x.message, 'err'); return false; }
+  }
+  function openIcon(sp) {
+    const g = G(); if (!g || typeof PixelBench === 'undefined') return null;
+    const p = iconPicture(sp); if (!p.read()) { toast(T('This picture was not found in the game.'), 'err'); return null; }
+    watch(g);
+    const nm = name(sp);
+    B = PixelBench.open({
+      back: 'Pokémon', file: nm, thing: { name: nm, pic: DSGfx.iconCanvas(sp, 24) },
+      pictures: [p], cur: 'icon',
+      label: () => 'Pokémon · ' + nm + ': ' + T('Menu icon'),
+      notes: [['First colour', 'see-through in the game'], ['These colours', 'every icon shares them: pick a palette below']],
+      importNote: '32 × 32: it becomes both frames. 32 × 64 (what Export PNG gives) comes back as its two frames. In the icon\'s colours.',
+      stripNote: 'The two frames, the first on top; the menu moves between them',
+      importPNG: async q => { const f = await ImgTools.pick(); return f ? importIcon(sp, q, f) : false; },
+      side: (q, ed) => [iconCard(sp, q, ed)],
+      onClose: () => { B = null; DS.show('pokemon'); },
+    });
+    return B;
+  }
+
+  return { open, openIcon, pictures, stack, side, get on() { return !!(B && B.ed && B.ed.el && B.ed.el.isConnected); } };
 })();

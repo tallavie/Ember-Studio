@@ -280,8 +280,10 @@ const DSGame = (() => {
     get changed() { return this.img.overrides.size; }
   }
   function sameMap(a, b) { if (a.size !== b.size) return false; for (const [k, v] of a) if (b.get(k) !== v) return false; return true; }
+  // a numeric file of at least BIG bytes that keeps its size is kept in a step as the bytes that changed (the 11.8 MB
+  // battle pictures, the 585 KB menu icons: a stroke keeps a few bytes, not another copy of the archive)
+  const BIG = 256 << 10;
   // the bytes that differ between a and b (the same length), as [at, old, now] runs; runs closer than 16 bytes join
-  const BIG = 1 << 20;
   function diffRuns(a, b) {
     const runs = [], n = a.length;
     for (let i = 0; i < n; i++) {

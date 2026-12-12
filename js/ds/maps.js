@@ -331,7 +331,7 @@ const DSMapsUI = (() => {
     const inside = m.headers().filter(h0 => h0.loc === hd.loc && h0.matrix !== 0);
     card.append(h('div', { class: 'bd-ct' }, h('b', {}, T('This map')), h('small', {}, txt(hd.id + ' · #' + i))),
       h('div', { class: 'mp-name' }, h('bdi', { dir: 'auto' }, txt(m.placeName(i)))),
-      h('div', { class: 'mp-counts' }, ...ORDER.map(k => h('span', { title: T(EVN[k][1]) }, h('i', { style: { background: EVC[k] } }), txt(E[k].length + ' '), T(EVN[k][E[k].length === 1 ? 0 : 1].toLowerCase())))),
+      h('div', { class: 'mp-counts' }, ...kindCounts(m, E).map(([k, base, n]) => h('span', { title: T(KINDS.find(x => x[0] === k)[1]) }, h('i', { style: { background: EVC[base] } }), txt(n + ' '), T(n === 1 ? KIND1[k] : k === 'item' ? 'Item balls' : KINDS.find(x => x[0] === k)[1]).toLowerCase()))),
       kv('Weather', txt(DSMaps.weatherName(m.kind, hd.weather))),
       kv('Music', txt(hd.musicDay === hd.musicNight ? '#' + hd.musicDay : '#' + hd.musicDay + ' / #' + hd.musicNight)),
       kv('Wild Pokémon', hd.wild < 0 ? T('none') : h('button', { class: 'mp-link', onclick: () => DS.open('wild', hd.wild) }, txt(T('area') + ' #' + hd.wild), ico(IC.go))),
@@ -1377,6 +1377,14 @@ const DSMapsUI = (() => {
   };
   const KINDS = [['person', 'People'], ['trainer', 'Trainers'], ['item', 'Items'], ['sign', 'Signs'], ['hidden', 'Hidden items'], ['door', 'Doors'], ['trigger', 'Triggers']];
   const KIND1 = { person: 'Person', trainer: 'Trainer', item: 'Item ball', sign: 'Sign', hidden: 'Hidden item', door: 'Door', trigger: 'Trigger' };
+  // how many of each kind a map has (the region's This map card, as 0.7 counts trainers and item balls apart):
+  // [kind, its event type for the colour, n], only the kinds it has; nobody at all reads as 0 people
+  function kindCounts(m, E) {
+    const n = new Map();
+    for (const k of ORDER) for (const e of E[k]) { const kd = evKind(m, k, e), c = n.get(kd); if (c) c[1]++; else n.set(kd, [k, 1]); }
+    const out = KINDS.filter(([kd]) => n.has(kd)).map(([kd]) => [kd, n.get(kd)[0], n.get(kd)[1]]);
+    return out.length ? out : [['person', 'obj', 0]];
+  }
   // the top of the chosen event's card (as 0.7): its picture, what kind it is, its name and what it says
   function evHead(m, k, e) {
     const kind = evKind(m, k, e), it = k === 'obj' ? ballOf(m, e) : k === 'bg' ? hiddenOf(m, e) : null;

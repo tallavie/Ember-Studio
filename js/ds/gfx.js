@@ -195,13 +195,14 @@ const DSGfx = (() => {
   }
   // ---------- changing a battle picture (the pixel workbench, js/ds/monpix.js) ----------
   // The file a picture is: the male one, or the only one a Pokémon of one gender has; female only where both exist
-  // (and the Pokémon looks different as a female: hasFemale).
+  // and differ, side by side (Scyther, Torchic, Chimecho, Buizel and Floatzel differ only from behind; Pikachu and
+  // others only from the front)
+  const sameBytes = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
   function monFile(e, sp, back, female) {
     const b = sp * 6 + (back ? 0 : 2), has = i => !!(e.files[i] && e.files[i].length);
-    if (female) return has(b) && has(b + 1) ? b : -1;
+    if (female) return has(b) && has(b + 1) && !sameBytes(e.files[b], e.files[b + 1]) ? b : -1;
     return has(b + 1) ? b + 1 : has(b) ? b : -1;
   }
-  const sameBytes = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
   // the inverse of unscramble: the same stream of numbers, started from seed. Plain word 0 must be 0: the game takes
   // its key from the first scrambled word, so that word is the seed itself.
   function scramble(plain, seed, mode) {
@@ -218,7 +219,7 @@ const DSGfx = (() => {
   // each), file } or null when the Pokémon has no such picture
   function monRaw(g, sp, o = {}) {
     const P = GAMES[g.key]; if (!P || !(sp > 0 && sp < SPECIES)) return null;
-    const e = narc(g.img, P.mons); if (!e || !e.files || (o.female && !hasFemale(g, sp))) return null;
+    const e = narc(g.img, P.mons); if (!e || !e.files) return null;
     const f = monFile(e, sp, o.back, o.female); if (f < 0) return null;
     const c = ncgr(e.files[f]);
     if (c.bpp !== 4 || !c.rows || c.tw * 8 !== 160 || c.th * 8 !== 80) throw new Error('Not a 160 × 80 picture');
@@ -233,7 +234,7 @@ const DSGfx = (() => {
   function monWrite(g, sp, o, px, pal, shiny) {
     const P = GAMES[g.key]; if (!P || !(sp > 0 && sp < SPECIES)) throw new Error('No such Pokémon');
     const e = narc(g.img, P.mons); if (!e || !e.files) throw new Error('The pictures of the game were not found');
-    const f = o.female && !hasFemale(g, sp) ? -1 : monFile(e, sp, o.back, o.female); if (f < 0) throw new Error('This Pokémon has no such picture');
+    const f = monFile(e, sp, o.back, o.female); if (f < 0) throw new Error('This Pokémon has no such picture');
     const pic = e.files[f].slice(), c = ncgr(pic);
     if (c.bpp !== 4 || !c.rows || c.tw * 8 !== 160 || c.th * 8 !== 80 || c.data.length < 6400) throw new Error('Not a 160 × 80 picture');
     const plain = new Uint8Array(c.data.length);

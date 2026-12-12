@@ -216,7 +216,23 @@ for (const f of process.argv.slice(2)) {
       g.goTo(2); check(same(img.file(id), v2) && same(DSGfx.monRaw(g, 4).px.subarray(160 * 32 + 10, 160 * 32 + 70), q2.subarray(160 * 32 + 10, 160 * 32 + 70)), 'History: to the last step');
       g.goTo(0); g.undo.length = 0; g.redo.length = 0;
       check(!img.overrides.size, 'all undone');
+      // strokes with another kind of step between them (a small file, kept whole): every way back and forward
+      const pid = img.id(g.t.personal.path), p0 = img.file(pid);
+      g.change('stroke A', () => DSGfx.monWrite(g, 4, {}, q, r.pal, false)); const vA = img.file(id);
+      g.change('HP', () => g.t.personal.edit(4, c => { c[0] = (c[0] + 1) & 255; })); const pB = img.file(pid);
+      g.change('stroke B', () => DSGfx.monWrite(g, 4, {}, q2, r.pal, false)); const vB = img.file(id);
+      g.goTo(0); const at0 = !img.overrides.size;
+      g.goTo(3); const at3 = same(img.file(id), vB) && same(img.file(pid), pB);
+      g.back(); const b1 = same(img.file(id), vA) && same(img.file(pid), pB);
+      g.back(); const b2 = same(img.file(id), vA) && same(img.file(pid), p0);
+      g.back(); const b3 = !img.overrides.size;
+      g.goTo(2); const at2 = same(img.file(id), vA) && same(img.file(pid), pB);
+      check(at0 && at3 && b1 && b2 && b3 && at2, `strokes and a stat edit: goTo(0) ${at0}, goTo(3) ${at3}, back ${b1} ${b2} ${b3}, goTo(2) ${at2}`);
+      g.goTo(0); g.undo.length = 0; g.redo.length = 0;
     }
+    // a female picture side by side: Torchic differs only from behind, Raichu only from the front
+    check(DSGfx.monRaw(g, 255, { back: true, female: true }) && !DSGfx.monRaw(g, 255, { female: true }), 'Torchic: a female back, no female front');
+    check(DSGfx.monRaw(g, 26, { female: true }) && !DSGfx.monRaw(g, 26, { back: true, female: true }), 'Raichu: a female front, no female back');
     console.log(`  writing: ${n} pictures scramble back to the same bytes; one picture written in ${ms} ms (twin #${twinSp})`);
   }
 

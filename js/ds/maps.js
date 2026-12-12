@@ -120,8 +120,17 @@ const DSMapsUI = (() => {
     setTimeout(pump, 0);
     return items;
   }
-  const evName = (m, k, e) => k === 'obj' ? (DSMapSprites[m.kind][e.gfx] || 'Sprite ' + e.gfx) : k === 'warp' ? '→ ' + (m.header(e.header) ? label(m, e.header) : '#' + e.header)
-    : k === 'bg' ? (DSMaps.BGTYPE[e.type] || 'Type ' + e.type) + ' · script ' + e.script : 'Script ' + e.script + ' · ' + e.w + '×' + e.l;
+  // what an item ball or a hidden item gives (js/ds/mapitems.js), or null
+  const ballOf = (m, e) => { try { return typeof DSMapItems !== 'undefined' ? DSMapItems.ball(m, e) : null; } catch (x) { return null; } };
+  const hiddenOf = (m, e) => { try { return typeof DSMapItems !== 'undefined' ? DSMapItems.hidden(m, e) : null; } catch (x) { return null; } };
+  const itName = (m, i, n) => (m.g.itemNames[i] || '#' + i) + (n > 1 ? ' ×' + n : '');
+  const itIcon = (m, i) => { try { return typeof DSItems !== 'undefined' && DSItems.iconCanvas ? DSItems.iconCanvas(m.g, i) : null; } catch (x) { return null; } };
+  const evName = (m, k, e) => {
+    if (k === 'obj') { const b = ballOf(m, e); return b ? T('Item ball') + ': ' + itName(m, b.item, b.qty) : (DSMapSprites[m.kind][e.gfx] || 'Sprite ' + e.gfx); }
+    if (k === 'bg' && e.type === 2) { const x = hiddenOf(m, e); if (x) return T('Hidden item') + ': ' + itName(m, x.item, x.qty); }
+    return k === 'warp' ? '→ ' + (m.header(e.header) ? label(m, e.header) : '#' + e.header)
+      : k === 'bg' ? (DSMaps.BGTYPE[e.type] || 'Type ' + e.type) + ' · script ' + e.script : 'Script ' + e.script + ' · ' + e.w + '×' + e.l;
+  };
 
   // ========== the region (matrix 0) ==========
   const K = 2, SC = 4, RT = 4;                                 // overlay pixels a tile; board pixels a tile; map pixels a tile
@@ -992,6 +1001,8 @@ const DSMapsUI = (() => {
     const set = (f, what) => v => setEv(k, i, { [f]: v }, T(EVN[k][0]).toLowerCase() + ' ' + (i + 1) + ': ' + T(what));
     const num = (f, what, min, max) => DS.num(e[f], min, max, set(f, what), 'ev-' + f);
     const rows = [];
+    const it = k === 'obj' ? ballOf(m, e) : k === 'bg' ? hiddenOf(m, e) : null;
+    if (it) rows.push(...itemRows(m, hd, k, i, e, it));
     if (k === 'obj') {
       const nm = DSMapSprites[m.kind][e.gfx] || 'Sprite ' + e.gfx;
       const btn = h('button', { class: 'mp-pickbtn', 'data-k': 'ev-gfx', onclick: () => Board.menu(btn, spriteItems(m, e.gfx, v => set('gfx', 'sprite')(v)), { find: true }) },
@@ -1031,6 +1042,33 @@ const DSMapsUI = (() => {
     return Workbench.card(EVN[k][0] + ' ' + (i + 1), txt(k === 'obj' ? 'id ' + e.id : ''), evHead(m, k, e), ...rows,
       ...notes.map(t => h('div', { class: 'wb-hint mp-warn' }, txt(t))),
       h('div', { class: 'mp-adds' }, h('button', { class: 'fr-btn danger', type: 'button', 'data-act': 'delete', disabled: !canDel, onclick: () => deleteEv() }, T('Delete'))));
+  }
+  // what an item ball or hidden item gives: the item (a menu of every item, with its icon) and how many; then whether
+  // its flag or script is its own. A ball's numbers are in the item scripts' file; a hidden item's in the game code
+  // (Platinum; HeartGold and SoulSilver keep that packed, so there it is read only, like the map headers)
+  function itemRows(m, hd, k, i, e, it) {
+    const MI = DSMapItems, ball = k === 'obj', ro = !ball && !MI.hiddenWritable(m);
+    const what = (ball ? T('Item ball') : T('Hidden item')) + ' ' + (i + 1);
+    const put = (v, words) => { DS.step(label(m, S.sel) + ': ' + what + ': ' + words, () => ball ? MI.setBall(m, e, v) : MI.setHidden(m, e, v)); benchUpdate(); };
+    const ids = typeof DSItems !== 'undefined' && DSItems.ids ? DSItems.ids(m.g) : m.g.itemNames.map((n, j) => j).filter(j => j > 0 && m.g.itemNames[j] && !/^\?+$/.test(m.g.itemNames[j].trim()));
+    const btn = h('button', { class: 'mp-pickbtn', 'data-k': 'ev-item', disabled: ro, onclick: () => Board.menu(btn, ids.filter(j => j > 0).map(j => ({ label: m.g.itemNames[j] || '#' + j, game: true,
+      pic: itIcon(m, j) || '', end: '#' + j, find: (m.g.itemNames[j] || '') + ' ' + j, on: j === it.item,
+      go: () => j !== it.item && put({ item: j }, ltr(itName(m, it.item) + ' → ' + itName(m, j))) })), { find: true }) },
+      itIcon(m, it.item) || '', h('bdi', { dir: 'auto' }, txt(itName(m, it.item))), h('small', {}, txt('#' + it.item)));
+    const qty = DS.num(it.qty, 1, 99, v => put({ qty: v }, Tf('how many: {a} → {b}', { a: it.qty, b: v })), 'ev-qty');
+    if (ro) qty.disabled = true;
+    const out = [row('Item', btn), row('How many', qty)];
+    const u = MI.users(m), mapsOf = list => [...new Set(list.flatMap(x => m.eventUsers(x.file)))].map(x => label(m, x)).join(', ');
+    const others = ((ball ? u.balls : u.hidden).get(e.script) || []).filter(x => !(x.file === hd.events && x.i === i));
+    if (ball) {
+      const mates = (u.flags.get(e.flag) || []).filter(x => !(x.file === hd.events && x.i === i));
+      out.push(!e.flag ? h('div', { class: 'wb-hint warn' }, ico(IC.warn), txt(' '), T('It has no picked-up flag: it comes back every time the map is entered.'))
+        : mates.length ? h('div', { class: 'wb-hint warn' }, ico(IC.warn), txt(' '), Tf('Remembers it was picked up with flag {f}, which {n} other people use too ({maps}): picking one up hides the others.', { f: e.flag, n: mates.length, maps: mapsOf(mates) }))
+        : h('div', { class: 'wb-hint' }, Tf('Remembers it was picked up with flag {f} (only this ball uses it).', { f: e.flag })));
+    } else out.push(h('div', { class: 'wb-hint' }, Tf('Number {n} of the game\'s hidden items: the game remembers it was found by that number.', { n: it.n })));
+    if (others.length) out.push(h('div', { class: 'wb-hint warn' }, ico(IC.warn), txt(' '), Tf('{maps} give the same, from the same script: a change here is a change there.', { maps: mapsOf(others) })));
+    if (ro) out.push(h('div', { class: 'wb-hint warn' }, ico(IC.warn), txt(' '), T('HeartGold and SoulSilver keep their game code packed, and the hidden items are in it: here they can only be read.')));
+    return out;
   }
   function headerCard(m) {
     const i = S.sel, hd = m.header(i), ro = !m.writable;
@@ -1241,18 +1279,18 @@ const DSMapsUI = (() => {
   const evKind = (m, k, e) => {
     if (k !== 'obj') return k === 'warp' ? 'door' : k === 'bg' ? (e.type === 2 ? 'hidden' : 'sign') : 'trigger';
     const nm = (DSMapSprites[m.kind][e.gfx] || '').toLowerCase();
-    return /item ball|poke ball|pokeball/.test(nm) ? 'item' : /sign|board|post|mailbox/.test(nm) ? 'sign' : e.trainer || trainerOf(m, e) ? 'trainer' : 'person';
+    return ballOf(m, e) || /item ball|poke ?ball|monstarball/.test(nm) ? 'item' : /sign|board|post|mailbox/.test(nm) ? 'sign' : e.trainer || trainerOf(m, e) ? 'trainer' : 'person';
   };
   const KINDS = [['person', 'People'], ['trainer', 'Trainers'], ['item', 'Items'], ['sign', 'Signs'], ['hidden', 'Hidden items'], ['door', 'Doors'], ['trigger', 'Triggers']];
   const KIND1 = { person: 'Person', trainer: 'Trainer', item: 'Item ball', sign: 'Sign', hidden: 'Hidden item', door: 'Door', trigger: 'Trigger' };
   // the top of the chosen event's card (as 0.7): its picture, what kind it is, its name and what it says
   function evHead(m, k, e) {
-    const kind = evKind(m, k, e);
-    const pic = k === 'obj' ? owThumb(m, e.gfx, e.dir, 'head') : null;
-    const name = k === 'obj' ? (DSMapSprites[m.kind][e.gfx] || 'Sprite ' + e.gfx)
+    const kind = evKind(m, k, e), it = k === 'obj' ? ballOf(m, e) : k === 'bg' ? hiddenOf(m, e) : null;
+    const pic = k === 'obj' ? owThumb(m, e.gfx, e.dir, 'head') : it ? itIcon(m, it.item) : null;
+    const name = it ? itName(m, it.item, it.qty) : k === 'obj' ? (DSMapSprites[m.kind][e.gfx] || 'Sprite ' + e.gfx)
       : k === 'warp' ? '→ ' + (m.header(e.header) ? label(m, e.header) : '#' + e.header)
       : k === 'bg' ? T(DSMaps.BGTYPE[e.type] || 'Sign') + ' · ' + Tf('script {n}', { n: e.script }) : Tf('{w} × {l} tiles · script {n}', { w: e.w, l: e.l, n: e.script });
-    let say = ''; if (k === 'obj' || k === 'bg') { try { say = (m.says(S.sel, e.script) || '').replace(/\\[rnf]|[\r\n\f]+/g, ' ').replace(/\s+/g, ' ').trim(); } catch (x) { say = ''; } }
+    let say = ''; if (!it && (k === 'obj' || k === 'bg')) { try { say = (m.says(S.sel, e.script) || '').replace(/\\[rnf]|[\r\n\f]+/g, ' ').replace(/\s+/g, ' ').trim(); } catch (x) { say = ''; } }
     return h('div', { class: 'mp-evhead' },
       h('div', { class: 'mp-evpic' }, pic || ico(k === 'warp' ? IC.door : k === 'obj' ? IC.person : IC.go)),
       h('div', { class: 'mp-evtx' }, h('small', { class: 'mp-evk' }, T(KIND1[kind] || 'Person')), h('bdi', { class: 'mp-evn', dir: 'auto' }, txt(name)),

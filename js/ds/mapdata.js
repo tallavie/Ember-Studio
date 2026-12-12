@@ -346,7 +346,8 @@ const DSMaps = (() => {
     places() { return this.g.lines(this.F.loc); }
     placeName(i) { const h = this.header(i); return (h && this.places()[h.loc]) || '—'; }
     // what a person or sign of map i says: the first message its script shows and waits on (Platinum: command 0x2C
-    // with the line, then 0x31; HeartGold and SoulSilver: 0x2D, then 0x32) from the map's text. Scripts of other files
+    // with the line, then 0x31; HeartGold and SoulSilver: 0x2D, then 0x32), or a sign's board text (0x39 then 0x3A and
+    // the line; HGSS 0x3A, 0x3B), from the map's text; looked for up to where the next script starts. Scripts of other files
     // (numbers past the map's own) and scripts that only talk through other commands give ''
     says(i, script) {
       const h = this.header(i); if (!h || !script || !this.g.lines) return '';
@@ -356,15 +357,18 @@ const DSMaps = (() => {
       for (let p = 0; p + 4 <= d.length && v.getUint16(p, true) !== 0xFD13; p += 4) at.push(p + 4 + v.getInt32(p, true));
       if (script > at.length) return '';
       let o = at[script - 1];
+      const stop = Math.min(d.length - 5, o + 400, ...at.filter(x => x > o));       // the next script starts there
       for (let k = 0; k < 8 && o >= 0 && o + 6 <= d.length; k++) {        // the usual opening (a sound, lock, face the player), then a jump
         const c = v.getUint16(o, true);
         if (c === 0x49 || c === 0x4B) o += 4; else if (c === 0x60 || c === 0x61 || c === 0x68) o += 2; else if (c === 0x16) o += 6 + v.getInt32(o + 2, true); else break;
       }
       if (o < 0 || o >= d.length) return '';
-      const end = Math.min(d.length - 5, o + 400), op = this.kind === 'pt' ? 0x2C : 0x2D, wait = op + 5;
+      const end = o < at[script - 1] || o > stop ? Math.min(d.length - 5, o + 400, ...at.filter(x => x > o)) : stop, op = this.kind === 'pt' ? 0x2C : 0x2D, wait = op + 5;
       let lines; try { lines = this.g.lines(h.text); } catch (e) { return ''; }
       for (let p = o; p <= end; p++) {
         if (d[p] === op && d[p + 1] === 0 && d[p + 3] === wait && d[p + 4] === 0 && d[p + 2] < lines.length) return lines[d[p + 2]];
+        // a sign's board text: 0x3A then 0x3B and the line (Platinum one lower: 0x39, 0x3A)
+        if (d[p] === op + 13 && d[p + 1] === 0 && d[p + 2] === op + 14 && d[p + 3] === 0 && d[p + 4] < lines.length) return lines[d[p + 4]];
       }
       return '';
     }

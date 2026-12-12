@@ -833,7 +833,8 @@ const DSMapsUI = (() => {
       e = Object.assign(src ? clone(src) : { gfx, move: 0, script: 0xFFFF, dir: 1, p0: 0, p1: 0, p2: 0, rx: 0, rz: 0, y: 0 }, { id, flag: 0, trainer: 0, x, z });
       const y = groundAt(m, x, z); if (y === y) e.y = Math.round(y * 4096);
     } else if (k === 'bg') {
-      const src = (ch && ch.type === 0 && ch.script < 8000 ? ch : null) || E.bg.find(b => b.type === 0 && b.script < 8000);
+      const sign = b => b.type !== 2 && b.script < 8000;           // never a hidden item: its flag comes from its script
+      const src = (ch && sign(ch) ? ch : null) || E.bg.find(sign);
       if (!src) return no('A new sign copies a sign of this map, and it has none to copy.');
       e = Object.assign(clone(src), { x, z });
     } else if (k === 'warp') {

@@ -9,7 +9,7 @@ const NDS = require(path.join(root, 'nds.js')), DSText = require(path.join(root,
 global.NDS = NDS; global.DSText = DSText;
 const DSGame = require(path.join(root, 'game.js'));
 const DSMaps = require(path.join(root, 'mapdata.js'));
-const DSMapItems = require(path.join(root, 'mapitems.js')), DSMapSprites = require(path.join(root, 'mapsprites.js'));
+const DSMapItems = require(path.join(root, 'mapitems.js')), DSMapSprites = require(path.join(root, 'mapsprites.js')), DSMapCells = require(path.join(root, 'mapcells.js'));
 
 let fails = 0;
 const check = (ok, what) => { if (!ok) { fails++; console.log('  FAIL ' + what); } return ok; };
@@ -212,6 +212,39 @@ for (const f of process.argv.slice(2)) {
       g.back();
       check(!img.overrides.size && diff(img.build().u8, img.u8).length === 0, 'Undo takes the new ball back');
       g.goTo(0);
+    }
+    // Move borders: a map takes a cell beside it from the land between places (map 0); one u16 of the region's matrix
+    // changes, nothing else; a cell with another map's events in it is refused and leaves nothing; Undo is clean
+    {
+      const C = DSMapCells, mx = M.matrix(0), MXF = img.id(DSMaps.FILES[kind].matrix);
+      let take = null, refuse = null;
+      for (const hd of hs) {
+        if (hd.matrix !== 0 || !hd.i) continue;
+        for (const t of C.around(M, hd.i)) {
+          if (!take && !t.why && t.from === 0) take = { b: hd.i, t };
+          if (!refuse && /stop working/.test(t.why)) refuse = { b: hd.i, t };
+        }
+        if (take && refuse) break;
+      }
+      check(take && refuse, 'a cell a map can take (' + (take && M.placeName(take.b)) + ') and one it cannot (' + (refuse && M.placeName(refuse.b)) + ')');
+      if (take && refuse) {
+        let threw = null; try { g.change('refused cell', () => C.take(M, refuse.b, refuse.t.c)); } catch (e) { threw = e; }
+        check(threw && /stop working/.test(threw.message) && !img.overrides.size, 'a cell with another map\'s events in it is refused and leaves nothing');
+        const n0 = M.cells(take.b).length, was = M.arcOf('matrix')[0];
+        g.change('take a cell', () => C.take(M, take.b, take.t.c));
+        const mx2 = M.matrix(0), d = diff(M.arcOf('matrix')[0], was);
+        check(mx2.headers[take.t.c] === take.b && M.cells(take.b).length === n0 + 1 && mx2.land.every((v, c) => v === mx.land[c]), 'the map now owns the cell, every chunk stays');
+        const nb = d.reduce((a, [s0, e]) => a + e - s0, 0);
+        check(d.length === 1 && nb >= 1 && nb <= 2, 'one u16 of the region\'s matrix changed: ' + nb + ' bytes');
+        const img2 = new NDS.Image(img.build().u8, 'built.nds'); let other = 0;
+        for (let id = 0; id < img.fat.length; id++) if (id !== MXF && !same(img2.file(id), img.file(id))) other++;
+        check(other === 0 && same(img2.arm9Code(), img.arm9Code()) && DSMaps.of(DSGame.detect(img2)).matrix(0).headers[take.t.c] === take.b, 'only the matrix file changes, and the built game reads it: ' + other + ' other files differ');
+        g.back();
+        check(!img.overrides.size && M.cells(take.b).length === n0 && diff(img.build().u8, img.u8).length === 0, 'Undo gives the cell back');
+        g.goTo(0);
+        let can = 0, cells = 0; for (const hd of hs) if (hd.matrix === 0 && hd.i) for (const t of C.around(M, hd.i)) { cells++; if (!t.why) can++; }
+        console.log(`  borders: ${M.placeName(take.b)} takes a cell from the land between places (one u16 of the matrix); ${can} of ${cells} cells beside a map can change hands; ${M.placeName(refuse.b)} is refused one`);
+      }
     }
     console.log(`  items: ${balls} item balls (file ${I.ballFile(M)}), ${hid} hidden items (table at arm9+0x${T9.at.toString(16)}, ${T9.count} entries); sprite named a ball without an item script ${nameNoData}, item script on another sprite ${dataNoName}`);
   }

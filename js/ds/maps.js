@@ -147,7 +147,11 @@ const DSMapsUI = (() => {
   // the region as the game draws it (js/ds/maprender.js), RT pixels a tile. Until a chunk is drawn its ground-type
   // colours stand in for it; chunks are drawn north to south, a few at a time, so the page stays quick
   function regionMap(m) {
-    if (RM && RM.g === DS.g && RM.k === S.k) return RM;
+    if (RM && RM.g === DS.g && RM.k === S.k) {
+      const mx = m.matrix(0), old = RM.mx;                  // a cell given to another map (or Undo): only it is drawn again
+      if (old !== mx) { RM.mx = mx; for (let c = 0; c < mx.w * mx.h; c++) if (mx.land[c] !== old.land[c] || (mx.headers && mx.headers[c] !== old.headers[c])) RM.redo(c); }
+      return RM;
+    }
     if (RM) RM.stop = true;
     const mx = m.matrix(0), Wt = mx.w * 32, Ht = mx.h * 32, P = pal(m.kind);
     const cv = h('canvas', { class: 'mp-rg mp-rgmap', width: Wt * RT, height: Ht * RT }), ctx = cv.getContext('2d');
@@ -159,10 +163,11 @@ const DSMapsUI = (() => {
       for (let t = 0; t < 1024; t++) { const b = p[t * 2], o = ((cz * 32 + (t >> 5)) * Wt + cx * 32 + (t & 31)) * 4; d[o] = P.dimOpen[b * 3]; d[o + 1] = P.dimOpen[b * 3 + 1]; d[o + 2] = P.dimOpen[b * 3 + 2]; d[o + 3] = 255; }
     }
     pc.putImageData(id, 0, 0); ctx.imageSmoothingEnabled = false; ctx.drawImage(ph, 0, 0, Wt * RT, Ht * RT);
-    const R = { g: DS.g, k: S.k, cv, total: queue.length, done: 0, failed: 0, stop: false, prog: null, made: new Map() };
+    const R = { g: DS.g, k: S.k, mx, cv, total: queue.length, done: 0, failed: 0, stop: false, prog: null, made: new Map() };
     const RR = DSMapRender.of(m);
     const one = c => {
-      const l = mx.land[c], a = RR.areaFor(0, c, mx.headers ? mx.headers[c] : 0), key = l + ':' + a;
+      const X = R.mx, l = X.land[c], a = RR.areaFor(0, c, X.headers ? X.headers[c] : 0), key = l + ':' + a;
+      if (l === 0xFFFF || l >= m.landCount) return;
       let piece = R.made.get(key);
       if (!piece) {                                          // drawn at twice the size and shrunk: no shimmer
         const r = RR.render(l, a, { k: R.k, ppu: RT / 8, nocache: true }), s = DSMapRender.shrink(r, 2);
@@ -179,12 +184,13 @@ const DSMapsUI = (() => {
       if (R.prog && R.prog.isConnected) R.prog.textContent = queue.length ? Tf('Drawing the map: {n} of {t} chunks', { n: R.done, t: R.total }) : '';
       if (queue.length) setTimeout(pump, 0); else R.made = null;
     };
+    R.redo = c => { if (!R.made) R.made = new Map(); if (!queue.length) setTimeout(pump, 0); queue.push(c); R.total++; };
     setTimeout(pump, 30);
     return (RM = R);
   }
   // what goes over it: the borders between maps, the people, doors, signs and triggers (and the ground types if asked)
   function regionImage(m) {
-    const img = DS.g.img, key = [DS.g, S.look, img.overrides.get(DSMaps.PERM) || null, img.overrides.get(img.id(m.F.events)) || null];
+    const img = DS.g.img, key = [DS.g, S.look, img.overrides.get(DSMaps.PERM) || null, img.overrides.get(img.id(m.F.events)) || null, img.overrides.get(img.id(m.F.matrix)) || null];
     if (RC && RC.key.every((v, i) => v === key[i])) return RC;
     const mx = m.matrix(0), Wt = mx.w * 32, Ht = mx.h * 32, P = pal(m.kind), used = {};
     const cv = h('canvas', { class: 'mp-rg mp-rgo', width: Wt * K, height: Ht * K }), ctx = cv.getContext('2d');
@@ -263,6 +269,9 @@ const DSMapsUI = (() => {
       const mid = s.edges.reduce((a, [x0, z0, x1, z1]) => [a[0] + (x0 + x1) / 2, a[1] + (z0 + z1) / 2], [0, 0]).map(v => v / s.edges.length * SC);
       B.put(h('div', { class: 'mp-seam-tag', 'data-to': o }, h('bdi', { dir: 'auto' }, txt(m.placeName(o))), h('small', {}, txt(' ' + m.header(o).id))), mid[0], mid[1]);
     }
+    // Move borders: each cell beside the chosen map that is not its own; green it can take it, red it cannot (the tip says why)
+    const near = S.cells ? new Map(DSMapCells.around(m, rs).map(t => [t.c, t])) : new Map();
+    for (const [c, t] of near) B.put(h('div', { class: 'mp-take' + (t.why ? ' no' : ''), style: { width: 32 * SC + 'px', height: 32 * SC + 'px' } }, t.why ? null : h('span', {}, txt('+'))), (c % mx.w) * 32 * SC, ((c / mx.w) | 0) * 32 * SC);
     host.append(thisCard(m, rs), legend(m, R, RG));
     B.view.append(Board.ladder([
       { name: 'Game', go: () => DS.show('home') },
@@ -277,16 +286,18 @@ const DSMapsUI = (() => {
     B.view.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; tip.hidden = true; }, true);
     B.view.addEventListener('pointermove', e => {
       if (e.buttons) return;
-      const [x, z] = tileAt(e), i = regionHdr(m, x, z);
-      if (i < 0 || !m.header(i)) { tip.hidden = true; return; }
-      tip.replaceChildren(h('bdi', { dir: 'auto' }, txt(m.placeName(i))), h('small', {}, txt(' ' + m.header(i).id)));
+      const [x, z] = tileAt(e), i = regionHdr(m, x, z), t = near.get((z >> 5) * mx.w + (x >> 5));
+      if ((i < 0 || !m.header(i)) && !t) { tip.hidden = true; return; }
+      tip.replaceChildren(h('bdi', { dir: 'auto' }, txt(m.header(i) ? m.placeName(i) : T('Between places'))), h('small', {}, txt(m.header(i) ? ' ' + m.header(i).id : '')),
+        ...(t ? [h('div', { class: 'mp-tip-take' + (t.why ? ' no' : '') }, txt(t.why ? T(t.why) : Tf('Click: make it part of {map}', { map: m.placeName(rs) })))] : []));
       tip.hidden = false; Object.assign(tip.style, { left: e.clientX + 14 + 'px', top: e.clientY + 16 + 'px' });
     });
     B.view.addEventListener('pointerleave', () => { tip.hidden = true; });
-    acceptDrops(B.view, e => { const [x, z] = tileAt(e), i = regionHdr(m, x, z); return i >= 0 ? { i, x, z } : null; });
+    acceptDrops(B.view, e => { const [x, z] = tileAt(e), i = regionHdr(m, x, z); return i > 0 && m.header(i) ? { i, x, z } : null; });   // 0: the filler between places
     B.view.addEventListener('click', e => {
       if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5 || e.target.closest('.bd-ladder')) return;
-      const [x, z] = tileAt(e), i = regionHdr(m, x, z);
+      const [x, z] = tileAt(e), i = regionHdr(m, x, z), t = near.get((z >> 5) * mx.w + (x >> 5));
+      if (t) { takeCell(m, rs, t); return; }
       if (i < 0 || !m.header(i)) return;
       const now = Date.now();
       if (last.i === i && now - last.t < 450) { last.i = -1; goMap(i); return; }
@@ -351,6 +362,11 @@ const DSMapsUI = (() => {
         onmouseenter: () => glow(o, true), onmouseleave: () => glow(o, false), onclick: () => { S.sel = o; DS.sel.maps = o; DS.show('maps'); } },
         h('span', { class: 'mp-join-dir' }, txt([...s.dirs].map(d => T(d)).join(' · '))), h('bdi', { dir: 'auto' }, txt(m.placeName(o))),
         h('small', {}, txt(s.edges.length === 1 ? T('1 cell') : Tf('{n} cells', { n: s.edges.length })))))));
+    }
+    if (hd.matrix === 0 && m.matrix(0).headers && i > 0) {
+      card.append(h('button', { class: 'fr-btn mp-borders' + (S.cells ? ' on' : ''), type: 'button', 'aria-pressed': String(!!S.cells),
+        onclick: () => { S.cells = !S.cells; DS.show('maps'); } }, txt(S.cells ? T('Done moving borders') : T('Move borders'))));
+      if (S.cells) card.append(h('p', { class: 'wb-hint' }, txt(Tf('Click a cell marked + beside {map} to make it part of {map}: its wild Pokémon, music and weather then reach there. A red cell cannot change hands: the tip says why. One step in History each.', { map: m.placeName(i) }))));
     }
     if (inside.length) {
       card.append(h('div', { class: 'mp-cap' }, T('Inside'), h('small', {}, txt(inside.length))));
@@ -1445,6 +1461,13 @@ const DSMapsUI = (() => {
       }
     }
     return out;
+  }
+  // map i takes cell t.c of the region from its neighbour (or from the land between places): one step in History
+  function takeCell(m, i, t) {
+    if (t.why) return no(t.why);
+    const from = t.from && m.header(t.from) ? m.placeName(t.from) : T('the land between places');
+    if (DS.step(label(m, i) + ': ' + Tf('takes a cell from {map}', { map: from }), () => DSMapCells.take(m, i, t.c))) DS.show('maps');
+    return true;
   }
   function joinsOf(m, i) {
     const hd = m.header(i); if (hd.matrix !== 0) return [];

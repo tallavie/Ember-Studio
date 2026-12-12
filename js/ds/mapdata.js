@@ -339,6 +339,14 @@ const DSMaps = (() => {
 
     // ---------- matrices ----------
     matrix(i) { const f = this.arcOf('matrix'); return this.memo('mx' + i, f, () => parseMatrix(f[i])); }
+    // matrix i written back (a copy changed by the caller). Call inside a History step. -> changed or not
+    setMatrix(i, mx) {
+      const b = encodeMatrix(mx), f = this.arcOf('matrix');
+      if (same(b, f[i])) return false;
+      const c = this._arcs.matrix, files = f.slice(); files[i] = b;
+      this.img.set(c.id, N.NARC.build(files, c.opts));
+      return true;
+    }
     get matrixCount() { return this.arcOf('matrix').length; }
     // the cells of map (header) i in its matrix: those with its number in the matrix's header table, else every cell
     cells(i) {
@@ -348,7 +356,11 @@ const DSMaps = (() => {
     }
     // which maps show each land file (to warn that a chunk is shared): land -> [header numbers]
     landUsers() {
-      return this.memo('landUsers', this.table(), () => {
+      const mxs = this.arcOf('matrix');                    // the headers and the matrices both say it
+      const per = this.memo('landUsers', this.table(), () => new Map());
+      if (per.has(mxs)) return per.get(mxs);
+      per.clear();
+      const v = (() => {
         const by = new Map(), add = (l, i) => { if (!by.has(l)) by.set(l, new Set()); by.get(l).add(i); };
         const byMx = new Map(); this.headers().forEach(h => { if (!byMx.has(h.matrix)) byMx.set(h.matrix, []); byMx.get(h.matrix).push(h.i); });
         for (const [mi, hs] of byMx) {
@@ -357,7 +369,8 @@ const DSMaps = (() => {
           for (let c = 0; c < m.w * m.h; c++) { const l = m.land[c]; if (l === 0xFFFF) continue; if (m.headers) { if (hs.includes(m.headers[c])) add(l, m.headers[c]); } else for (const i of hs) add(l, i); }
         }
         return by;
-      });
+      })();
+      per.set(mxs, v); return v;
     }
 
     // ---------- chunks ----------

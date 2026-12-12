@@ -193,3 +193,12 @@ body.fr-with-side .mp-this { inset-inline-end: calc(var(--side-room) + 16px); }
 .mp-join bdi { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mp-join-dir { color: #4FC3F7; font-size: 11.5px; flex: none; min-width: 38px; }
 .mp-join small { color: var(--ink3); flex: none; }
+
+/* Move borders: the cells beside the chosen map; + it can take it, red it cannot */
+.mp-take { pointer-events: none; display: grid; place-items: center; box-shadow: inset 0 0 0 calc(2px * var(--inv, 1)) #7CD992; background: rgba(124,217,146,.18); }
+.mp-take span { color: #fff; font: 700 calc(26px * var(--inv, 1))/1 var(--sans, sans-serif); text-shadow: 0 1px 3px rgba(0,0,0,.7); }
+.mp-take.no { box-shadow: inset 0 0 0 calc(1.5px * var(--inv, 1)) rgba(239,108,108,.75); background: rgba(239,108,108,.12); }
+.mp-tip-take { margin-top: 3px; font-size: 11.5px; color: #7CD992; max-width: 280px; white-space: normal; }
+.mp-tip-take.no { color: #F19A9A; }
+.mp-borders { width: 100%; margin-top: 6px; }
+.mp-borders.on { box-shadow: inset 0 0 0 1.5px var(--acc); color: var(--acc); }

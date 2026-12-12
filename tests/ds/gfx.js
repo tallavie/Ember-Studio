@@ -178,7 +178,7 @@ for (const f of process.argv.slice(2)) {
     const t2 = DSGfx.iconPals(g), newIcon = DSGfx.icon(g, 4);
     check(t2.pals[4] === 2 && newIcon !== oldIcon && same(newIcon.px, oldIcon.px) && !same(newIcon.pal, oldIcon.pal), 'an edited icon palette table (Charmander on palette 2) is read again');
     img.arm9Code = () => a9.u8; DSGfx.iconPals(g); delete img.arm9Code;
-    check(DSGfx.iconPals(g).pals[4] === 0 && DSGfx.arm9(img) === a9, 'without img.arm9Code the ROM\'s own code is read again');
+    check(DSGfx.iconPals(g).pals[4] === 0 && DSGfx.arm9(img).u8 === a9.u8, 'back on the ROM\'s own code, its table is read again');
   }
 
   // ---- trainer classes: as many pictures as class names

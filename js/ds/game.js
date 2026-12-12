@@ -14,12 +14,12 @@ const DSGame = (() => {
     key: 'pt', name: 'Pokémon Platinum', enc: 'pt',
     files: { personal: 'poketool/personal/pl_personal.narc', moves: 'poketool/waza/pl_waza_tbl.narc', learn: 'poketool/personal/wotbl.narc',
       evo: 'poketool/personal/evo.narc', trdata: 'poketool/trainer/trdata.narc', trpoke: 'poketool/trainer/trpoke.narc',
-      enc: 'fielddata/encountdata/pl_enc_data.narc', msg: 'msgdata/pl_msg.narc' },
+      enc: 'fielddata/encountdata/pl_enc_data.narc', msg: 'msgdata/pl_msg.narc', items: 'itemtool/itemdata/pl_item_data.narc' },
     banks: { species: 412, moves: 647, items: 392, abilities: 610, types: 624, trClasses: 619, trNames: 618 },
   };
   const HGSS = {
     enc: 'hgss',
-    files: { personal: 'a/0/0/2', moves: 'a/0/1/1', learn: 'a/0/3/3', evo: 'a/0/3/4', trdata: 'a/0/5/5', trpoke: 'a/0/5/6', msg: 'a/0/2/7' },
+    files: { personal: 'a/0/0/2', moves: 'a/0/1/1', learn: 'a/0/3/3', evo: 'a/0/3/4', trdata: 'a/0/5/5', trpoke: 'a/0/5/6', msg: 'a/0/2/7', items: 'a/0/1/7' },
     banks: { species: 237, moves: 750, items: 222, abilities: 720, types: 735, trClasses: 730, trNames: 729 },
   };
   // HeartGold and SoulSilver carry both wild tables; each game reads its own (checked: Growlithe vs Vulpix, tests/ds/game.js)
@@ -218,6 +218,17 @@ const DSGame = (() => {
       this.t.enc.edit(i, a => { if (at[1] === 4) w32(a, at[0], v); else if (at[1] === 2) w16(a, at[0], v); else a[at[0]] = v; });
     }
 
+    // ---------- the game code (arm9) ----------
+    // the arm9 unpacked, as the game runs it (read only: change it with editArm9). HeartGold and SoulSilver keep it
+    // packed; build() packs it again to exactly its old size (js/ds/blz.js). Changing it there stays off until the
+    // games are tested in melonDS with it (DSGame.packedCode)
+    arm9() { return this.img.arm9Code(); }
+    get arm9Writable() { return !this.img.codePacked || DSGame.packedCode; }
+    editArm9(fn) {
+      if (!this.arm9Writable) throw new Error('HeartGold and SoulSilver keep this in their packed game code: changing it is not switched on yet (not tested in the game)');
+      const c = this.img.arm9Code().slice(); fn(c); this.img.setArm9Code(c);
+    }
+
     // ---------- undo ----------
     // one step: whatever fn changed, as one Undo; meta (the place it was made in, for History) is kept with it
     change(label, fn, meta) {
@@ -318,7 +329,7 @@ const DSGame = (() => {
     return g;
   }
 
-  return { detect, EVO, EVS, PERSONAL, MOVE, unpack, pack, Game };
+  return { detect, EVO, EVS, PERSONAL, MOVE, unpack, pack, Game, packedCode: false };
 })();
 
 if (typeof module !== 'undefined') module.exports = DSGame;

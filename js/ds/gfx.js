@@ -405,7 +405,9 @@ const DSGfx = (() => {
   }
   // a frame -> { w, h, rgba (Uint32Array, 0xAABBGGRR, 0 = see-through), id, member, frame, frames, perDir, shiny } or null.
   // o: dir 0 up, 1 down (the default), 2 left, 3 right; frame within the direction (wraps); raw: a frame by its place
-  // in the whole file instead; shiny: the second palette, when there is one
+  // in the whole file instead; shiny: the second palette, when there is one.
+  // The palette: the one named after the texture ("<texture>_pl", as the berry trees and the town signs and walls have
+  // them: e.g. Platinum 203's wall uses t5_o01_c_pl, not the first palette), else the first (the second when shiny)
   function overworld(g, id, o = {}) {
     const x = g && owFile(g, id); if (!x) return null;
     const n = x.order.length, dir = (o.dir == null ? 1 : o.dir | 0) & 3;
@@ -414,7 +416,8 @@ const DSGfx = (() => {
     if (x.pics.has(key)) return x.pics.get(key);
     let pic = null;
     try {
-      const d = nitro().decode(x.T, x.order[k], x.T.pal.length ? pi : null);
+      const tn = x.T.tex[x.order[k]] && x.T.tex[x.order[k]].name, own = tn && x.T.palBy && x.T.palBy.has(tn + '_pl') ? tn + '_pl' : null;
+      const d = nitro().decode(x.T, x.order[k], own != null && !pi ? own : x.T.pal.length ? pi : null);
       if (d) pic = { w: d.w, h: d.h, rgba: d.px, id, member: x.member, frame: k, frames: n, perDir: x.per, shiny: pi === 1 };
     } catch (err) { warn('overworld file ' + x.member + ': ' + err.message); }
     x.pics.set(key, pic);

@@ -154,3 +154,13 @@ body.fr-with-side .mp-this { inset-inline-end: calc(var(--side-room) + 16px); }
 .mp-evq { color: var(--ink2); font-size: 12.5px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .mp-addrow { margin-top: 4px; }
 .mp-addrow small { color: var(--ink3); margin-inline-start: 6px; font-size: 11px; }
+
+/* ds-trainers' small trainer card in the editor's narrow inspector: it fits the column (the line before the battle
+   ends in "…" instead of making the inspector scroll sideways) */
+.wb-insp .ds-trm { min-width: 0; max-width: 100%; box-sizing: border-box; }
+.wb-insp .ds-trm-tx { flex: 1 1 auto; min-width: 0; }
+.wb-insp .ds-trm-say { max-width: 100%; }
+/* a narrow inspector: two numbers in a row (Walks within, Tile) and the Zoom stops shrink instead of overflowing */
+.mp-row input[type=number] { min-width: 44px; flex: 0 1 74px; }
+.mp-row > span:first-child { flex: 0 1 104px; min-width: 72px; }
+.mp-row .mp-seg { min-width: min-content; }

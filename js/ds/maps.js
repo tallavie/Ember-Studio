@@ -125,8 +125,17 @@ const DSMapsUI = (() => {
   const hiddenOf = (m, e) => { try { return typeof DSMapItems !== 'undefined' ? DSMapItems.hidden(m, e) : null; } catch (x) { return null; } };
   const itName = (m, i, n) => (m.g.itemNames[i] || '#' + i) + (n > 1 ? ' ×' + n : '');
   const itIcon = (m, i) => { try { return typeof DSItems !== 'undefined' && DSItems.iconCanvas ? DSItems.iconCanvas(m.g, i) : null; } catch (x) { return null; } };
+  // a trainer person's class and name ("Youngster Tristan"), as js/ds/trainers.js shows them, or ''
+  const trName = (m, id) => {
+    try { const g = m.g, X = typeof DSTrainers !== 'undefined' ? DSTrainers : null, sh = s => X ? X.shown(s) : (s || '');
+      return (sh(g.trClasses[g.trainer(id).cls]) + ' ' + sh(g.trainerName(id))).trim(); } catch (x) { return ''; }
+  };
   const evName = (m, k, e) => {
-    if (k === 'obj') { const b = ballOf(m, e); return b ? T('Item ball') + ': ' + itName(m, b.item, b.qty) : (DSMapSprites[m.kind][e.gfx] || 'Sprite ' + e.gfx); }
+    if (k === 'obj') {
+      const b = ballOf(m, e); if (b) return T('Item ball') + ': ' + itName(m, b.item, b.qty);
+      const t = trainerOf(m, e), tn = t && trName(m, t); if (tn) return T('Trainer') + ': ' + tn;
+      return DSMapSprites[m.kind][e.gfx] || 'Sprite ' + e.gfx;
+    }
     if (k === 'bg' && e.type === 2) { const x = hiddenOf(m, e); if (x) return T('Hidden item') + ': ' + itName(m, x.item, x.qty); }
     return k === 'warp' ? '→ ' + (m.header(e.header) ? label(m, e.header) : '#' + e.header)
       : k === 'bg' ? (DSMaps.BGTYPE[e.type] || 'Type ' + e.type) + ' · script ' + e.script : 'Script ' + e.script + ' · ' + e.w + '×' + e.l;
@@ -1287,7 +1296,8 @@ const DSMapsUI = (() => {
   function evHead(m, k, e) {
     const kind = evKind(m, k, e), it = k === 'obj' ? ballOf(m, e) : k === 'bg' ? hiddenOf(m, e) : null;
     const pic = k === 'obj' ? owThumb(m, e.gfx, e.dir, 'head') : it ? itIcon(m, it.item) : null;
-    const name = it ? itName(m, it.item, it.qty) : k === 'obj' ? (DSMapSprites[m.kind][e.gfx] || 'Sprite ' + e.gfx)
+    const tr = k === 'obj' && !it ? trainerOf(m, e) : 0, tn = tr ? trName(m, tr) : '';
+    const name = it ? itName(m, it.item, it.qty) : tn ? tn : k === 'obj' ? (DSMapSprites[m.kind][e.gfx] || 'Sprite ' + e.gfx)
       : k === 'warp' ? '→ ' + (m.header(e.header) ? label(m, e.header) : '#' + e.header)
       : k === 'bg' ? T(DSMaps.BGTYPE[e.type] || 'Sign') + ' · ' + Tf('script {n}', { n: e.script }) : Tf('{w} × {l} tiles · script {n}', { w: e.w, l: e.l, n: e.script });
     let say = ''; if (!it && (k === 'obj' || k === 'bg')) { try { say = (m.says(S.sel, e.script) || '').replace(/\\[rnf]|[\r\n\f]+/g, ' ').replace(/\s+/g, ' ').trim(); } catch (x) { say = ''; } }

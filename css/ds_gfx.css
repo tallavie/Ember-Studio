@@ -56,3 +56,6 @@ canvas.ds-mark.none { display: none; }
 /* the Pokédex card: height and weight as the game prints them, metric under them */
 .bd-dexv { display: flex; flex-direction: column; gap: 1px; padding: 4px 5px; font-variant-numeric: tabular-nums; }
 .bd-dexv small { color: var(--ink3); font-size: 11px; }
+/* the Family board's pill: Starters & gift Pokémon, Legendaries in the world, each with the game's menu icon (as 0.7) */
+.fr-pill.ctx > button.ds-place { gap: 4px; padding: 0 9px 0 4px; }
+.fr-pill.ctx > button.ds-place canvas { width: 24px; height: 24px; margin: -4px 0; flex: none; }

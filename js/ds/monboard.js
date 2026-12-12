@@ -295,7 +295,7 @@ const DSMonBoard = (() => {
     if (!ids.includes(sp)) sp = ids[0];
     DS.sel.pokemon = sp;
     Board.closeMenu();
-    DSFrame.context([...viewSeg(), DataTable.dv(), finder()]);
+    DSFrame.context([...viewSeg(), DataTable.dv(), finder(), ...M().placeButtons()]);
     const host = h('div', { class: 'bd-host' }); root.append(host);
     B = P.open(host, g.name + ':' + sp);
     const nd = node(sp); B.put(nd, 0, 0);

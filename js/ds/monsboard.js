@@ -264,6 +264,20 @@ const DSMonsBoard = (() => {
     Board.menu(anchor, items.length ? items : [{ label: 'None found in the scripts', go: () => {} }], { find: items.length > 12 });
   }
 
+  // the two places on the Family board's pill (0.7's placeButtons): each opens its list; the picture is the game's own
+  // menu icon (the first starter; the legendary on the box: Giratina, Ho-Oh, Lugia)
+  const MASCOT = { pt: 487, hg: 250, ss: 249 };
+  function placeButtons() {
+    const D = gifts(), g = G(); if (!D || !g) return [];
+    let first = 0;
+    try { const s = D.scan(g).gifts.find(e => e.kind === 'starter'); first = s ? s.species : 0; } catch (e) { console.error(e); }
+    const b = (which, sp, tip) => {
+      const el = h('button', { class: 'ds-place', title: T(tip) }, sp ? DSGfx.iconCanvas(sp, 24) : '', T(HL[which]));
+      el.onclick = () => places(el, which); return el;
+    };
+    return [DataTable.dv(), b('gifts', first, 'Who gives which Pokémon, and where'), b('legends', MASCOT[g.key] || 0, 'Where they stand and at what level')];
+  }
+
   // draw all the Pokémon in root. n: { go(sp), steps(on), viewSeg() }
   function render(root, n) {
     const g = G();
@@ -306,6 +320,6 @@ const DSMonsBoard = (() => {
     return true;
   }
   // used by the family board too: the evolution arrows' words, the families, who evolves into a Pokémon
-  return { render, families, fly, short, qual, evoText, LEVEL, preEvo: sp => { const g = G(); if (!pre || preG !== g || preKey !== stateKey(g)) families(); return pre.get(sp) || 0; },
+  return { render, families, fly, short, qual, evoText, LEVEL, places, placeButtons, preEvo: sp => { const g = G(); if (!pre || preG !== g || preKey !== stateKey(g)) families(); return pre.get(sp) || 0; },
     get on() { return !!(flow && flow.isConnected); }, get board() { return B; } };
 })();

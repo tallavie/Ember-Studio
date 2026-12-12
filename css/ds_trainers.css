@@ -43,7 +43,7 @@
 /* the person on the map (Where they battle): the overworld sprite, when there is one, and its name */
 .ds-tr-ow { margin-top: 6px; }
 .ds-tr-owv { display: inline-flex; align-items: center; gap: 6px; }
-.ds-tr-owv canvas { width: 32px; height: 32px; image-rendering: pixelated; }
+.ds-tr-owv canvas { width: auto; height: auto; max-width: 64px; max-height: 64px; image-rendering: pixelated; }   /* game size: 32, or 64 for the big ones */
 button.bd-chip.ds-tr-at { cursor: pointer; }
 /* difficulty along the story (All trainers): 0.7's curve as the first band */
 .ds-curve-ab .ds-curve { display: block; margin: 6px 0 4px; border-radius: 10px; background: var(--well, #15171A); }

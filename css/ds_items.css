@@ -98,3 +98,4 @@
 
 /* All items (js/ds/itemsboard.js): the game's icons are 32 × 32, shown at their own size (0.7 draws its 24 × 24 at 36) */
 .ds-its .bd-itt canvas, .ds-its .bd-itt .it-ic { width: 32px !important; height: 32px; }
+.ds-its .ds-tgcol { display: flex; flex-direction: column; gap: 20px; }

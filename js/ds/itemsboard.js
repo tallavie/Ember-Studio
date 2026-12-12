@@ -71,10 +71,15 @@ const DSItemsBoard = (() => {
     if (odd.length) bands.push({ name: 'No pocket', list: odd });
     for (const b of bands) {
       const gs = b.name === 'Items' ? GROUPS.map(([k, l]) => ({ k, l, list: b.list.filter(x => x.kind === k) })).filter(gr => gr.list.length) : [{ k: '', l: '', list: b.list }];
+      const grp = gr => h('div', { class: 'bd-tg', 'data-kind': gr.k },
+        gr.l ? h('div', { class: 'bd-tgh' }, T(gr.l), txt(' · ' + gr.list.length)) : '',
+        h('div', { class: 'bd-tgf', style: gs.length > 1 ? { maxWidth: Math.min(gr.list.length, 10) * 46 - 4 + 'px' } : {} }, ...gr.list.map(tile)));
+      // three groups or more: the smaller ones stacked in one column (in their order) beside the biggest (the held
+      // items), so the band has no hole beside a tall group
+      let parts = gs.map(grp);
+      if (gs.length > 2) { const big = gs.reduce((a, x) => x.list.length > a.list.length ? x : a); parts = [h('div', { class: 'ds-tgcol' }, ...gs.filter(x => x !== big).map(grp)), grp(big)]; }
       box.append(h('div', { class: 'bd-ab', 'data-pocket': b.name }, h('div', { class: 'bd-abh' }, h('b', {}, T(b.name)), h('span', {}, txt(many(b.list.length, '1 item', '{n} items')))),
-        h('div', { class: 'bd-abf' }, ...gs.map(gr => h('div', { class: 'bd-tg', 'data-kind': gr.k },
-          gr.l ? h('div', { class: 'bd-tgh' }, T(gr.l), txt(' · ' + gr.list.length)) : '',
-          h('div', { class: 'bd-tgf', style: gs.length > 1 ? { maxWidth: Math.min(gr.list.length, 10) * 46 - 4 + 'px' } : {} }, ...gr.list.map(tile)))))));
+        h('div', { class: 'bd-abf' }, ...parts)));
     }
     box.append(call = h('div', { class: 'bd-acall bd-tcall bd-icall', hidden: true }));
     return box;

@@ -191,8 +191,166 @@ const DSMonPix = (() => {
     return B;
   }
 
+  // ---------- a sprite on the maps (people, and HGSS's following Pokémon): a workbench of its own ----------
+  // Its frames stacked, a picture a direction (the frames the game shows first there; a frame it shows again elsewhere
+  // is drawn once), else one "Frames" picture; a picture holds frames of one palette. The colours are this sprite
+  // file's own (every person drawn from the file changes); a palette of 8 keeps its 8.
+  const DIRS = ['Facing up', 'Facing down', 'Facing left', 'Facing right'];
+  function spritePictures(id) {
+    const g = G(), r = DSGfx.owRaw(g, id); if (!r) return [];
+    const groups = [];
+    const put = (label, list) => { const by = new Map(); for (const z of list) { if (!by.has(z.pal)) by.set(z.pal, []); by.get(z.pal).push(z); } for (const [pal, fr] of by) groups.push({ label: by.size > 1 ? label + ' · ' + (groups.length + 1) : label, pal, offs: fr.map(z => z.off) }); };
+    const uniq = r.frames.filter(z => z.first);
+    if (r.per && uniq.filter(z => z.dir >= 0).length > 1) {
+      for (let d = 0; d < 4; d++) { const l = uniq.filter(z => z.dir === d); if (l.length) put(DIRS[d], l); }
+      const more = uniq.filter(z => z.dir < 0);
+      for (let i = 0; i < more.length; i += 4) put(more.length > 4 ? 'More frames ' + (i / 4 + 1) : 'More frames', more.slice(i, i + 4));
+    } else put('Frames', uniq);
+    const out = [];
+    for (const shiny of r.shiny >= 0 ? [false, true] : [false]) groups.forEach((gr, i) => {
+      const palOff = shiny ? r.shiny : gr.pal;
+      out.push({ k: 'g' + i + (shiny ? 'S' : ''), kind: 'g' + i, set: r.shiny >= 0 ? (shiny ? 'shiny' : 'normal') : 'p' + gr.pal,
+        label: shiny ? 'Shiny · ' + gr.label : gr.label, offs: gr.offs, palOff, n: r.pals.has(palOff) ? r.pals.get(palOff).n : 16, ground: false,
+        read: () => {
+          if (G() !== g) return null;
+          const z = DSGfx.owRaw(g, id); if (!z || !z.pals.has(palOff)) return null;
+          const px = new Uint8Array(z.w * z.h * gr.offs.length);
+          gr.offs.forEach((o, j) => px.set(DSGfx.owDots(g, id, o), j * z.w * z.h));
+          return { px, pal: z.pals.get(palOff).colours.slice(), w: z.w, h: z.h * gr.offs.length };
+        },
+        write: (px, pal) => {
+          if (G() !== g) throw new Error('Another game is open now: this picture was not written');
+          const z = DSGfx.owRaw(g, id), n = z.w * z.h;
+          DSGfx.owWrite(g, id, gr.offs.map((o, j) => [o, px.slice(j * n, (j + 1) * n)]), [palOff, pal]);
+        } });
+    });
+    return out;
+  }
+  // a palette of n < 16 colours: the swatches past n cannot be picked (the game reads other colours there)
+  function lockShort(n) {
+    const idn = 'ds-pb-short-' + n; if (document.getElementById(idn)) return;
+    document.head.appendChild(h('style', { id: idn }, `.ds-pb-short[style*="--n: ${n}"] .sw:nth-child(n+${n + 1}) { opacity: .22; pointer-events: none; }`));
+  }
+  function spriteCard(id, p, ed) {
+    const g = G(), r = DSGfx.owRaw(g, id), n = r ? r.pals.get(p.palOff).n : 16;
+    if (n < 16) { ed.parts.swatches.classList.add('ds-pb-short'); ed.parts.swatches.style.setProperty('--n', n); lockShort(n); }
+    if (n < 16) ed.parts.swatches.addEventListener('dblclick', e => {
+      const sw = e.target.closest && e.target.closest('.sw'), i = sw ? [...ed.parts.swatches.children].indexOf(sw) : -1;
+      if (i >= n) { e.stopPropagation(); toast(Tf('This sprite has {n} colours: the others are not in the game', { n })); }
+    }, true);
+    const k = p.offs.length, w = r ? r.w : 32, hh = r ? r.h : 32, S = w > 32 ? 1 : 2;
+    const cv = h('canvas', { class: 'pixel ds-pb-walk', width: w, height: hh, style: { width: w * S * 2 + 'px', height: hh * S * 2 + 'px' } });
+    let f = 0;
+    const draw = () => cv.getContext('2d').putImageData(Gfx.toImageData(ed.px.subarray(f * w * hh, (f + 1) * w * hh), w, hh, ed.pal, true), 0, 0);
+    draw(); ed.onChange(draw);
+    const tick = setInterval(() => { if (!cv.isConnected) { clearInterval(tick); return; } f = (f + 1) % k; draw(); }, 260);
+    const ids = r ? r.ids : [id];
+    return Workbench.card('On the map', k > 1 ? Tf('its {n} frames in turn', { n: k }) : T('as the game draws it'), h('div', { class: 'ds-pb-battle' }, cv),
+      h('div', { class: 'wb-hint' }, ids.length > 1 ? Tf('Sprites {ids} are drawn from this file: all of them change.', { ids: ids.join(', ') }) : Tf('Sprite {id}. Every person with it on the maps changes.', { id })),
+      n < 16 ? h('div', { class: 'wb-hint' }, Tf('This palette has {n} colours in the game.', { n })) : '');
+  }
+  async function importSprite(p, file, label) {
+    try {
+      const d = p.read(); if (!d) return false;
+      const k = p.offs.length, fw = d.w, fh = d.h / k, use = d.pal.slice(0, p.n || 16);
+      const every = one => { const all = new Uint8Array(d.w * d.h); for (let j = 0; j < k; j++) all.set(one, j * fw * fh); return all; };
+      let px = null;
+      try {
+        const cv = await ImgTools.load(file);
+        if (cv.width === fw && cv.height === d.h) px = ImgTools.quantize(ImgTools.data(cv), use, 1);              // all the frames, dot for dot
+        else if (cv.width === fw && cv.height === fh) px = every(ImgTools.quantize(ImgTools.data(cv), use, 1));   // one frame, dot for dot
+      } catch (e) { /* the import window says what is wrong */ }
+      if (!px) {
+        const res = await PixelImport.open(file, { w: fw, h: fh, pal: use, transparent: true, allowNew: false, ground: true });
+        if (!res) return false;
+        px = every(res.px);
+      }
+      History.step(label + ' · ' + T('Import PNG'), () => p.write(px, d.pal));
+      toast(T('Imported, in the sprite\'s own colours'));
+      return true;
+    } catch (x) { toast(x.message, 'err'); return false; }
+  }
+  function openSprite(id, o = {}) {
+    const g = G(); if (!g || typeof PixelBench === 'undefined') return null;
+    let pics; try { pics = spritePictures(id); } catch (e) { console.error(e); pics = []; }
+    if (!pics.length) { toast(T('This sprite cannot be changed here (not 16 colours, or not found).'), 'err'); return null; }
+    watch(g);
+    const info = DSGfx.overworldInfo(g, id), nm = o.name || 'Sprite ' + id + (info && info.name ? ' (' + info.name + ')' : '');
+    const label = p => (o.area || 'Sprites') + ' · ' + nm + ': ' + T(p.label);
+    const shiny = pics.some(p => p.set === 'shiny');
+    B = PixelBench.open({
+      back: o.back || 'Back', file: 'sprite_' + id, thing: { name: nm, pic: DSGfx.owCanvas(id, { size: 24 }) },
+      pictures: pics, cur: pics.some(p => p.k === o.k) ? o.k : pics[0].k, label,
+      sets: shiny ? [['normal', 'Normal'], ['shiny', 'Shiny']] : undefined,
+      notes: [['First colour', 'see-through in the game'], ['These colours', 'this sprite\'s own']],
+      importNote: 'One frame: it becomes every frame of this picture. A picture of all the frames one over the other (what Export PNG gives) comes back as it is. In the sprite\'s colours.',
+      stripNote: 'Each picture is the frames of one direction, one over the other; a frame the game shows in two places is drawn where it first comes',
+      importPNG: async q => { const f = await ImgTools.pick(); return f ? importSprite(q, f, label(q)) : false; },
+      side: (q, ed) => [spriteCard(id, q, ed)],
+      onClose: () => { B = null; if (o.onClose) o.onClose(); else DS.show(DS.tab); },
+    });
+    return B;
+  }
+
+  // ---------- a trainer class's picture: the battle frames (and the lists' picture where it is a pose of its own) ----------
+  function trainerPictures(cls) {
+    const g = G(), r = DSGfx.trainerRaw(g, cls); if (!r) return [];
+    const n = r.frames.length, out = [];
+    const pic = (k, label, o) => ({ k, kind: k, set: 'normal', label, ground: true,
+      read: () => { if (G() !== g) return null; const z = DSGfx.trainerRaw(g, cls); return z && { px: (o.scan ? z.scan : z.frames[o.frame]).slice(), pal: z.pal.slice(), w: 80, h: 80 }; },
+      write: (px, pal) => { if (G() !== g) throw new Error('Another game is open now: this picture was not written'); DSGfx.trainerWrite(g, cls, o, px, pal); } });
+    for (let k = 0; k < n; k++) out.push(pic('f' + k, n > 1 ? 'Frame ' + (k + 1) : 'In battle', { frame: k }));
+    if (!r.linked) out.push(pic('scan', 'In the lists', { scan: true }));
+    out.forEach(q => { q.battle = r.battle; q.linked = r.linked; });
+    return out;
+  }
+  function trainerCard(cls, p, ed) {
+    const g = G(), r = DSGfx.trainerRaw(g, cls);
+    const cv = h('canvas', { class: 'pixel ds-pb-walk', width: 80, height: 80, style: { width: '160px', height: '160px' } });
+    const draw = () => cv.getContext('2d').putImageData(Gfx.toImageData(ed.px, 80, 80, ed.pal, true), 0, 0);
+    draw(); ed.onChange(draw);
+    const note = !r ? '' : !r.battle ? 'The picture the lists show. This class builds its battle picture from parts laid over each other in two palettes: the battle picture is not changed here.'
+      : p.k === 'scan' ? 'The picture the lists show. In this class it is a picture of its own: a change in the battle frames does not reach it.'
+      : r.linked && p.k === 'f0' ? 'The lists show this picture too: a change here is in both.'
+      : !r.linked && p.k === 'f0' ? 'In battle only: the lists keep a picture of their own (the last picture).'
+      : 'A frame of the battle animation.';
+    return Workbench.card('In battle', T('as it stands there'), h('div', { class: 'ds-pb-battle' }, cv), h('div', { class: 'wb-hint' }, T(note)),
+      h('div', { class: 'wb-hint' }, T('Every trainer of this class changes.')));
+  }
+  async function importTrainer(p, file, label) {
+    try {
+      const d = p.read(); if (!d) return false;
+      let px = null;
+      try { const cv = await ImgTools.load(file); if (cv.width === 80 && cv.height === 80) px = ImgTools.quantize(ImgTools.data(cv), d.pal, 1); } catch (e) { /* the import window says what is wrong */ }
+      if (!px) { const res = await PixelImport.open(file, { w: 80, h: 80, pal: d.pal, transparent: true, allowNew: false, ground: true }); if (!res) return false; px = res.px; }
+      History.step(label + ' · ' + T('Import PNG'), () => p.write(px, d.pal));
+      toast(T('Imported, in the picture\'s own colours'));
+      return true;
+    } catch (x) { toast(x.message, 'err'); return false; }
+  }
+  // openTrainer(cls, { name, back, onClose, k }): History steps are "Trainers · <class>: picture"
+  function openTrainer(cls, o = {}) {
+    const g = G(); if (!g || typeof PixelBench === 'undefined') return null;
+    let pics; try { pics = trainerPictures(cls); } catch (e) { console.error(e); pics = []; }
+    if (!pics.length) { toast(T('This picture was not found in the game.'), 'err'); return null; }
+    watch(g);
+    const nm = o.name || ((g.trClasses && g.trClasses[cls]) || '').replace(/\\x01E0\\x01E1/g, 'PKMN') || 'Class ' + cls;
+    const label = p => 'Trainers · ' + nm + ': ' + T('picture') + (pics.length > 1 ? ' · ' + T(p.label) : '');
+    B = PixelBench.open({
+      back: o.back || 'Trainers', file: 'trainer_' + cls, thing: { name: nm, pic: DSGfx.trainerCanvas(cls, 24) },
+      pictures: pics, cur: pics.some(p => p.k === o.k) ? o.k : pics[0].k, label,
+      notes: [['First colour', 'see-through in the game'], ['These colours', 'the class\'s own: every frame shares them']].concat(g.key === 'pt' ? [['Top left', 'in the lists picture its first four dots stay see-through']] : []),
+      importNote: '80 × 80, see-through around it, in the picture\'s colours (double-click a colour to change it).',
+      stripNote: pics.length > 1 ? 'The frames the battle plays, then the lists\' picture where it is a pose of its own' : 'The trainer as the battle and the lists show it',
+      importPNG: async q => { const f = await ImgTools.pick(); return f ? importTrainer(q, f, label(q)) : false; },
+      side: (q, ed) => [trainerCard(cls, q, ed)],
+      onClose: () => { B = null; if (o.onClose) o.onClose(); else DS.show(DS.tab); },
+    });
+    return B;
+  }
+
   // another screen (a top-bar tab): the workbench goes quietly, as 0.7's App.show closes it
   function close() { if (B && B.ed && B.ed.el && B.ed.el.isConnected) Workbench.close(true); B = null; }
 
-  return { open, openIcon, close, pictures, stack, side, get on() { return !!(B && B.ed && B.ed.el && B.ed.el.isConnected); } };
+  return { open, openIcon, openSprite, openTrainer, close, pictures, stack, side, get on() { return !!(B && B.ed && B.ed.el && B.ed.el.isConnected); } };
 })();

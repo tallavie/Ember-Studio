@@ -247,9 +247,11 @@ const DSMonBoard = (() => {
     const g = G(), pix = typeof DSMonPix !== 'undefined';
     const cell = (c, label, o) => {
       const k = o && pix ? (o.back ? 'back' : 'front') + (o.shiny ? 'S' : '') : null;
-      const ic = !o && pix && label === 'Menu icon';
-      return h('button', { class: 'bd-pic', type: 'button', 'data-pic': k || (ic ? 'icon' : ''), title: T(k || ic ? 'Draw on it in the workbench' : 'In the Editor: every picture, its animation, Save as PNG'),
-        onclick: () => { if (k) { DSMonPix.open(sp, k); return; } if (ic) { DSMonPix.openIcon(sp); return; } if (o) Object.assign(DSGfx.view, o); goMode('editor'); } }, h('span', { class: 'bx' }, c || ''), h('span', {}, T(label)));
+      const ic = !o && pix && label === 'Menu icon', fo = !o && pix && label === 'Following' && fid != null;
+      return h('button', { class: 'bd-pic', type: 'button', 'data-pic': k || (ic ? 'icon' : fo ? 'follow' : ''), title: T(k || ic || fo ? 'Draw on it in the workbench' : 'In the Editor: every picture, its animation, Save as PNG'),
+        onclick: () => { if (k) { DSMonPix.open(sp, k); return; } if (ic) { DSMonPix.openIcon(sp); return; }
+          if (fo) { DSMonPix.openSprite(fid, { back: 'Pokémon', area: 'Pokémon', name: (g.species[sp] || '#' + sp) + ' (following)', onClose: () => DS.show('pokemon') }); return; }
+          if (o) Object.assign(DSGfx.view, o); goMode('editor'); } }, h('span', { class: 'bx' }, c || ''), h('span', {}, T(label)));
     };
     // six pictures (with the follower) in the width of 0.7's five: smaller cells
     let fid = null; try { fid = g.key !== 'pt' ? DSGfx.followerId(g, sp) : null; } catch (e) { console.error(e); }

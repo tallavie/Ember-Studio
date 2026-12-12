@@ -392,6 +392,92 @@ const DSGfx = (() => {
     const e = narc(g.img, P.trainers); if (!e || !e.files || cls * 5 + 4 >= e.files.length) return null;
     return picture(g.img, P.trainers, cls * 5 + 4, cls * 5 + 1, { mode: P.scramble.trainers, frame: o.frame });
   }
+  // ---------- changing a trainer class's picture (the pixel workbench, js/ds/monpix.js) ----------
+  // File 0 holds the battle frames one after the other, not scrambled. A frame is laid out by the class's cells (file
+  // 2): for nearly every class six blocks (64 × 64, two 16 × 32 on its right, two 32 × 16 under it, 16 × 16 in the
+  // corner), 3200 bytes; a few are narrower. The layout is read from the first cell that has blocks. One class (102 in
+  // the three games) draws blocks over each other with a second palette: its battle frames are not changed here, its
+  // lists picture is. File 1 has the colours. File 4 is the picture the lists show (the left 80 × 80 of a scrambled
+  // 160 × 80): in most classes the same as battle frame 1, written with it then (linked).
+  const OBJ = [[[8, 8], [16, 16], [32, 32], [64, 64]], [[16, 8], [32, 8], [32, 16], [64, 32]], [[8, 16], [8, 32], [16, 32], [32, 64]]];
+  function trLayout(f2) {   // -> { blocks: [[x, y, w, h, byte]], size } or null
+    if (!f2 || f2.length < 32 || tag(f2, 0) !== 'RECN') return null;
+    const s = u16(f2, 12); if (tag(f2, s) !== 'KBEC') return null;
+    const nc = u16(f2, s + 8), es = u16(f2, s + 10) & 1 ? 16 : 8, off = s + 8 + u32(f2, s + 12), oam = off + nc * es;
+    for (let i = 0; i < nc; i++) {
+      const c = off + i * es, no = u16(f2, c), oo = u32(f2, c + 4); if (!no) continue;
+      const bl = [];
+      for (let k = 0; k < no; k++) {
+        const p = oam + oo + k * 6; if (p + 6 > f2.length) return null;
+        const a0 = u16(f2, p), a1 = u16(f2, p + 2), a2 = u16(f2, p + 4);
+        if (a0 & 0x2300 || a1 & 0x3000 || a2 >> 12) return null;          // 256 colours, turned, flipped or another palette
+        const sh = OBJ[a0 >> 14]; if (!sh) return null;
+        const [w, h] = sh[a1 >> 14]; let y = a0 & 255, x = a1 & 511; if (y >= 128) y -= 256; if (x >= 256) x -= 512;
+        bl.push([x, y, w, h, (a2 & 1023) * 64]);
+      }
+      const mx = Math.min(...bl.map(b => b[0])), my = Math.min(...bl.map(b => b[1]));
+      for (const b of bl) { b[0] -= mx; b[1] -= my; if (b[0] + b[2] > 80 || b[1] + b[3] > 80) return null; }
+      const cover = new Uint8Array(6400), bytes = new Uint8Array(bl.reduce((a, b) => Math.max(a, b[4] + b[2] * b[3] / 2), 0));
+      for (const [x, y, w, h, t] of bl) {
+        for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) if (cover[yy * 80 + xx]++) return null;   // blocks over each other
+        for (let b = t; b < t + w * h / 2; b++) if (bytes[b]++) return null;
+      }
+      return { blocks: bl, size: bytes.length };
+    }
+    return null;
+  }
+  function trTiles(L, cb) { for (const [bx, by, bw, bh, at] of L.blocks) { const tw = bw >> 3; for (let t = 0; t < tw * (bh >> 3); t++) cb(at + t * 32, bx + (t % tw) * 8, by + Math.floor(t / tw) * 8); } }
+  function trLay(L, data, at) {
+    const px = new Uint8Array(6400);
+    trTiles(L, (o, tx, ty) => { for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x += 2) { const b = data[at + o + y * 4 + (x >> 1)]; px[(ty + y) * 80 + tx + x] = b & 15; px[(ty + y) * 80 + tx + x + 1] = b >> 4; } });
+    return px;
+  }
+  function trUnlay(L, px, into, at) {
+    trTiles(L, (o, tx, ty) => { for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x += 2) into[at + o + y * 4 + (x >> 1)] = (px[(ty + y) * 80 + tx + x] & 15) | (px[(ty + y) * 80 + tx + x + 1] & 15) << 4; });
+  }
+  // trainerRaw(g, cls) -> { frames: [80 × 80 dots…], scan (the lists' picture), linked, pal (16 BGR555) } or null
+  function trainerRaw(g, cls) {
+    const P = GAMES[g.key]; if (!P || !(cls >= 0)) return null;
+    const e = narc(g.img, P.trainers); if (!e || !e.files || cls * 5 + 4 >= e.files.length) return null;
+    const f0 = e.files[cls * 5], f1 = e.files[cls * 5 + 1], f4 = e.files[cls * 5 + 4];
+    if (!f0 || !f0.length || !f1 || !f4 || !f4.length) return null;
+    const c4 = ncgr(f4); if (c4.bpp !== 4 || !c4.rows || c4.tw * 8 !== 160 || c4.th * 8 !== 80) return null;
+    const c0 = ncgr(f0), L = c0.bpp === 4 ? trLayout(e.files[cls * 5 + 2]) : null;
+    const n = L && c0.data.length % L.size === 0 ? c0.data.length / L.size : 0;
+    const frames = Array.from({ length: n }, (_, k) => trLay(L, c0.data, k * L.size));
+    const all = pixels(unscramble(c4.data, P.scramble.trainers), 160, 80, true), scan = new Uint8Array(6400);
+    for (let y = 0; y < 80; y++) scan.set(all.subarray(y * 160, y * 160 + 80), y * 80);
+    const colours = nclr(f1), pal = Array.from({ length: 16 }, (_, i) => colours[i] || 0);
+    return { frames, scan, linked: n > 0 && sameBytes(frames[0], scan), pal, mode: P.scramble.trainers, layout: L, battle: n > 0 };
+  }
+  // trainerWrite(g, cls, { frame: k } | { scan: true }, px (80 × 80), pal or null) -> changed? Battle frame 1 of a linked
+  // class writes the lists' picture too. Platinum's lists picture keeps its first four dots see-through (its key).
+  function trainerWrite(g, cls, o, px, pal) {
+    const P = GAMES[g.key], r = trainerRaw(g, cls); if (!r) throw new Error('This trainer picture was not found');
+    const e = narc(g.img, P.trainers), list = [];
+    const toScan = o.scan || (o.frame === 0 && r.linked);
+    if (o.scan == null && !(o.frame >= 0 && o.frame < r.frames.length)) throw new Error('No such frame');
+    if (toScan && r.mode === 'f') { px = px.slice(); px.fill(0, 0, 4); }
+    if (!o.scan) {
+      const f0 = e.files[cls * 5].slice(), c0 = ncgr(f0);
+      trUnlay(r.layout, px, c0.data, o.frame * r.layout.size);
+      if (!sameBytes(f0, e.files[cls * 5])) list.push([cls * 5, f0]);
+    }
+    if (toScan) {
+      const f4 = e.files[cls * 5 + 4].slice(), c4 = ncgr(f4), n = c4.data.length;
+      const plain = unscramble(c4.data, r.mode);
+      for (let y = 0; y < 80; y++) for (let x = 0; x < 80; x++) { const i = y * 160 + x, b = i >> 1; plain[b] = i & 1 ? (plain[b] & 15) | (px[y * 80 + x] & 15) << 4 : (plain[b] & 0xF0) | (px[y * 80 + x] & 15); }
+      c4.data.set(scramble(plain, r.mode === 'b' ? u16(c4.data, n - 2) : u16(c4.data, 0), r.mode));
+      if (!sameBytes(f4, e.files[cls * 5 + 4])) list.push([cls * 5 + 4, f4]);
+    }
+    if (pal) {
+      const f1 = e.files[cls * 5 + 1].slice(), s = u16(f1, 12), at = s + 8 + u32(f1, s + 20);
+      for (let i = 0; i < 16; i++) { const v = (pal[i] || 0) & 0x7FFF; f1[at + i * 2] = v & 255; f1[at + i * 2 + 1] = v >> 8; }
+      if (!sameBytes(f1, e.files[cls * 5 + 1])) list.push([cls * 5 + 1, f1]);
+    }
+    if (!list.length) return false;
+    patch(g.img, P.trainers, list); return true;
+  }
   function trainerCount(g) { const P = GAMES[g.key], e = P && narc(g.img, P.trainers); return e && e.files ? Math.floor(e.files.length / 5) : 0; }
 
   // ---------- the type and move-kind icons of the battle screen and the bag (32x16) ----------
@@ -462,7 +548,7 @@ const DSGfx = (() => {
     const O = GAMES[g.key] && GAMES[g.key].ow; if (!O) return null;
     const ov = overlay(g.img, O.ov), arc = narc(g.img, O.arc), st = S(g.img);
     if (!ov || !arc || !arc.files) return null;
-    if (st.owTab && st.owTab.ov === ov && st.owTab.arc === arc) return st.owTab.t;
+    if (st.owTab && st.owTab.ov === ov && st.owTab.n === arc.files.length) return st.owTab.t;   // a sprite drawn again keeps the archive's size: the table stands
     const b = ov.u8, n = arc.files.length, step = O.wide ? 8 : 6, first = O.first || 0;
     const read = p => {
       for (let k = 0; k < 24; k++) if (u16(b, p + k * step) !== first + k || (O.wide && u16(b, p + k * step + 2))) return null;
@@ -479,7 +565,7 @@ const DSGfx = (() => {
     if (O.at + 24 * step <= b.length) { const m = read(O.at); if (m) t = { map: m, at: O.at }; }
     for (let p = 0; !t && p + 24 * step <= b.length; p += O.wide ? 4 : 2) { const m = read(p); if (m) t = { map: m, at: p }; }
     if (!t) warn('the overworld sprite table was not found');
-    st.owTab = { ov, arc, t };
+    st.owTab = { ov, n: arc.files.length, t };
     return t;
   }
   const nitro = () => (typeof Nitro !== 'undefined' && Nitro) || null;
@@ -525,6 +611,60 @@ const DSGfx = (() => {
     } catch (err) { warn('overworld file ' + x.member + ': ' + err.message); }
     x.pics.set(key, pic);
     return pic;
+  }
+  // ---------- changing a sprite (the pixel workbench, js/ds/monpix.js) ----------
+  // owRaw(g, id) -> { member, ids (every sprite id drawn from this file), w, h, per, frames, pals, shiny } or null. Read
+  // fresh each time (the file changes under it). frames, in the game's order: { k, ti, off, dirs, pal (its palette's
+  // data offset), first (false: its dots are an earlier frame's, the game shows that one again) }. pals: Map(offset ->
+  // { colours: 16 BGR555, n: how many the file really has (8 in some) }). shiny: the second palette's offset (the
+  // followers), or -1. Only sprites of 16-colour textures with a see-through colour 0.
+  function owRaw(g, id) {
+    const Nx = nitro(), t = Nx && owTable(g); if (!t) return null;
+    const m = t.map.get(id); if (m == null) return null;
+    const e = narc(g.img, GAMES[g.key].ow.arc), f = e.files[m];
+    if (!f || f.length < 16 || tag(f, 0) !== 'BTX0') return null;
+    const T = Nx.btx(f); if (!T || !T.tex.length || !T.tex.every(x => x.fmt === 3 && x.c0) || !T.pal.length) return null;
+    const x = owFile(g, id); if (!x) return null;
+    const block = u16(f, T.t + 0x30) << 3, offs = [...new Set(T.pal.map(q => q.off))].sort((a, b) => a - b);
+    const pals = new Map();
+    for (const [i, o] of offs.entries()) {
+      const end = i + 1 < offs.length ? offs[i + 1] : block, n = Math.max(0, Math.min(16, (end - o) >> 1));
+      pals.set(o, { colours: Array.from({ length: 16 }, (_, c) => c < n ? u16(f, T.pdata + o + c * 2) : 0), n });
+    }
+    const own = T.tex.some(z => T.palBy.has(z.name + '_pl')), seen = new Set(), per = x.per;
+    const frames = x.order.map((ti, k) => {
+      const z = T.tex[ti], pl = T.palBy.has(z.name + '_pl') ? T.pal[T.palBy.get(z.name + '_pl')].off : T.pal[0].off;
+      const fr = { k, ti, off: z.off, pal: pl, first: !seen.has(z.off), dir: per && k < 4 * per ? Math.floor(k / per) : -1 };
+      seen.add(z.off); return fr;
+    });
+    const shiny = !own && T.pal.length > 1 && T.pal[1].off !== T.pal[0].off ? T.pal[1].off : -1;
+    const ids = [...t.map.entries()].filter(([, v]) => v === m).map(([k]) => k);
+    return { member: m, ids, w: T.tex[0].w, h: T.tex[0].h, per, frames, pals, shiny };
+  }
+  // the dots of one frame (by its data offset) -> w*h colour numbers
+  function owDots(g, id, off) {
+    const r = owRaw(g, id); if (!r) return null;
+    const f = narc(g.img, GAMES[g.key].ow.arc).files[r.member], T = nitro().btx(f), at = T.data + off, n = r.w * r.h, px = new Uint8Array(n);
+    for (let i = 0; i < n; i++) px[i] = (f[at + (i >> 1)] >> ((i & 1) * 4)) & 15;
+    return px;
+  }
+  // owWrite(g, id, dots: [[frame data offset, w*h numbers]...], pal: [offset, 16 colours] or null) -> changed?
+  // Only the colours the file has are written (a palette of 8 keeps its 8).
+  function owWrite(g, id, dots, pal) {
+    const r = owRaw(g, id); if (!r) throw new Error('This sprite cannot be changed here');
+    const e = narc(g.img, GAMES[g.key].ow.arc), f = e.files[r.member].slice(), T = nitro().btx(f), n = r.w * r.h;
+    const offs = new Set(r.frames.map(z => z.off));
+    for (const [off, px] of dots) {
+      if (!offs.has(off) || px.length !== n) throw new Error('Not a frame of this sprite');
+      const at = T.data + off;
+      for (let i = 0; i < n; i += 2) f[at + (i >> 1)] = (px[i] & 15) | (px[i + 1] & 15) << 4;
+    }
+    if (pal) {
+      const q = r.pals.get(pal[0]); if (!q) throw new Error('Not a palette of this sprite');
+      for (let c = 0; c < q.n; c++) { const v = (pal[1][c] || 0) & 0x7FFF; f[T.pdata + pal[0] + c * 2] = v & 255; f[T.pdata + pal[0] + c * 2 + 1] = v >> 8; }
+    }
+    if (sameBytes(f, e.files[r.member])) return false;
+    patch(g.img, GAMES[g.key].ow.arc, [[r.member, f]]); return true;
   }
   // about a sprite without its pictures -> { id, member, name, frames, perDir, palettes, w, h } or null
   function overworldInfo(g, id) {
@@ -695,7 +835,7 @@ const DSGfx = (() => {
   }
 
   return { GAMES, SPECIES, ICON0, FORM_ICONS, FORM_ICONS_HGSS, ncgr, nclr, rgba, unscramble, scramble, pixels, arm9, narc, mon, monRaw, monWrite, animation, animFrames, hasFemale, icon, iconNumber, iconPals, findIconPals, iconRaw, iconWrite, iconPalSet, trainer, trainerCount,
-    TYPE_MARKS, lz10, typeIcon, kindIcon, typeCanvas, kindCanvas, overlay, owTable, overworld, overworldInfo, overworldIds, followTables, followerId, followerHasFemale,
+    trainerRaw, trainerWrite, TYPE_MARKS, lz10, typeIcon, kindIcon, typeCanvas, kindCanvas, overlay, owTable, overworld, overworldInfo, overworldIds, owRaw, owDots, owWrite, followTables, followerId, followerHasFemale,
     toRGBA, canvas, player, monCanvas, iconCanvas, trainerCanvas, trainerPic, monIcon, monPic, overworldPic, owCanvas, savePNG, monHead, view };
 })();
 

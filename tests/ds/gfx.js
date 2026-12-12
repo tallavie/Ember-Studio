@@ -234,6 +234,82 @@ for (const f of process.argv.slice(2)) {
     check(DSGfx.monRaw(g, 255, { back: true, female: true }) && !DSGfx.monRaw(g, 255, { female: true }), 'Torchic: a female back, no female front');
     check(DSGfx.monRaw(g, 26, { female: true }) && !DSGfx.monRaw(g, 26, { back: true, female: true }), 'Raichu: a female front, no female back');
 
+    // ---------- writing an overworld sprite ----------
+    if (global.Nitro) {
+      const O = DSGfx.GAMES[g.key].ow, aid = img.id(O.arc), a0 = img.file(aid), ids = DSGfx.overworldIds(g);
+      let bad = 0, none = 0; const seenM = new Set();
+      for (const id of ids) {                            // every sprite file writes back as it was
+        const r = DSGfx.owRaw(g, id); if (!r) { none++; continue; } if (seenM.has(r.member)) continue; seenM.add(r.member);
+        const dots = r.frames.filter(z => z.first).map(z => [z.off, DSGfx.owDots(g, id, z.off)]);
+        if (DSGfx.owWrite(g, id, dots, [r.frames[0].pal, r.pals.get(r.frames[0].pal).colours]) !== false) bad++;
+      }
+      check(!bad && !img.overrides.size && none <= 2, `every sprite file writes back as it was (${seenM.size} files, ${bad} not, ${none} not 16 colours)`);
+      // a stroke: the frame reads back, its walking frame too, the archive is kept as runs, Undo
+      const hero = ids.find(id => { const r = DSGfx.owRaw(g, id); return r && r.per === 4 && r.w === 32; });
+      const r = DSGfx.owRaw(g, hero), fr = r.frames.find(z => z.dir === 1 && z.first), q = DSGfx.owDots(g, hero, fr.off).slice();
+      for (let x = 4; x < 28; x++) q[12 * 32 + x] = 1;
+      g.change('sprite stroke', () => DSGfx.owWrite(g, hero, [[fr.off, q]], null));
+      const st = g.undo[g.undo.length - 1], pic = DSGfx.overworld(g, hero, { dir: 1, frame: fr.k - r.per });
+      const kept = st && st.runs ? st.runs.reduce((a2, [, rs]) => a2 + rs.reduce((b, x) => b + x[1].length, 0), 0) : -1;
+      check(pic && pic.rgba[12 * 32 + 10] === DSGfx.overworld(g, hero, { dir: 1, frame: fr.k - r.per }).rgba[12 * 32 + 12] && DSGfx.owTable(g) && same(DSGfx.owDots(g, hero, fr.off), q), 'a sprite stroke reads back, the table still found');
+      check(st && st.runs && kept > 0 && kept < 100, `a sprite stroke keeps ${kept} bytes`);
+      g.back(); check(same(img.file(aid), a0) && !img.overrides.size, 'sprite stroke undone');
+      g.undo.length = 0; g.redo.length = 0;
+      // a palette of 8: a colour change writes 8 colours and nothing past them
+      const short = ids.find(id => { const z = DSGfx.owRaw(g, id); return z && [...z.pals.values()].some(p => p.n < 16); });
+      if (short != null) {
+        const z = DSGfx.owRaw(g, short), [po, pv] = [...z.pals.entries()].find(([, p]) => p.n < 16), cols = pv.colours.slice();
+        cols[3] = 0x1234; cols[12] = 0x4321;
+        const f0 = DSGfx.narc(img, O.arc).files[z.member].slice();
+        DSGfx.owWrite(g, short, [], [po, cols]);
+        const f1 = DSGfx.narc(img, O.arc).files[z.member]; let diff = 0; for (let i = 0; i < f0.length; i++) if (f0[i] !== f1[i]) diff++;
+        check(f0.length === f1.length && diff > 0 && diff <= 2 && DSGfx.owRaw(g, short).pals.get(po).colours[3] === 0x1234, `a palette of ${pv.n}: one colour changed ${diff} bytes, colour 12 not written`);
+        img.overrides.clear(); g.reload && g.reload();
+      } else console.log('  (no sprite with a short palette)');
+      // a frame the game shows in two directions: written once, both directions show it
+      const shared = ids.map(id => [id, DSGfx.owRaw(g, id)]).find(([, z]) => z && z.per && z.frames.some(f => !f.first && f.dir >= 0 && f.k % z.per === 0 && z.frames.some(e => e.first && e.off === f.off && e.dir >= 0 && e.dir !== f.dir)));
+      if (shared) {
+        const [sid, z] = shared, f = z.frames.find(f => !f.first && f.dir >= 0 && f.k % z.per === 0 && z.frames.some(e => e.first && e.off === f.off && e.dir !== f.dir));
+        const px = DSGfx.owDots(g, sid, f.off).slice(); for (let x = 0; x < z.w; x++) px[(z.h >> 1) * z.w + x] = 1;
+        DSGfx.owWrite(g, sid, [[f.off, px]], null);
+        const pic = DSGfx.overworld(g, sid, { dir: f.dir }), first = z.frames.find(e => e.first && e.off === f.off), row = (z.h >> 1) * z.w;
+        const band = pic && pic.rgba[row] !== 0 && [...pic.rgba.subarray(row, row + z.w)].every(v => v === pic.rgba[row]);
+        check(band && same(DSGfx.owDots(g, sid, f.off), px), `sprite ${sid}: a frame drawn under facing ${first.dir} is the one facing ${f.dir} shows first (written once, shown there)`);
+        img.overrides.clear(); g.reload && g.reload();
+      } else console.log('  (no sprite shows one frame in two directions)');
+    }
+
+    // ---------- writing a trainer class's picture ----------
+    {
+      const P = DSGfx.GAMES[g.key], tid = img.id(P.trainers), t0 = img.file(tid), n = DSGfx.trainerCount(g);
+      let bad = 0, none = 0, linked = 0, frames = 0; const noBattle = [];
+      for (let c = 0; c < n; c++) {                      // every class writes back as it was: each frame, the lists' picture, the colours
+        const r = DSGfx.trainerRaw(g, c); if (!r) { none++; continue; }
+        if (r.linked) linked++; frames += r.frames.length; if (!r.battle) noBattle.push(c);
+        r.frames.forEach((px, k) => { if (DSGfx.trainerWrite(g, c, { frame: k }, px, r.pal) !== false) bad++; });
+        if (DSGfx.trainerWrite(g, c, { scan: true }, r.scan, null) !== false) bad++;
+      }
+      check(!bad && !img.overrides.size && none <= 1, `every trainer picture writes back as it was (${n} classes, ${frames} frames, ${linked} linked, ${bad} not, ${none} unread)`);
+      check(noBattle.join() === '102', `the battle frames of every class but 102 are laid out from its cells (not: ${noBattle.join(', ') || 'none'})`);
+      if (g.key !== 'pt') { const z = DSGfx.trainerRaw(g, 21); check(z && z.layout.size === 2880 && z.linked, 'HGSS class 21 (narrow blocks, 2880 bytes a frame) is read as the lists show it'); }
+      const lc = [...Array(n).keys()].find(c => { const r = DSGfx.trainerRaw(g, c); return r && r.linked; });
+      const r = DSGfx.trainerRaw(g, lc), q = r.frames[0].slice(); for (let x = 2; x < 78; x++) q[40 * 80 + x] = 1;
+      const pal = r.pal.slice(); pal[1] = 0x1234;
+      g.change('trainer stroke', () => DSGfx.trainerWrite(g, lc, { frame: 0 }, q, pal));
+      const r2 = DSGfx.trainerRaw(g, lc), shown = DSGfx.trainer(g, lc);
+      check(same(r2.frames[0], q) && same(r2.scan, q) && r2.linked && r2.pal[1] === 0x1234 && shown && shown.px[40 * 80 + 10] === 1, 'a trainer stroke: battle frame and the lists picture both read back, colour too');
+      const st = g.undo[g.undo.length - 1];
+      g.back(); check(same(img.file(tid), t0) && !img.overrides.size, `trainer stroke undone (${st && st.runs ? 'kept as runs' : 'kept whole'})`);
+      g.undo.length = 0; g.redo.length = 0;
+      const uc = [...Array(n).keys()].find(c => { const z = DSGfx.trainerRaw(g, c); return z && !z.linked; });
+      if (uc != null) {
+        const z = DSGfx.trainerRaw(g, uc), q2 = z.frames[0].slice(); q2[5000] = (q2[5000] + 1) & 15;
+        DSGfx.trainerWrite(g, uc, { frame: 0 }, q2, null);
+        check(same(DSGfx.trainerRaw(g, uc).scan, z.scan), `class ${uc} (its own lists picture): a battle stroke leaves the lists picture`);
+        img.overrides.clear(); g.reload && g.reload();
+      }
+    }
+
     // ---------- writing a menu icon ----------
     {
       let bad = 0;                                       // every icon (forms and eggs too) reads back as the same bytes it was read from

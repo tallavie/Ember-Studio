@@ -529,10 +529,11 @@ const DSMapsUI = (() => {
     ctx.strokeStyle = 'rgba(244,196,48,.95)'; ctx.lineWidth = 2; ctx.stroke();
     nameTabs(ctx, m, A, v, z);
     drawMini(v, bw, bh);
+    if (W.zseg && W.zseg.isConnected) { const now = zoomNow(); [...W.zseg.children].forEach((b, n) => b.classList.toggle('on', ZSTOPS[n] === now)); }
     // people, doors, signs and triggers (all of them in People & doors; dimmer under the paint tools)
     const hd = m.header(S.sel), E = hd.events < m.eventCount ? m.events(hd.events) : null, ox = A.x0 * 32, oz = A.y0 * 32;
     if (E) {
-      const a0 = S.tool === 'events' || S.tool === 'header' ? 1 : .55;
+      const a0 = S.tool === 'events' || S.tool === 'header' ? 1 : S.evOn === false ? 0 : .55;
       // the chosen person's walking range: the tiles it may wander to round where it stands
       const P = S.ev && S.ev.k === 'obj' ? E.obj[S.ev.i] : null;
       if (P && (P.rx > 0 || P.rz > 0) && P.rx < 64 && P.rz < 64) {
@@ -581,7 +582,7 @@ const DSMapsUI = (() => {
   }
   // the map's name on a yellow tab at its north-west corner (as 0.7 does), each neighbour's on a dark one at its own
   function nameTabs(ctx, m, A, v, z) {
-    if (z < 2.5) return;
+    if (z < 2.5 || S.names === false) return;
     const tab = (x, y, text, mine) => {
       ctx.font = '600 11px system-ui, sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
       const tw = ctx.measureText(text).width + 12;
@@ -773,6 +774,8 @@ const DSMapsUI = (() => {
   }
   const seg = (items, cur, set) => h('div', { class: 'mp-seg' }, ...items.map(([v, l, title]) => h('button', { class: v === cur ? 'on' : '', title: title || '', onclick: () => { set(v); cards(); draw(); } }, T(l))));
   const row = (label, ...kids) => h('div', { class: 'mp-row' }, h('span', {}, T(label)), ...kids);
+  const ZSTOPS = ['fit', 16, 32, 48];
+  const zoomNow = () => S.views[S.sel] ? Math.round(view().z) : 'fit';
   // how the map is shown: slanted like the game or flat, and how strongly the paint tool's colours cover it
   function viewCard() {
     const J = W.map, paint = S.tool === 'coll' || S.tool === 'beh';
@@ -782,6 +785,10 @@ const DSMapsUI = (() => {
     return Workbench.card('View', W.prog,
       row('Look', seg([[0.5, 'Slanted', 'Houses and trees stand up, like in the game'], [0, 'Flat', 'Straight down: on hills the tiles line up with the ground']], S.k, v => { S.k = v; liftGrid(); buildBase(); buildMap(); draw(); })),
       paint ? row(S.tool === 'coll' ? 'Collision colours' : 'Type colours', op) : null,
+      row('Zoom', W.zseg = seg(ZSTOPS.map(v => [v, v === 'fit' ? 'Fit' : v / 16 + ':1', v === 'fit' ? 'The whole map' : v === 16 ? 'One tile is 16 pixels, as on the DS' : '']),
+        zoomNow(), v => { if (v === 'fit') delete S.views[S.sel]; else zoomAt(v); })),
+      row('Map names', seg([[true, 'Show'], [false, 'Hide']], S.names !== false, v => { S.names = v; })),
+      paint ? row('People & doors', seg([[true, 'Show'], [false, 'Hide']], S.evOn !== false, v => { S.evOn = v; })) : null,
       h('div', { class: 'wb-hint' }, T('The map is drawn from the game: its 3D ground, buildings and textures. On hills the slanted view lifts the ground a little to the north; Flat shows every tile where it is.')));
   }
   function collCard() {

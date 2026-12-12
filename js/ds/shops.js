@@ -114,6 +114,15 @@ const DSShopsUI = (() => {
     more.onclick = () => Board.menu(more, [
       ...sh.where.filter(w => w.header >= 0 && M && typeof DSMapsUI !== 'undefined').map(w => ({ label: Tf('Show the seller on {map}', { map: w.label }), go: () => openMap(w) })),
       { label: 'Items', sub: T('every item in a list'), go: () => showItems() }]);
+    // History of this shop: the steps named after it (a click goes back to one), as 0.7's historyOf and the DS trainer board
+    const hist = h('button', { class: 'bd-btn', type: 'button', 'data-hist': sh.key, title: T('The changes to this shop: click one to go back to it') }, Frame.icon('hist'), T('History of this shop'));
+    hist.onclick = () => {
+      const steps = g.steps(), now = g.undo.length, pre = prefix(sh) + ': ';
+      const mine = steps.map((s, i) => ({ s, i })).filter(x => x.s.label.startsWith(pre));
+      Board.menu(hist, [...(mine.length ? mine.map(({ s, i }) => ({ label: s.label.slice(pre.length), game: true, sub: i >= now ? T('greyed: not in the game you see now') : '',
+        end: new Date(s.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }), on: i === now - 1, go: () => DS.goTo(i + 1) }))
+        : [{ label: 'No changes to this shop yet', go: () => {} }]), { sep: true }, { label: 'The whole History', go: () => DSFrame.openSide('history') }]);
+    };
     const pic = seller(sh);
     return h('div', { class: 'bd-node bd-shop', 'data-shop': sh.key },
       h('div', { class: 'bd-tile ds-shtile' }, pic),
@@ -123,8 +132,7 @@ const DSShopsUI = (() => {
         h('span', { class: 'bd-dex' }, txt(Tf('{n} things on the shelf', { n: sh.items.length }))),
         h('button', { class: 'bd-step-btn', type: 'button', title: 'The next one', onclick: () => go(1) }, svg(CHEV))),
       h('div', { class: 'bd-acts' },
-        h('button', { class: 'bd-btn', type: 'button', onclick: () => DSFrame.openSide('history') }, Frame.icon('hist'), T('History')),
-        more));
+        hist, more));
   }
   // a shop's picture: the Poké Mart's first item (the Poké Ball), another shop's dearest
   const dearest = sh => sh.kind === 'common' ? sh.items[0] : sh.items.reduce((a, i) => price(i) > price(a) ? i : a, sh.items[0]);
@@ -223,7 +231,7 @@ const DSShopsUI = (() => {
   let showing = 'items';
   const showItems = () => { showing = 'items'; };
   function showSeg() {
-    const go = v => { showing = v; if (v === 'shops') view = 'all'; DS.show('items'); };
+    const go = v => { showing = v; if (v === 'shops') view = 'all'; else toItems(); DS.show('items'); };
     return [h('span', { class: 'lab' }, T('Show')), h('div', { class: 'seg' },
       h('button', { class: showing === 'shops' ? 'on' : '', onclick: () => go('shops') }, T('Shops')),
       h('button', { class: showing !== 'shops' ? 'on' : '', onclick: () => go('items') }, T('Items')))];
@@ -250,8 +258,11 @@ const DSShopsUI = (() => {
   const nav = {
     go: key => { cur = key; view = 'board'; showing = 'shops'; DS.show('items'); },
     board: () => { view = 'board'; DS.show('items'); },
-    items: () => { showing = 'items'; DS.show('items'); },
+    items: () => { showing = 'items'; toItems(); DS.show('items'); },
+    all: () => { showing = 'shops'; view = 'all'; DS.show('items'); },
   };
+  // Show: Items and the ladder's Items start at all the items (js/ds/itemsboard.js), as 0.7
+  function toItems() { if (typeof DSItemsBoard !== 'undefined') DSItemsBoard.home(); }
   function render(root) {
     const g = G(), all = shops(g);
     if (view === 'all' && all.length && typeof DSShopsAll !== 'undefined') { DSShopsAll.render(root, nav); return; }
@@ -285,7 +296,7 @@ const DSShopsUI = (() => {
       { name: 'Game', go: () => DS.show('home') },
       { name: 'All shops', title: T('Every shop of the game, by town'), go: () => { view = 'all'; DS.show('items'); } },
       { name: 'Shop', on: true },
-      { name: 'Items', title: T('Every item, as a table or one at a time'), go: () => { showing = 'items'; DS.show('items'); } }], B));
+      { name: 'Items', title: T('Every item of the game'), go: () => nav.items() }], B));
     Board.show(B);
   }
 

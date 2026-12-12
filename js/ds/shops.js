@@ -141,11 +141,13 @@ const DSShopsUI = (() => {
     return sh.items.length ? icon(dearest(sh)) : h('span');
   }
   // the map, its editor open on the seller (ds-map's DSMapsUI.openAt when it has it)
+  // ds-map's openAt (3c5ad27) shows the maps screen itself and selects the clerk (People & doors) on the bench
   function openMap(w) {
-    const i = w.header; DS.sel.maps = i; DS.show('maps');
-    if (typeof DSMapsUI === 'undefined') return;
-    if (DSMapsUI.openAt && w.ev >= 0) DSMapsUI.openAt(i, { k: 'obj', i: w.ev });
-    else if (DSMapsUI.openBench) DSMapsUI.openBench(i);
+    const i = w.header, U = typeof DSMapsUI !== 'undefined' ? DSMapsUI : null;
+    DS.sel.maps = i;
+    if (U && U.openAt && w.ev >= 0) { U.openAt(i, { k: 'obj', i: w.ev }); return; }
+    DS.show('maps');
+    if (U && U.openBench) U.openBench(i);
   }
 
   // ---------- Where it stands ----------

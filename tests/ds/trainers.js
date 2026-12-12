@@ -12,6 +12,7 @@ let fails = 0;
 const check = (ok, what) => { if (!ok) { fails++; console.log('  FAIL ' + what); } return ok; };
 const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
 const sameImage = (img) => { const out = img.build().u8; return same(out, img.u8); };
+const NEEDS_OK = (L, ks) => { const h = new Set(L.map(l => l.kind)); return ks.every(k => h.has(k)); };
 
 for (const f of process.argv.slice(2)) {
   const img = new NDS.Image(fs.readFileSync(f), path.basename(f));
@@ -141,6 +142,84 @@ for (const f of process.argv.slice(2)) {
   check(br && br.label === DST.className(g, g.trainer(1).cls) + ' ' + g.trainerName(1) && br.n === g.trainer(1).team.length && !/\\[rnf]|\n/.test(br.line) && br.line.length > 5,
     'brief(1): ' + JSON.stringify(br));
   check(DST.brief(g, 0) === null && DST.brief(g, g.trainerCount) === null, 'brief of a number out of range is null');
+
+  // ---------- what a trainer on a map needs (ds-map's rules): the game's own trainers all have it ----------
+  {
+    let onMap = 0, dbl = 0; const off = [];
+    for (let id = 1; id < g.trainerCount; id++) {
+      const s = DST.standing(g, id); if (!s.maps.length) continue;
+      onMap++; if (s.double) dbl++;
+      if (s.alone.length || s.extra.length || s.missing.length) off.push(id + ' ' + JSON.stringify({ alone: s.alone.map(m => m.map), extra: s.extra.map(m => m.map), missing: s.missing }));
+    }
+    check(!off.length, `every trainer the game stands on a map has its people and lines (${onMap} on maps, ${dbl} double battles): ` + off.slice(0, 5).join('; '));
+    check(dbl > 0, 'some trainers on maps are double battles');
+  }
+
+  // ---------- adding lines: the trainer's run is copied to the end with the new lines; nothing else moves ----------
+  {
+    const bk = DST.lineBank(g), tbl = gg => NDS.NARC.parse(gg.img.file(DST.DEF[gg.key].trtbl)).files[0];
+    const raw = gg => gg.bank(bk).lines.map(l => Array.from(l).join(','));
+    // the game's two loops (trainer_data.c): the text from the trainer's offset to the end of the table; whether a line
+    // exists, stopping at another trainer's row. -> for every trainer the offsets cover, kinds 0-19: text or - / +
+    const game = gg => {
+      const P = DST.pairs(gg), ofs = DST.offsets(gg), L = gg.lines(bk), out = new Map();
+      for (let id = 1; id < ofs.length; id++) {
+        const r = [];
+        for (let k = 0; k < 20; k++) {
+          let txt = null, has = false;
+          for (let o = ofs[id] / 4; o < P.list.length; o++) if (P.list[o][0] === id && P.list[o][1] === k) { txt = L[o]; break; }
+          for (let o = ofs[id] / 4; o < P.list.length; o++) { if (P.list[o][0] === id && P.list[o][1] === k) { has = true; break; } if (P.list[o][0] !== id) break; }
+          r.push((has ? '+' : '-') + (txt == null ? '' : txt));
+        }
+        out.set(id, r.join('|'));
+      }
+      return out;
+    };
+    // nothing before the end moves: the table's rows, the bank's lines (as bytes) and every offset but the trainer's
+    const kept = (gg, ids) => {
+      const t0 = tbl0, t1 = tbl(gg), r0 = raw0, r1 = raw(gg), o1 = DST.offsets(gg);
+      return t0.every((v, i) => v === t1[i]) && r0.every((v, i) => v === r1[i]) && ofs0.every((v, i) => ids.includes(i) || v === o1[i]);
+    };
+    const ofs0 = DST.offsets(g), P0 = DST.pairs(g), tbl0 = tbl(g), raw0 = raw(g), seen0 = game(g), n0 = P0.list.length;
+    // a single battle on a map with lines, whose run is not the last; and a trainer with no lines the offsets cover
+    let one = 0; for (let id = 1; id < g.trainerCount && !one; id++) { const s = DST.standing(g, id), r = P0.runs.get(id); if (s.maps.length && !s.double && r && r[r.length - 1] + 1 < n0) one = id; }
+    let none = 0; for (let id = 1; id < Math.min(ofs0.length, g.trainerCount) && !none; id++) if (!P0.runs.get(id) && g.trainer(id).team.length) none = id;
+    const before = DST.lines(g, one), add = DST.linesFor(g, one, true);
+    check(add.map(x => x.kind).join() === '3,4,5,6,7,8,9,10' && add[0].text === before.find(l => l.kind === 0).text, 'a double battle\'s lines start from what the trainer says alone');
+    let got = 0; g.change('add', () => { got = DST.addLines(g, one, add); });
+    const mine = DST.lines(g, one), m = before.length;
+    check(got === 8 && mine.length === m + 8 && DST.offsets(g)[one] === n0 * 4 && DST.pairs(g).list.length === n0 + m + 8,
+      `trainer #${one}: its ${m} lines and the 8 new ones, from the end of the table: ` + mine.map(l => l.kind));
+    check(mine.slice(0, m).every((l, k) => l.kind === before[k].kind && l.text === before[k].text), 'its own lines are copied as they were');
+    check(kept(g, [one]), 'nothing before the end moved: the rows, the bank lines (bytes) and every other offset');
+    { const seen = game(g), diff = [...seen].filter(([id, s]) => id !== one && s !== seen0.get(id)).map(([id]) => id), mg = seen.get(one).split('|');
+      check(!diff.length, 'as the game reads them, every other trainer finds the same lines: ' + diff.slice(0, 5));
+      check([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].every(k => mg[k][0] === '+' && mg[k].length > 1), 'as the game reads them, #' + one + ' has lines 0 to 10'); }
+    // the old rows stay: from the old offset the text loop still finds the trainer's own lines
+    { const L = g.lines(bk), o = ofs0[one] / 4; check(before.every((l, k) => DST.pairs(g).list[o + k][0] === one && L[o + k] === l.text), 'the old rows stay as they were'); }
+    check(DST.addLines(g, one, add) === 0, 'adding them again adds nothing');
+    const g2 = DSGame.detect(new NDS.Image(img.build().u8));
+    check(DST.lines(g2, one).map(l => l.kind + ':' + l.text).join('|') === mine.map(l => l.kind + ':' + l.text).join('|'), 'the built game reads the new lines back');
+    // a second add to a run already at the end: it only grows
+    g.change('add more', () => DST.addLines(g, one, [{ kind: 13, text: 'In battle, from the test.' }]));
+    check(DST.pairs(g).list.length === n0 + m + 9 && DST.offsets(g)[one] === n0 * 4 && DST.lines(g, one).slice(-1)[0].kind === 13, 'a run at the end only grows');
+    g.back();
+    if (none) {
+      const n1 = DST.pairs(g).list.length;
+      g.change('add2', () => DST.addLines(g, none, [{ kind: 0, text: 'Hello from the test.' }, { kind: 1, text: 'I lost.' }, { kind: 2, text: 'Bye.' }]));
+      const L = DST.lines(g, none);
+      check(L.map(l => l.kind).join() === '0,1,2' && L[0].text === 'Hello from the test.' && DST.offsets(g)[none] === n1 * 4 && kept(g, [one, none]), 'trainer #' + none + ' with no lines gets a run at the end, and nothing else moves');
+      const seen = game(g), diff = [...seen].filter(([id, s]) => id !== one && id !== none && s !== seen0.get(id)).map(([id]) => id);
+      check(!diff.length && seen.get(none).startsWith('+Hello from the test.|+I lost.|+Bye.|-'), 'as the game reads them: #' + none + ' finds its 3 lines, the others as they were: ' + diff.slice(0, 5));
+      g.back();
+    }
+    g.back();
+    check(!img.dirty && sameImage(img) && DST.offsets(g).join() === ofs0.join() && DST.lines(g, one).length === m, 'Undo gives the game back byte for byte');
+    let refused = 0; try { DST.addLines(g, g.trainerCount - 1 >= ofs0.length ? g.trainerCount - 1 : 0, [{ kind: 0, text: 'x' }]); } catch (e) { refused = 1; }
+    check(refused, 'a trainer the offsets do not cover (or no trainer) is refused');
+    console.log(`  add lines: #${one} (${m} lines, moved to row ${n0}), #${none} (no lines), table ${n0} rows`);
+  }
+
 
   // ---------- moves at a level ----------
   const mv = DST.movesAt(g, 1, 10);

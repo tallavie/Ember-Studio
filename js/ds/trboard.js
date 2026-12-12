@@ -54,7 +54,10 @@ const DSTrBoard = (() => {
   const edit = (what, fn) => DS.step(prefix(cur) + ': ' + what, fn, true);
   // a change to the trainer's record or team: fn changes a copy
   const save = (what, fn) => edit(what, () => { const g = G(), c = clone(g.trainer(cur)); fn(c); g.setTrainer(cur, c); });
-  const warnBox = list => list.length ? h('div', { class: 'bd-warn' }, Frame.icon('warn'), h('span', {}, ...list.map(w => h('div', {}, txt(w))))) : '';
+  const warnBox = list => list.length ? h('div', { class: 'bd-warn' }, Frame.icon('warn'), h('span', {}, ...list.map(w => typeof w === 'string' ? h('div', {}, txt(w)) : w))) : '';
+  // the lines the trainer's battle shows on a map and has not (DSTrainers.addLines); a game that keeps no place for
+  // them (HeartGold's last trainers) or a table kept another way: nothing is added, the warning stays
+  const addMissing = (g, id) => { try { return X.addLines(g, id, X.linesFor(g, id, g.trainer(id).double)); } catch (e) { return 0; } };
   const sw = (on, key, title, go) => h('button', { class: 'bd-sw' + (on ? ' on' : ''), type: 'button', role: 'switch', 'aria-checked': String(on), 'data-sw': key, title, onclick: go });
 
   // ---------- which trainers: the filter on the context pill (the one before / the next one go through them) ----------
@@ -95,11 +98,19 @@ const DSTrBoard = (() => {
     Board.menu(el, list, { find: true });
   }
 
+  // how many trainers have this class (the picture is the class's)
+  const sameClass = (g, c) => { let n = 0; for (let i = 1; i < g.trainerCount; i++) if (g.t.trdata.get(i)[1] === c) n++; return n; };
+
   // ---------- the node: class picture, name, number, class ----------
   function node(id, t) {
     const g = G(), cls = g.trClasses.map(X.shown), drawn = picOf('trainerPic', t.cls);
     const pic = drawn || svg(PERSON);
-    const tile = h('div', { class: 'bd-tile ds-tr-tile', title: drawn ? T('The picture of the class') : T('No picture: pictures come with js/ds/gfx.js') }, pic);
+    // the class's picture on ds-mons' pixel workbench (DSMonPix.openTrainer): every trainer of the class changes with it
+    const canPix = drawn && typeof DSMonPix !== 'undefined' && typeof DSMonPix.openTrainer === 'function';
+    const others = canPix ? sameClass(g, t.cls) : 0, warnPix = Tf('Every {c} changes with it: {n} trainers', { c: cls[t.cls] || '#' + t.cls, n: others });
+    const editPic = () => DSMonPix.openTrainer(t.cls, { name: cls[t.cls], back: label(id), onClose: () => DS.show('trainers') });
+    const tile = h(canPix ? 'button' : 'div', { class: 'bd-tile ds-tr-tile' + (canPix ? ' bd-tile-btn' : ''), type: canPix ? 'button' : null, 'data-pix': canPix ? t.cls : null,
+      title: canPix ? T('Edit the picture') + ' · ' + warnPix : drawn ? T('The picture of the class') : T('No picture: pictures come with js/ds/gfx.js'), onclick: canPix ? editPic : null }, pic);
     const name = g.trainerName(id) || '', max = g.maxLen(g.def.banks.trNames);
     const nm = Board.textEdit('name', name, { cls: 'bd-name g', max, title: 'Click to rename',
       set: v => edit(Tf('Name {a}', { a: ltr(name + ' → ' + v) }), () => { if (v.length > max) throw new Error(Tf('{n} letters at most', { n: max })); g.setLine(g.def.banks.trNames, id, v); }) });
@@ -121,6 +132,7 @@ const DSTrBoard = (() => {
     const more = h('button', { class: 'bd-btn sq', type: 'button', title: T('More') }, '⋯');
     more.onclick = () => Board.menu(more, [
       { label: 'Full editor', sub: T('every field of this trainer, as a form'), go: () => { mode = 'editor'; DS.show('trainers'); } },
+      ...(canPix ? [{ label: 'Edit the picture…', sub: warnPix, go: editPic }] : []),
       ...(at && mapBench() ? [{ label: 'Show on the map', sub: txt(at.place || T('Map') + ' ' + at.map), go: () => openMap(at) }] : []),
       ...(hasAll() ? [{ label: 'All trainers', sub: T('every trainer of the game on one board'), go: () => { mode = 'all'; DS.show('trainers'); } },
         { label: 'Difficulty along the story', sub: T('where this trainer sits on the curve'), go: () => { mode = 'all'; DSTrsBoard.setCurve(true); } }] : []),
@@ -201,7 +213,11 @@ const DSTrBoard = (() => {
       h('div', { class: 'bd-kv' }, h('span', {}, T('How smart')), aiBtn),
       ruleRows,
       h('div', { class: 'bd-kv' }, h('span', {}, T('Double battle')), h('small', {}, T('2 against 2')),
-        sw(t.double, 'double', T('Double battle (2 against 2)'), () => save(T('Double battle') + ': ' + T(t.double ? 'turned off' : 'turned on'), c => { c.double = !t.double; }))),
+        sw(t.double, 'double', T('Double battle (2 against 2)') + (X.standing(g, cur).maps.length ? ' · ' + T('the lines it shows are added, from what they say now') : ''), () => edit(T('Double battle') + ': ' + T(t.double ? 'turned off' : 'turned on'), () => {
+          const c = clone(g.trainer(cur)); c.double = !t.double; g.setTrainer(cur, c);
+          // on a map, the battle shows other lines (3 to 10 for a double, 0 to 2 alone): the ones missing come with it
+          if (X.standing(g, cur).maps.length) addMissing(g, cur);
+        }))),
       rulesOpen ? h('button', { class: 'bd-more', type: 'button', 'data-rules': '', onclick: () => { rulesOpen = false; DS.redraw(); } }, Frame.icon('x'), T('Hide the rules')) : '');
   }
 
@@ -213,8 +229,15 @@ const DSTrBoard = (() => {
       h('small', { title: T(l.help) }, T(l.label)),
       Board.textEdit('say' + l.i, l.text, { lines: 3, cls: 'ds-tl-t', show, title: T('Click to change. A new line: Enter; keep it: Ctrl+Enter or click outside.'),
         set: v => edit(T('What they say') + ' (' + T(l.label) + ')', () => X.setLine(g, l.i, v)) })));
+    // the lines a person on a map would need and this trainer has not (any trainer: one on no map yet included, so
+    // ds-map's + Trainer, which offers only trainers with their lines, can then place them)
+    const dbl = g.trainer(id).double, want = id < X.offsets(g).length ? X.linesFor(g, id, dbl) : [];
+    const add = want.length ? h('div', { class: 'bd-kv ds-tl-add' },
+      h('span', {}, txt(Tf(dbl ? 'On a map, a double battle shows lines 3 to 10: {n} missing' : 'On a map, a trainer shows lines 0 to 2: {n} missing', { n: want.length }))),
+      h('button', { class: 'bd-txt g', type: 'button', 'data-addlines': 'say', title: T('Each new line starts as what they say now; change it here'),
+        onclick: () => edit(Tf('What they say: {n} lines added', { n: want.length }), () => X.addLines(g, id, want)) }, Frame.icon('plus'), T('Add them'))) : '';
     return Board.card('What they say', L.length ? (L.length === 1 ? T('1 line') : Tf('{n} lines', { n: L.length })) : '',
-      L.length ? h('div', { class: 'ds-tls' }, ...rows) : h('div', { class: 'bd-say' }, T('No lines: this trainer says nothing in battle.')));
+      L.length ? h('div', { class: 'ds-tls' }, ...rows) : h('div', { class: 'bd-say' }, T('No lines: this trainer says nothing in battle.')), add);
   }
 
   // ---------- Where they battle: the maps (links to ds-map's bench when it is there), the person on the map ----------
@@ -416,6 +439,13 @@ const DSTrBoard = (() => {
     // warnings pinned to what causes them
     const bw = [], tw = [];
     if (t.double && t.team.length < 2) bw.push(T('A double battle needs at least 2 Pokémon.'));
+    // a trainer who stands on a map: the people and lines their battle needs (DSTrainers.standing, ds-map's rules)
+    const st = X.standing(g, id), pl = m => m.place || T('Map') + ' ' + m.map;
+    for (const m of st.alone) bw.push(Tf('On {place} only one of the two people of this double battle stands: the game crashes when they spot the player. Add the other in the map editor (+ Trainer).', { place: pl(m) }));
+    for (const m of st.extra) bw.push(Tf('{place} has a second person for this trainer (a double battle\'s partner), but this is a single battle.', { place: pl(m) }));
+    if (st.missing.length) bw.push(h('div', {}, txt(Tf(t.double ? 'On a map, a double battle shows the lines of both people (kinds 3 to 10): {n} of them are missing.' : 'On a map, a trainer shows lines 0 to 2 (before, beaten, after): {n} of them are missing.', { n: st.missing.length })),
+      id < X.offsets(g).length ? h('button', { class: 'bd-txt g', type: 'button', 'data-addlines': '', title: T('Each new line starts as what they say now; change it under "What they say"'),
+        onclick: () => { edit(Tf('What they say: {n} lines added', { n: st.missing.length }), () => addMissing(g, id)); sayOpen = refit = true; DS.redraw(); } }, Frame.icon('plus'), T('Add them')) : ''));
     if (!t.team.length) tw.push(T('No Pokémon: this battle would not start.'));
     const oc = hasAll() ? DSTrsBoard.onCurve(id) : null;
     if (oc && oc.off) tw.push(Tf('Their strongest Pokémon is level {n}; about {e} is usual here in the story.', { n: oc.y, e: oc.exp }));
@@ -464,7 +494,7 @@ const DSTrBoard = (() => {
     return h('div', { class: 'bd-card ds-trm', 'data-tr': id },
       h('div', { class: 'ds-trm-pic' }, figOf(b.cls) || svg(PERSON)),
       h('div', { class: 'ds-trm-tx' },
-        h('small', { class: 'ds-trm-k' }, T('Trainer'), txt(' · ' + ltr('#' + id))),
+        h('small', { class: 'ds-trm-k' }, T('Trainer'), txt(' · ' + ltr('#' + id)), b.double ? txt(' · ' + T('Double battle')) : ''),
         h('bdi', { class: 'ds-trm-n', dir: 'auto' }, txt(b.label || '#' + id)),
         b.line ? h('div', { class: 'ds-trm-say' }, h('bdi', { dir: 'auto' }, txt('“' + b.line + '”'))) : '',
         h('small', { class: 'ds-trm-t' }, txt((b.n === 1 ? T('1 Pokémon') : Tf('{n} Pokémon', { n: b.n })) + (b.n ? ' · ' + ltr(T('up to Lv') + ' ' + b.lvl) : ''))),

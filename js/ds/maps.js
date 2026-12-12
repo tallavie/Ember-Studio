@@ -65,11 +65,53 @@ const DSMapsUI = (() => {
   const home = m => { const id = m.kind === 'pt' ? 'T01' : 'T20'; const h0 = m.headers().find(h => h.id === id); return h0 ? h0.i : 0; };
   const label = (m, i) => m.placeName(i) + ' ' + m.header(i).id;
   // a person's look as the game draws it (js/ds/overworld.js), or null (a sign, a berry patch, a look set by a variable)
-  const owSprite = (m, gfx, dir) => typeof DSOverworld !== 'undefined' ? DSOverworld.canvas(m.g, gfx, { dir }) : null;
+  const owSprite = (m, gfx, dir) => (typeof DSOverworld !== 'undefined' ? DSOverworld.canvas(m.g, gfx, { dir }) : null) || owModel(m, gfx);
+  // Platinum's signs, the book and the Elite Four door are 3D models in mmodel.narc (board_a–f, book, door) reached by a
+  // table of their own: drawn with the map's rasterizer, slanted as the map, into a canvas laid out like a sprite's (the
+  // tile's centre 8 pixels above the bottom middle)
+  const PT3D = { 91: 429, 92: 430, 93: 431, 94: 432, 95: 433, 96: 434, 183: 427, 209: 436 };
+  const M3D = new WeakMap();
+  function owModel(m, gfx) {
+    if (m.kind !== 'pt' || !(gfx in PT3D) || typeof DSMapRender === 'undefined') return null;
+    const k = S.k, all = M3D.get(m) || (M3D.set(m, new Map()), M3D.get(m)), key = gfx + ':' + k;
+    if (all.has(key)) return all.get(key);
+    let cv = null;
+    try {
+      const arc = m._mm || (m._mm = NDS.NARC.parse(m.img.file('data/mmodel/mmodel.narc')).files);
+      const md = DSMapRender.of(m).model(arc[PT3D[gfx]], [], -1, 'mm' + PT3D[gfx]);
+      if (md) {
+        const P = md.me.pos; let x1 = 0, y0 = 0;
+        for (let i = 0; i < P.length; i += 3) { x1 = Math.max(x1, Math.abs(P[i])); y0 = Math.min(y0, P[i + 2] - k * P[i + 1]); }
+        const half = Math.ceil(x1) + 1, top = Math.ceil(-y0) + 1, w = half * 2, hh = top + 8;
+        const B = DSMapRender.target(w, hh), V = { ppu: 1, k, X0: -half, Z0: -top };
+        DSMapRender.drawMesh(B, md.me, md.mats, 0, 0, 0, V, 0); DSMapRender.drawMesh(B, md.me, md.mats, 0, 0, 0, V, 1);
+        cv = h('canvas', { class: 'pixel ds-pic', width: w, height: hh });
+        cv.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(B.px.buffer), w, hh), 0, 0);
+      }
+    } catch (e) { console.warn('A 3D object of the map was not drawn', gfx, e); }
+    all.set(key, cv);
+    return cv;
+  }
   const owThumb = (m, gfx, dir, cls) => {
     const sp = owSprite(m, gfx, dir); if (!sp) return null;
     const c = h('canvas', { class: 'pixel mp-ow ' + (cls || ''), width: sp.width, height: sp.height }); c.getContext('2d').drawImage(sp, 0, 0); return c;
   };
+  // the Sprite menu: every overworld sprite with its picture (facing down), drawn a few at a time so the menu opens at once
+  function spriteItems(m, cur, go) {
+    const items = Object.entries(DSMapSprites[m.kind]).map(([id, n]) => ({ label: n, game: true, end: id, on: +id === cur, find: n + ' ' + id, go: () => go(+id),
+      pic: h('canvas', { class: 'pixel mp-ow mp-owm', width: 32, height: 32 }), id: +id }));
+    let k = 0;
+    const pump = () => {
+      if (!items.length || k > 0 && !document.querySelector('.bd-menu')) return;      // the menu was closed
+      for (const end = Math.min(items.length, k + 24); k < end; k++) {
+        const sp = owSprite(m, items[k].id, 1), c = items[k].pic;
+        if (sp) { c.width = sp.width; c.height = sp.height; c.getContext('2d').drawImage(sp, 0, 0); } else c.classList.add('none');
+      }
+      if (k < items.length) setTimeout(pump, 0);
+    };
+    setTimeout(pump, 0);
+    return items;
+  }
   const evName = (m, k, e) => k === 'obj' ? (DSMapSprites[m.kind][e.gfx] || 'Sprite ' + e.gfx) : k === 'warp' ? '→ ' + (m.header(e.header) ? label(m, e.header) : '#' + e.header)
     : k === 'bg' ? (DSMaps.BGTYPE[e.type] || 'Type ' + e.type) + ' · script ' + e.script : 'Script ' + e.script + ' · ' + e.w + '×' + e.l;
 
@@ -302,11 +344,16 @@ const DSMapsUI = (() => {
   const TOOL_NOTE = { coll: 'where the player can walk', beh: 'grass, water, doors…', events: 'drag one to move it', header: 'what the game knows of this map' };
   let W = null;
   const benchOn = () => !!(W && W.stage.isConnected);
-  function openBench(i) {
+  // o (optional, for other screens): { obj: n } or { ev: { k, i } } opens People & doors with that event chosen and in view
+  function openBench(i, o) {
     const m = M(); if (i == null || !m.header(i)) return;
     if (S.sel !== i) S.ev = null;
     S.sel = i; DS.sel.maps = i;
-    if (benchOn()) { benchUpdate(); return; }
+    const want = o && (o.ev || (o.obj != null ? { k: 'obj', i: o.obj } : null));
+    const e = want && (m.events(m.header(i).events)[want.k] || [])[want.i];
+    if (e) { S.tool = 'events'; S.ev = { k: want.k, i: want.i }; S.kindF = null; }
+    const focus = () => { if (e) requestAnimationFrame(() => { if (benchOn() && S.sel === i) { centreOn(e.x, e.z); draw(); } }); };
+    if (benchOn()) { benchUpdate(); focus(); return; }
     Board.closeMenu();
     const cv = h('canvas', { class: 'mp-cv', tabindex: 0 });
     W = { cv, ctx: cv.getContext('2d'), crumb: h('span', { class: 'mp-crumb' }), job: h('span', {}), stage: h('div', { class: 'wb-map' }),
@@ -316,7 +363,18 @@ const DSMapsUI = (() => {
       h('button', { title: 'Zoom out', onclick: () => zoomAt(view().z / 1.25) }, '−'),
       h('button', { title: 'Show the whole map', onclick: () => { delete S.views[S.sel]; draw(); } }, ico(IC.fit)),
       h('button', { title: 'Zoom in', onclick: () => zoomAt(view().z * 1.25) }, '+'));
-    W.box = h('div', { class: 'mp-box' }, cv, W.pos, W.zoom);
+    W.mini = h('canvas', { class: 'mp-mini', title: T('The whole area: click or drag to look there') });
+    // the ladder (as 0.7's editor): back to the map, the region or the game
+    const ladder = Board.ladder([
+      { name: 'Game', go: () => { Workbench.close(); DS.show('home'); } },
+      { name: 'Region', title: T('Every map of the region'), go: () => { const i = S.sel, m = M(); if (m.header(i).matrix === 0 && m.cells(i).length) S.center = i; S.level = 'region'; Workbench.close(); } },
+      { name: 'Map', title: T('This map with everything on it'), go: () => { S.level = 'map'; Workbench.close(); } },
+      { name: 'Editor', on: true }]);
+    W.box = h('div', { class: 'mp-box' }, cv, W.pos, W.zoom, W.mini, ladder);
+    const miniGo = e => { const r = W.mini.getBoundingClientRect(), s = W.miniS || 1, v = view(), tx = (e.clientX - r.left) / s, tz = (e.clientY - r.top) / s;
+      v.x = W.box.clientWidth / 2 - tx * v.z; v.y = W.box.clientHeight / 2 - tz * v.z; S.views[S.sel] = v; draw(); };
+    W.mini.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); W.mini.setPointerCapture(e.pointerId); miniGo(e); });
+    W.mini.addEventListener('pointermove', e => { if (e.buttons) miniGo(e); });
     W.stage.append(W.box, W.warn);
     W.cards = h('div', { class: 'mp-cards' });
     const ui = Workbench.open({ back: 'Maps', crumb: [W.crumb, W.job], status: '', tray: W.tray, stage: W.stage, inspector: [W.cards],
@@ -332,7 +390,7 @@ const DSMapsUI = (() => {
     W.ro = new ResizeObserver(() => draw()); W.ro.observe(W.box);
     W.keys = e => { if (e.code === 'Space' && !(e.target.closest && e.target.closest('input, textarea, select'))) { W.space = e.type === 'keydown'; W.cv.classList.toggle('pan', W.space); if (e.type === 'keydown') e.preventDefault(); } };
     window.addEventListener('keydown', W.keys); window.addEventListener('keyup', W.keys);
-    benchUpdate();
+    benchUpdate(); focus();
   }
   const toolBtn = ([k, name, ic]) => h('button', { 'data-tool': k, onclick: () => { S.tool = k; benchUpdate(); } }, ico(IC[ic]), h('span', {}, T(name)));
   // the workbench is gone (Back, Esc, another place): its listeners go with it
@@ -522,17 +580,42 @@ const DSMapsUI = (() => {
       if (!own(cx + 1, cy)) { ctx.moveTo(x + s, y); ctx.lineTo(x + s, y + s); }
     }
     ctx.strokeStyle = 'rgba(244,196,48,.95)'; ctx.lineWidth = 2; ctx.stroke();
+    // the value of each tile printed on it when there is room (as 0.7): × on a blocked tile, a ground type's number
+    if (paint && z >= 24) {
+      ctx.font = '600 ' + Math.round(z * .34) + 'px ui-monospace, Consolas, monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const ml = Math.ceil(W.maxLift || 0) + 1;
+      for (let lz = Math.max(0, tz0 - ml); lz < Math.min(hh, tz1 + ml); lz++) for (let lx = tx0; lx < tx1; lx++) {
+        const c = (A.y0 + (lz >> 5)) * A.mx.w + A.x0 + (lx >> 5); if (!A.own.has(c)) continue;
+        const l = A.mx.land[c]; if (l === 0xFFFF || l >= m.landCount) continue;
+        const p = permOf(m, l), o = ((lz & 31) * 32 + (lx & 31)) * 2;
+        const t = S.tool === 'coll' ? (p[o + 1] & 0x80 ? '×' : '') : p[o] ? p[o].toString(16).toUpperCase().padStart(2, '0') : '';
+        if (!t) continue;
+        const x = v.x + (lx + .5) * z, y = v.y + (lz - liftAt(lx, lz) + .5) * z;
+        if (y < -z || y > bh + z) continue;
+        ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillText(t, x + 1, y + 1); ctx.fillStyle = 'rgba(255,255,255,.95)'; ctx.fillText(t, x, y);
+      }
+    }
     nameTabs(ctx, m, A, v, z);
+    drawMini(v, bw, bh);
+    if (W.zseg && W.zseg.isConnected) { const now = zoomNow(); [...W.zseg.children].forEach((b, n) => b.classList.toggle('on', ZSTOPS[n] === now)); }
     // people, doors, signs and triggers (all of them in People & doors; dimmer under the paint tools)
     const hd = m.header(S.sel), E = hd.events < m.eventCount ? m.events(hd.events) : null, ox = A.x0 * 32, oz = A.y0 * 32;
     if (E) {
-      ctx.globalAlpha = S.tool === 'events' || S.tool === 'header' ? 1 : .55;
+      const a0 = S.tool === 'events' || S.tool === 'header' ? 1 : S.evOn === false ? 0 : .55;
+      // the chosen person's walking range: the tiles it may wander to round where it stands
+      const P = S.ev && S.ev.k === 'obj' ? E.obj[S.ev.i] : null;
+      if (P && (P.rx > 0 || P.rz > 0) && P.rx < 64 && P.rz < 64) {
+        const px = S.drag && S.drag.k === 'obj' && S.drag.i === S.ev.i ? S.drag.at[0] : P.x, pz = S.drag && S.drag.k === 'obj' && S.drag.i === S.ev.i ? S.drag.at[1] : P.z;
+        const x = v.x + (px - P.rx - ox) * z, y = v.y + (pz - P.rz - oz - liftAt(px - ox, pz - oz)) * z, w = (P.rx * 2 + 1) * z, hh = (P.rz * 2 + 1) * z;
+        ctx.fillStyle = 'rgba(64,160,255,.22)'; ctx.fillRect(x, y, w, hh);
+        ctx.setLineDash([5, 4]); ctx.strokeStyle = 'rgba(120,190,255,.9)'; ctx.lineWidth = 1.5; ctx.strokeRect(x + .75, y + .75, w - 1.5, hh - 1.5); ctx.setLineDash([]);
+      }
       for (const k of ['trig', 'bg', 'warp', 'obj']) {
-        if (S.hide[k]) continue;
         const at = E[k].map((e, n) => (S.drag && S.drag.k === k && S.drag.i === n) ? [S.drag.at[0], S.drag.at[1], n] : [e.x, e.z, n]);
         if (k === 'obj') at.sort((a, b) => a[1] - b[1] || a[2] - b[2]);    // people further south stand in front
         for (const [ex, ez, n] of at) {
           const x = v.x + (ex - ox) * z, y = v.y + (ez - oz - liftAt(ex - ox, ez - oz)) * z, sel = S.ev && S.ev.k === k && S.ev.i === n;
+          ctx.globalAlpha = S.kindF && evKind(m, k, E[k][n]) !== S.kindF && !sel ? a0 * .25 : a0;     // a chip chosen: the others dimmed
           mark(ctx, k, E[k][n], x, y, z, sel, m);
         }
       }
@@ -544,9 +627,30 @@ const DSMapsUI = (() => {
       ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.strokeRect(v.x + (lx + a) * z + .5, v.y + (lz + a - liftAt(lx, lz)) * z + .5, n * z - 1, n * z - 1);
     }
   }
+  // the minimap (bottom right, as 0.7): the editor's whole area small, the neighbours dimmed, the part on screen framed
+  function drawMini(v, bw, bh) {
+    const A = W.A, c = W.mini; if (!c) return;
+    const w = A.cw * 32, hh = A.ch * 32, s = Math.min(170 / w, 120 / hh), cw = Math.round(w * s), ch = Math.round(hh * s);
+    if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; }
+    const x = c.getContext('2d'); x.fillStyle = '#16181A'; x.fillRect(0, 0, cw, ch);
+    if (W.map) { x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(W.map.cv, 0, 0, cw, ch); }
+    x.fillStyle = 'rgba(15,16,18,.55)';
+    for (let cy = A.y0; cy <= A.y1; cy++) for (let cx = A.x0; cx <= A.x1; cx++) if (!A.own.has(cy * A.mx.w + cx)) x.fillRect((cx - A.x0) * 32 * s, (cy - A.y0) * 32 * s, 32 * s, 32 * s);
+    const z = v.z, fx = -v.x / z * s, fy = -v.y / z * s, fw = bw / z * s, fh = bh / z * s;
+    x.strokeStyle = '#F4C430'; x.lineWidth = 1.5; x.strokeRect(fx + .75, fy + .75, fw - 1.5, fh - 1.5);
+    W.miniS = s;
+    c.hidden = fx <= 0 && fy <= 0 && fx + fw >= cw && fy + fh >= ch;      // everything is on screen: no need
+  }
+  // what a person or sign says (its first line, on one line), under its name in the list
+  function sayLine(m, k, e) {
+    if ((k !== 'obj' && k !== 'bg') || (k === 'obj' && e.trainer)) return null;
+    let t = ''; try { t = m.says(S.sel, e.script); } catch (er) { t = ''; }
+    t = t.replace(/\\[rnf]|[\r\n\f]+/g, ' ').replace(/\s+/g, ' ').trim();
+    return t ? h('small', { class: 'mp-say', title: t }, txt(t)) : null;
+  }
   // the map's name on a yellow tab at its north-west corner (as 0.7 does), each neighbour's on a dark one at its own
   function nameTabs(ctx, m, A, v, z) {
-    if (z < 2.5) return;
+    if (z < 2.5 || S.names === false) return;
     const tab = (x, y, text, mine) => {
       ctx.font = '600 11px system-ui, sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
       const tw = ctx.measureText(text).width + 12;
@@ -722,6 +826,77 @@ const DSMapsUI = (() => {
     benchUpdate();
   }
 
+  // ---------- adding and taking away: one History step each ----------
+  // a person that can be copied: no trainer, item ball, hidden item or other numbered script (copies would share them)
+  const plain = e => !e.trainer && (e.script < 3000 || e.script === 0xFFFF);
+  const clone = o => JSON.parse(JSON.stringify(o));
+  // where a new one stands: next to the chosen one, else the middle of the view; always on a chunk of the map
+  function newTile(E) {
+    const A = W.A, v = view(), ox = A.x0 * 32, oz = A.y0 * 32, c = S.ev && E[S.ev.k] && E[S.ev.k][S.ev.i];
+    const cell = (x, z) => (z >> 5) * A.mx.w + (x >> 5), mine = c0 => A.own.size ? A.own.has(c0) : A.mx.land[c0] !== 0xFFFF;
+    let x = c ? c.x + 1 : Math.floor((W.box.clientWidth / 2 - v.x) / v.z) + ox, z = c ? c.z : Math.floor((W.box.clientHeight / 2 - v.y) / v.z) + oz;
+    if (x < 0 || z < 0 || x >= A.mx.w * 32 || z >= A.mx.h * 32 || !mine(cell(x, z))) {
+      const c0 = A.own.size ? [...A.own][0] : A.mx.land.findIndex(l => l !== 0xFFFF);
+      x = (c0 % A.mx.w) * 32 + 16; z = ((c0 / A.mx.w) | 0) * 32 + 16;
+    }
+    return [x, z];
+  }
+  function groundAt(m, x, z) {
+    const A = W.A, l = A.mx.land[(z >> 5) * A.mx.w + (x >> 5)];
+    return l === 0xFFFF || l >= m.landCount ? NaN : DSMapRender.of(m).ground(l)[(z & 31) * 32 + (x & 31)];
+  }
+  const no = msg => { toast(T(msg), 'err'); return false; };
+  function addEv(k) {
+    const m = M(), hd = m.header(S.sel); if (hd.events >= m.eventCount) return no('This map has no events file.');
+    const E = clone(m.events(hd.events)), [x, z] = newTile(E), ch = S.ev && S.ev.k === k ? E[k][S.ev.i] : null;
+    let e;
+    if (k === 'obj') {
+      const id = E.obj.reduce((a, o) => Math.max(a, o.id), -1) + 1;
+      if (E.obj.length >= 56 || id >= 0xF0) return no('The game cannot show more people on one map.');
+      const src = (ch && plain(ch) ? ch : null) || E.obj.find(plain);
+      // nobody to copy: a person with no script (0xFFFF, as some of the game's own) in the first person-like sprite
+      const all = Object.entries(DSMapSprites[m.kind]);
+      let gfx = 0;
+      for (const w of ['youngster', 'lass', 'woman', 'man', 'girl', 'boy']) { const f = all.find(([id, n]) => new RegExp(w + '\\d*$', 'i').test(n) && !/baby|follower|\bmon\b/i.test(n) && owSprite(m, +id, 1)); if (f) { gfx = +f[0]; break; } }
+      e = Object.assign(src ? clone(src) : { gfx, move: 0, script: 0xFFFF, dir: 1, p0: 0, p1: 0, p2: 0, rx: 0, rz: 0, y: 0 }, { id, flag: 0, trainer: 0, x, z });
+      const y = groundAt(m, x, z); if (y === y) e.y = Math.round(y * 4096);
+    } else if (k === 'bg') {
+      const sign = b => b.type !== 2 && b.script < 8000;           // never a hidden item: its flag comes from its script
+      const src = (ch && sign(ch) ? ch : null) || E.bg.find(sign);
+      if (!src) return no('A new sign copies a sign of this map, and it has none to copy.');
+      e = Object.assign(clone(src), { x, z });
+    } else if (k === 'warp') {
+      const src = ch || E.warp[0];
+      e = src ? Object.assign(clone(src), { x, z }) : { x, z, header: S.sel, anchor: 0, y: 0 };
+    } else {
+      const src = ch || E.trig[0];       // var 0 reads as the number 0, never 1: it does nothing until its variable and value are set
+      e = { script: src ? src.script : 1, x, z, w: 1, l: 1, y: src ? src.y : 0, value: 1, var: 0 };
+    }
+    E[k].push(e);
+    if (DS.step(label(m, S.sel) + ': ' + Tf('new {what}', { what: T(EVN[k][0]).toLowerCase() }), () => m.setEvents(hd.events, E))) { S.ev = { k, i: E[k].length - 1 }; S.kindF = null; }
+    benchUpdate();
+    return true;
+  }
+  // a door other doors lead to is not taken away (they would lead nowhere); doors past it are renumbered in the same step
+  function doorsInto(m, i, n) { const hd = m.header(i); return m.incoming(hd.events, n).filter(r => r.anchor === n && !(r.file === hd.events && r.index === n)); }
+  function deleteEv() {
+    const m = M(), hd = m.header(S.sel), { k, i } = S.ev, E = clone(m.events(hd.events)), what = T(EVN[k][0]).toLowerCase() + ' ' + (i + 1);
+    const files = new Map([[hd.events, E]]);
+    if (k === 'warp' && doorsInto(m, S.sel, i).length) return no('Other doors lead to this one. Point them somewhere else first.');
+    E[k].splice(i, 1);
+    if (k === 'warp') {
+      for (const r of m.incoming(hd.events, i + 1)) {
+        let j = r.index; if (r.file === hd.events) { if (j === i) continue; if (j > i) j--; }
+        let F = files.get(r.file); if (!F) files.set(r.file, F = clone(m.events(r.file)));
+        F.warp[j].anchor--;
+      }
+    }
+    const more = files.size - 1;
+    if (DS.step(label(m, S.sel) + ': ' + Tf('{what} deleted', { what }) + (more ? ' · ' + Tf('doors of {n} other maps renumbered', { n: more }) : ''), () => { for (const [f, F] of files) m.setEvents(f, F); })) S.ev = null;
+    benchUpdate();
+    return true;
+  }
+
   // ---------- the inspector cards ----------
   function cards() {
     if (!benchOn()) return;
@@ -738,6 +913,8 @@ const DSMapsUI = (() => {
   }
   const seg = (items, cur, set) => h('div', { class: 'mp-seg' }, ...items.map(([v, l, title]) => h('button', { class: v === cur ? 'on' : '', title: title || '', onclick: () => { set(v); cards(); draw(); } }, T(l))));
   const row = (label, ...kids) => h('div', { class: 'mp-row' }, h('span', {}, T(label)), ...kids);
+  const ZSTOPS = ['fit', 16, 32, 48];
+  const zoomNow = () => S.views[S.sel] ? Math.round(view().z) : 'fit';
   // how the map is shown: slanted like the game or flat, and how strongly the paint tool's colours cover it
   function viewCard() {
     const J = W.map, paint = S.tool === 'coll' || S.tool === 'beh';
@@ -747,6 +924,10 @@ const DSMapsUI = (() => {
     return Workbench.card('View', W.prog,
       row('Look', seg([[0.5, 'Slanted', 'Houses and trees stand up, like in the game'], [0, 'Flat', 'Straight down: on hills the tiles line up with the ground']], S.k, v => { S.k = v; liftGrid(); buildBase(); buildMap(); draw(); })),
       paint ? row(S.tool === 'coll' ? 'Collision colours' : 'Type colours', op) : null,
+      row('Zoom', W.zseg = seg(ZSTOPS.map(v => [v, v === 'fit' ? 'Fit' : v / 16 + ':1', v === 'fit' ? 'The whole map' : v === 16 ? 'One tile is 16 pixels, as on the DS' : '']),
+        zoomNow(), v => { if (v === 'fit') delete S.views[S.sel]; else zoomAt(v); })),
+      row('Map names', seg([[true, 'Show'], [false, 'Hide']], S.names !== false, v => { S.names = v; })),
+      paint ? row('People & doors', seg([[true, 'Show'], [false, 'Hide']], S.evOn !== false, v => { S.evOn = v; })) : null,
       h('div', { class: 'wb-hint' }, T('The map is drawn from the game: its 3D ground, buildings and textures. On hills the slanted view lifts the ground a little to the north; Flat shows every tile where it is.')));
   }
   function collCard() {
@@ -772,15 +953,19 @@ const DSMapsUI = (() => {
     const hd = m.header(S.sel);
     if (hd.events >= m.eventCount) return Workbench.card('People & doors', '', h('div', { class: 'wb-hint' }, T('This map has no events file.')));
     const E = m.events(hd.events), users = m.eventUsers(hd.events).filter(i => i !== S.sel);
-    const list = h('div', { class: 'mp-scroll mp-evs' });
-    for (const k of ORDER) E[k].forEach((e, n) => list.append(h('button', { class: 'mp-ev' + (S.ev && S.ev.k === k && S.ev.i === n ? ' on' : '') + (S.hide[k] ? ' off' : ''), onclick: () => { S.ev = { k, i: n }; centreOn(e.x, e.z); cards(); draw(); } },
-      (k === 'obj' && owThumb(m, e.gfx, 1)) || h('i', { class: 'k-' + k, style: { background: EVC[k] } }), h('span', {}, h('bdi', { dir: 'auto' }, txt(evName(m, k, e)))), h('small', {}, txt(e.x + ', ' + e.z)))));
-    return Workbench.card('People & doors', T(TOOL_NOTE.events),
-      h('div', { class: 'mp-kinds' }, ...ORDER.map(k => h('button', { class: S.hide[k] ? 'off' : 'on', title: S.hide[k] ? T('Show them') : T('Hide them'), onclick: () => { S.hide[k] = !S.hide[k]; if (S.ev && S.ev.k === k) S.ev = null; cards(); draw(); } },
-        h('i', { style: { background: EVC[k] } }), txt(E[k].length + ' '), T(EVN[k][E[k].length === 1 ? 0 : 1].toLowerCase())))),
+    const list = h('div', { class: 'mp-scroll mp-evs' }), all = [];
+    for (const k of ORDER) E[k].forEach((e, n) => all.push({ k, n, e, kind: evKind(m, k, e) }));
+    const count = t => all.filter(x => x.kind === t).length;
+    if (S.kindF && !count(S.kindF)) S.kindF = null;
+    const chip = (t, l, n) => h('button', { class: 'bd-pdp' + (S.kindF === t ? ' on' : ''), type: 'button', onclick: () => { S.kindF = t; cards(); draw(); } }, T(l), h('b', {}, txt(n)));
+    const chips = h('div', { class: 'bd-pdk mp-chips' }, chip(null, 'All', all.length), ...KINDS.filter(([t]) => count(t)).map(([t, l]) => chip(t, l, count(t))));
+    for (const { k, n, e } of all.filter(x => !S.kindF || x.kind === S.kindF)) list.append(h('button', { class: 'mp-ev' + (S.ev && S.ev.k === k && S.ev.i === n ? ' on' : ''), onclick: () => { S.ev = { k, i: n }; centreOn(e.x, e.z); cards(); draw(); } },
+      (k === 'obj' && owThumb(m, e.gfx, 1)) || h('i', { class: 'k-' + k, style: { background: EVC[k] } }), h('span', {}, h('bdi', { dir: 'auto' }, txt(evName(m, k, e))), sayLine(m, k, e)), h('small', {}, txt(e.x + ', ' + e.z))));
+    return Workbench.card('People & doors', T(TOOL_NOTE.events), chips,
       users.length ? h('div', { class: 'wb-hint warn' }, ico(IC.warn), txt(' '), Tf('These are also the people and doors of {maps}: a change here is a change there.', { maps: users.map(i => label(m, i)).join(', ') })) : null,
       E.obj.length + E.warp.length + E.bg.length + E.trig.length ? list : h('div', { class: 'wb-hint' }, T('Nobody and nothing here.')),
-      h('div', { class: 'wb-hint' }, T('Click one to see what it is, drag it to move it. Adding and removing them comes in a later version.')));
+      h('div', { class: 'wb-hint' }, T('Click one to see what it is, drag it to move it. A new one copies the chosen one (or the first of its kind) and stands next to it. A save made on this map keeps its people as they were: changes show after leaving the map and coming back.')),
+      h('div', { class: 'mp-adds' }, ...[['obj', 'Person'], ['bg', 'Sign'], ['warp', 'Door'], ['trig', 'Trigger']].map(([k, l]) => h('button', { class: 'fr-btn', type: 'button', 'data-act': 'add-' + k, onclick: () => addEv(k) }, '+ ', T(l)))));
   }
   function centreOn(gx, gz) {
     const v = view(), A = W.A, bw = W.box.clientWidth, bh = W.box.clientHeight, x = v.x + (gx - A.x0 * 32 + .5) * v.z, y = v.y + (gz - A.y0 * 32 + .5) * v.z;
@@ -801,7 +986,7 @@ const DSMapsUI = (() => {
     const rows = [];
     if (k === 'obj') {
       const nm = DSMapSprites[m.kind][e.gfx] || 'Sprite ' + e.gfx;
-      const btn = h('button', { class: 'mp-pickbtn', 'data-k': 'ev-gfx', onclick: () => Board.menu(btn, Object.entries(DSMapSprites[m.kind]).map(([id, n]) => ({ label: n, game: true, end: id, on: +id === e.gfx, find: n + ' ' + id, go: () => set('gfx', 'sprite')(+id) })), { find: true }) },
+      const btn = h('button', { class: 'mp-pickbtn', 'data-k': 'ev-gfx', onclick: () => Board.menu(btn, spriteItems(m, e.gfx, v => set('gfx', 'sprite')(v)), { find: true }) },
         owThumb(m, e.gfx, e.dir, 'big'), h('bdi', { dir: 'auto' }, txt(nm)), h('small', {}, txt('#' + e.gfx)));
       rows.push(row('Sprite', btn),
         row('Moves', m.kind === 'pt' ? sel(Array.from({ length: 55 }, (_, n) => [n, DSMaps.moveName('pt', n)]), e.move, set('move', 'movement'), 'ev-move') : num('move', 'movement', 0, 65535)),
@@ -824,7 +1009,20 @@ const DSMapsUI = (() => {
     }
     const moveTo = f => v => { const x = f === 'x' ? v : e.x, z = f === 'z' ? v : e.z; setEv(k, i, { [f]: v }, Tf('moved {what} to {x}, {z}', { what: T(EVN[k][0]).toLowerCase() + ' ' + (i + 1), x, z })); };
     rows.push(row('Tile', DS.num(e.x, -32768, 65535, moveTo('x'), 'ev-x'), txt(','), DS.num(e.z, -32768, 65535, moveTo('z'), 'ev-z')));
-    return Workbench.card(EVN[k][0] + ' ' + (i + 1), txt(k === 'obj' ? 'id ' + e.id : ''), ...rows);
+    // before it is taken away: what would break
+    const notes = [];
+    let canDel = true;
+    if (k === 'obj') { const n = m.movesOf(S.sel, e.id); if (n) notes.push(Tf('This map\'s scripts move this person ({n} times). Deleting it can stop the game when one of them runs; Undo puts it back.', { n })); }
+    if (k === 'warp') {
+      const into = doorsInto(m, S.sel, i);
+      if (into.length) { canDel = false; notes.push(Tf('Doors lead here from {maps}. Point them somewhere else before deleting this one.', { maps: [...new Set(into.flatMap(r => m.eventUsers(r.file)))].map(x => label(m, x)).join(', ') })); }
+      const A = W.A, l = A.mx.land[(e.z >> 5) * A.mx.w + (e.x >> 5)], b = l !== 0xFFFF && l < m.landCount ? m.perm(l)[((e.z & 31) * 32 + (e.x & 31)) * 2] : -1;
+      if (b >= 0 && DSMaps.behGroup(m.kind, b) !== 'warp') notes.push(Tf('A door works on a tile with a door, stairs or mat ground type. This tile is {beh}: set one in Ground types.', { beh: DSMaps.behName(m.kind, b) }));
+    }
+    if (k === 'trig' && e.var === 0 && e.value !== 0) notes.push(T('Variable 0 is read as the number 0, so this trigger never runs until its variable and value are set.'));
+    return Workbench.card(EVN[k][0] + ' ' + (i + 1), txt(k === 'obj' ? 'id ' + e.id : ''), ...rows,
+      ...notes.map(t => h('div', { class: 'wb-hint mp-warn' }, txt(t))),
+      h('div', { class: 'mp-adds' }, h('button', { class: 'fr-btn danger', type: 'button', 'data-act': 'delete', disabled: !canDel, onclick: () => deleteEv() }, T('Delete'))));
   }
   function headerCard(m) {
     const i = S.sel, hd = m.header(i), ro = !m.writable;
@@ -941,12 +1139,19 @@ const DSMapsUI = (() => {
       else { ctx.fillStyle = EVC.obj; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.beginPath(); ctx.arc(x + 8, y + 8, 5.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
     }
   }
-  // what is at a tile of the map: a person (or the head of the one below), a door, a sign, a trigger
-  function eventOn(m, i, gx, gz) {
+  // what is under a point of the picture, by where each is drawn (lifted by the ground's height): a person by its
+  // sprite or tile (the one in front first), a door or sign by its tile, a trigger by its rectangle
+  function eventAtPx(m, i, J, px, py) {
     const hd = m.header(i); if (hd.events >= m.eventCount) return null;
-    const E = m.events(hd.events), find = (k, f) => { const n = E[k].findIndex(f); return n < 0 ? null : { k, i: n }; };
-    return find('obj', e => e.x === gx && e.z === gz) || find('warp', e => e.x === gx && e.z === gz) || find('bg', e => e.x === gx && e.z === gz)
-      || find('obj', e => e.x === gx && e.z === gz + 1) || find('trig', e => gx >= e.x && gz >= e.z && gx < e.x + Math.max(1, e.w) && gz < e.z + Math.max(1, e.l));
+    const E = m.events(hd.events), inR = (x, y, w, hh) => px >= x && py >= y && px < x + w && py < y + hh;
+    const objs = E.obj.map((e, n) => [e, n]).sort((a, b) => b[0].z - a[0].z);
+    for (const [e, n] of objs) {
+      const [x, y] = picAt(m, J, e.x, e.z), sp = owSprite(m, e.gfx, e.dir);
+      if (inR(x, y, 16, 16) || (sp && inR(x + 8 - sp.width / 2, y + 16 - sp.height, sp.width, sp.height))) return { k: 'obj', i: n };
+    }
+    for (const k of ['warp', 'bg']) { const n = E[k].findIndex(e => { const [x, y] = picAt(m, J, e.x, e.z); return inR(x, y, 16, 16); }); if (n >= 0) return { k, i: n }; }
+    const t = E.trig.findIndex(e => { const [x, y] = picAt(m, J, e.x, e.z); return inR(x, y, Math.max(1, e.w) * 16, Math.max(1, e.l) * 16); });
+    return t >= 0 ? { k: 'trig', i: t } : null;
   }
   const toBench = (i, tool, ev) => { S.tool = tool; if (ev !== undefined) S.ev = ev; openBench(i); };
   const goMap = i => { S.level = 'map'; S.sel = i; DS.sel.maps = i; DS.show('maps'); };
@@ -963,10 +1168,10 @@ const DSMapsUI = (() => {
     };
     J.ons.add(paint); paint();
     let down = null;
-    const tile = e => { const b = cv.getBoundingClientRect(), px = (e.clientX - b.left) / b.width * cv.width, py = (e.clientY - b.top) / b.height * cv.height; return [C.tx0 + Math.floor(px / 16), C.tz0 + Math.floor((py - J.top) / 16)]; };
+    const at = e => { const b = cv.getBoundingClientRect(); return eventAtPx(m, i, J, (e.clientX - b.left) / b.width * cv.width, (e.clientY - b.top) / b.height * cv.height); };
     cv.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
-    cv.addEventListener('click', e => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4) return; const ev = eventOn(m, i, ...tile(e)); if (ev) toBench(i, 'events', ev); });
-    cv.addEventListener('mousemove', e => { const ev = eventOn(m, i, ...tile(e)); cv.classList.toggle('on-ev', !!ev); cv.title = ev ? T(EVN[ev.k][0]) + ': ' + evName(m, ev.k, m.events(hd.events)[ev.k][ev.i]) : ''; });
+    cv.addEventListener('click', e => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4) return; const ev = at(e); if (ev) toBench(i, 'events', ev); });
+    cv.addEventListener('mousemove', e => { const ev = at(e); cv.classList.toggle('on-ev', !!ev); cv.title = ev ? T(EVN[ev.k][0]) + ': ' + evName(m, ev.k, m.events(hd.events)[ev.k][ev.i]) : ''; });
     const more = h('button', { class: 'bd-btn sq', type: 'button', title: T('More') }, '⋯');
     more.onclick = () => Board.menu(more, [
       hd.matrix === 0 && m.cells(i).length ? { label: T('Show it on the region'), go: () => { S.level = 'region'; S.center = i; DS.show('maps'); } } : null,
@@ -1146,7 +1351,9 @@ const DSMapsUI = (() => {
     if (S.level === 'map' && S.sel != null && m.header(S.sel)) drawMapBoard(root);
     else { S.level = 'region'; drawRegion(root); }
   }
-  return { screen, openBench, pickMap, close: () => { if (W) { Workbench.close(true); leftBench(); } }, get open() { return benchOn(); } };
+  // another screen opens a map on one of its events (ds-items' shops board: the mart clerk), as a click in the list does
+  const openAt = (i, ev) => { if (!benchOn()) DS.show('maps'); openBench(i, { ev }); };
+  return { screen, openBench, openAt, pickMap, close: () => { if (W) { Workbench.close(true); leftBench(); } }, get open() { return benchOn(); } };
 })();
 
 DS.screens.maps = function (root) { DSMapsUI.screen(root); };

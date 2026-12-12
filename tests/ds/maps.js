@@ -27,7 +27,7 @@ for (const f of process.argv.slice(2)) {
   const t0 = Date.now();
   const img = new NDS.Image(fs.readFileSync(f), path.basename(f));
   const g = DSGame.detect(img), M = DSMaps.of(g), kind = M.kind;
-  console.log(`== ${g.name} (${img.code}): ${M.count} maps, code ${M.code.packed ? 'packed (BLZ, ' + M.code.u8.length + ' bytes unpacked)' : 'not packed'}, headers at arm9+0x${M.tableOff.toString(16)}`);
+  console.log(`== ${g.name} (${img.code}): ${M.count} maps, code ${img.codePacked ? 'packed (BLZ, ' + img.arm9Code().length + ' bytes unpacked)' : 'not packed'}, headers at arm9+0x${M.tableOff.toString(16)}`);
 
   // ---------- the headers ----------
   const hs = M.headers();
@@ -35,12 +35,23 @@ for (const f of process.argv.slice(2)) {
   let bad = 0;
   for (const h of hs) if (!same(DSMaps.encodeHeader(kind, h), M.table().subarray(h.i * 24, h.i * 24 + 24))) bad++;
   check(bad === 0, 'headers written back differ: ' + bad);
+  { let n = 0, got = 0, sn = 0, sg = 0;      // people and signs with a script of their map's own file: most say a line found this way
+    for (const h of hs) {
+      if (h.events >= M.eventCount) continue;
+      const E = M.events(h.events);
+      for (const e of E.obj) if (e.script && !e.trainer && e.script < 1000) { n++; if (M.says(h.i, e.script)) got++; }
+      for (const b of E.bg) if (b.type !== 2 && b.script < 8000) { sn++; if (M.says(h.i, b.script)) sg++; }
+    }
+    check(n > 500 && got / n > 0.55, 'people who say a line: ' + got + ' of ' + n);
+    check(sn > 300 && sg / sn > 0.6, 'signs with their text: ' + sg + ' of ' + sn); }
   if (kind === 'pt') {
     const t = hs[411];
     check(t.id === 'T01' && M.placeName(411) === 'Twinleaf Town' && t.matrix === 0 && t.events === 390, 'Twinleaf: ' + JSON.stringify(t));
     // the same table game.js finds for the wild areas
     const areas = g.areaNames(), tw = areas && areas.get(t.wild);
     check(!!tw && tw.includes('Twinleaf Town'), 'Twinleaf\'s wild area');
+    // what a person says: the Collector by the player's house (script 5) says line 11 of Twinleaf's text
+    check(/^Technology just blows me away/.test(M.says(411, 5)), 'the Collector\'s line: ' + M.says(411, 5).slice(0, 40));
   } else {
     const nb = hs.find(h => h.id === 'T20');
     check(!!nb && M.placeName(nb.i) === 'New Bark Town' && nb.matrix === 0, 'New Bark Town: ' + JSON.stringify(nb));

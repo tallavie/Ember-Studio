@@ -18,7 +18,7 @@ const DSTrBoard = (() => {
   const UP = '<svg class="i" viewBox="0 0 16 16"><path d="m4.5 9.5 3.5-3.5 3.5 3.5"/></svg>';
   const PIN = '<svg class="i" viewBox="0 0 16 16"><path d="M8 14s4.5-4.2 4.5-7.5a4.5 4.5 0 0 0-9 0C3.5 9.8 8 14 8 14z"/><circle cx="8" cy="6.5" r="1.6"/></svg>';
   const PERSON = '<svg class="ds-tr-none" viewBox="0 0 64 64"><circle cx="32" cy="21" r="10"/><path d="M14 54c0-11 8-18 18-18s18 7 18 18"/></svg>';
-  const FILTERS = [['map', 'On the maps'], ['all', 'All'], ['free', 'Not on maps']];
+  const FILTERS = [['map', 'On the maps'], ['leader', 'Leaders & Elite Four'], ['rival', 'Rival'], ['all', 'All'], ['free', 'Free slots']];
   const GENDER = ['Any', 'Male', 'Female'];        // HeartGold / SoulSilver: 0 = the game picks
   const X = DSTrainers, G = () => DS.g;
   // a picture from ds-mons' DSGfx (js/ds/gfx.js: trainerPic, monPic, monIcon), at the game's size for the CSS to
@@ -33,7 +33,15 @@ const DSTrBoard = (() => {
   let B = null, cur = 1, mode = 'board', filter = 'map', rulesOpen = false;   // mode: 'board', 'all' or 'editor'
 
   // the trainer as the game shows them ("Youngster Tristan"), and the start of every History step about them
-  const label = id => { const g = G(), a = g.t.trdata.get(id); return (X.className(g, a[1]) + ' ' + (g.trainerName(id) || '')).trim() || '#' + id; };
+  // (as 0.7: with the number when another trainer has the same class and name, so History tells them apart)
+  const plain = id => { const g = G(), a = g.t.trdata.get(id); return (X.className(g, a[1]) + ' ' + (g.trainerName(id) || '')).trim(); };
+  let labCount = null, labKey = null;
+  const label = id => {
+    const g = G(), key = X.meetings(g);
+    if (labKey !== key) { labKey = key; labCount = new Map(); for (let k = 1; k < g.trainerCount; k++) { const l = plain(k); labCount.set(l, (labCount.get(l) || 0) + 1); } }
+    const l = plain(id);
+    return !l ? '#' + id : labCount.get(l) > 1 ? l + ' #' + id : l;
+  };
   const prefix = id => T('Trainers') + ' · ' + label(id);
   const mon = sp => G().species[sp] || '#' + sp;
   const clone = t => JSON.parse(JSON.stringify(t));
@@ -45,9 +53,14 @@ const DSTrBoard = (() => {
   const sw = (on, key, title, go) => h('button', { class: 'bd-sw' + (on ? ' on' : ''), type: 'button', role: 'switch', 'aria-checked': String(on), 'data-sw': key, title, onclick: go });
 
   // ---------- which trainers: the filter on the context pill (the one before / the next one go through them) ----------
+  // (0.7's filters: on the maps, the leaders with the Elite Four, the rival, all, and the free slots: as 0.7, a trainer
+  // no map starts who is not a leader, Elite Four or rival: room for a new trainer)
   function ids(f) {
     const g = G(), w = X.where(g), out = [];
-    for (let i = 1; i < g.trainerCount; i++) if (f === 'all' || !w || (f === 'map') === w.has(i)) out.push(i);
+    for (let i = 1; i < g.trainerCount; i++) {
+      const on = !!(w && w.has(i)), k = f === 'leader' || f === 'rival' || f === 'free' ? X.kindOf(g, i) : '';
+      if (f === 'map' ? on : f === 'leader' ? k === 'leader' || k === 'elite' : f === 'rival' ? k === 'rival' : f === 'free' ? !on && k === 'other' : true) out.push(i);
+    }
     return out;
   }
   function stepTo(id, dir) {
@@ -89,7 +102,24 @@ const DSTrBoard = (() => {
     clsBtn.onclick = () => Board.menu(clsBtn, cls.map((c, i) => real(c) ? { label: c, game: true, end: '#' + i, find: c + ' ' + i, on: i === t.cls,
       pic: picOf('trainerPic', i) || '',
       go: () => i !== t.cls && save(T('Class') + ' ' + ltr((cls[t.cls] || '#' + t.cls) + ' → ' + c), c2 => { c2.cls = i; }) } : null).filter(Boolean), { find: true });
-    const full = h('button', { class: 'bd-btn', type: 'button', title: T('Every field of this trainer, as a form'), onclick: () => { mode = 'editor'; DS.show('trainers'); } }, Frame.icon('card'), T('Full editor'));
+    // History of this trainer: the steps whose name starts with theirs (a click goes back to one), as 0.7's historyOf
+    const hist = h('button', { class: 'bd-btn', type: 'button', 'data-hist': id, title: T('The changes to this trainer: click one to go back to it') }, Frame.icon('hist'), T('History of this trainer'));
+    hist.onclick = () => {
+      const all = g.steps(), now = g.undo.length, pre = prefix(id) + ': ';
+      const mine = all.map((s, i) => ({ s, i })).filter(x => x.s.label.startsWith(pre));
+      Board.menu(hist, mine.length ? mine.map(({ s, i }) => ({ label: s.label.slice(pre.length), game: true, sub: i >= now ? T('greyed: not in the game you see now') : '',
+        end: new Date(s.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }), on: i === now - 1, go: () => DS.goTo(i + 1) }))
+        : [{ label: 'No changes to this trainer yet', go: () => {} }]);
+    };
+    // ⋯: the full editor, the map they stand on, all trainers
+    const at = ((X.where(g) || new Map()).get(id) || [])[0];
+    const more = h('button', { class: 'bd-btn sq', type: 'button', title: T('More') }, '⋯');
+    more.onclick = () => Board.menu(more, [
+      { label: 'Full editor', sub: T('every field of this trainer, as a form'), go: () => { mode = 'editor'; DS.show('trainers'); } },
+      ...(at && mapBench() ? [{ label: 'Show on the map', sub: txt(at.place || T('Map') + ' ' + at.map), go: () => openMap(at) }] : []),
+      ...(hasAll() ? [{ label: 'All trainers', sub: T('every trainer of the game on one board'), go: () => { mode = 'all'; DS.show('trainers'); } },
+        { label: 'Difficulty along the story', sub: T('where this trainer sits on the curve'), go: () => { mode = 'all'; DSTrsBoard.setCurve(true); } }] : []),
+    ]);
     return h('div', { class: 'bd-node', 'data-tr': id },
       tile, h('div', { class: 'bd-nmrow' }, nm),
       h('div', { class: 'bd-idrow' },
@@ -97,15 +127,51 @@ const DSTrBoard = (() => {
         h('span', { class: 'bd-dex' }, txt('#' + id)),
         h('button', { class: 'bd-step-btn', type: 'button', title: 'The next one', onclick: () => go(stepTo(id, 1)) }, svg(CHEV)),
         clsBtn),
-      h('div', { class: 'bd-acts' }, full));
+      h('div', { class: 'bd-acts' }, hist, more));
   }
+  // the colour of the class picture (0.7's Board.ring: the most used lively colour), for the node's ring and links
+  const rings = new WeakMap();
+  function ringOf(cls) {
+    const g = G(), Gx = typeof DSGfx !== 'undefined' ? DSGfx : null;
+    if (!g || !Gx || typeof Gx.trainer !== 'function') return null;
+    let m = rings.get(g.img); if (!m) rings.set(g.img, m = new Map());
+    if (m.has(cls)) return m.get(cls);
+    let best = null;
+    try {
+      const p = Gx.trainer(g, cls);
+      if (p) {
+        const n = new Array(16).fill(0); for (let i = 0; i < p.px.length; i++) n[p.px[i]]++;
+        let score = 0;
+        for (let k = 1; k < 16; k++) {
+          if (!n[k]) continue;
+          const v = p.pal[k], r = v & 255, gg = v >> 8 & 255, b = v >> 16 & 255;   // little-endian RGBA (gfx.js rgba())
+          const mx = Math.max(r, gg, b), mn = Math.min(r, gg, b), l = (mx + mn) / 510, sat = mx === mn ? 0 : (mx - mn) / (255 - Math.abs(mx + mn - 255));
+          if (sat < 0.35 || l < 0.28 || l > 0.8) continue;
+          const sc = n[k] * sat; if (sc > score) { score = sc; best = [r, gg, b]; }
+        }
+      }
+    } catch (e) { console.error(e); }
+    m.set(cls, best);
+    return best;
+  }
+  // the overworld sprite of a person on a map: ds-mons' DSGfx.overworldPic(g, sprite) -> canvas or null (not there yet:
+  // null), and its name from ds-map's DSMapSprites (the decomps' names) when that is in the page
+  // the person as they stand on the map: the zone event's direction is ds-mons' (0 up, 1 down, 2 left, 3 right)
+  const owPic = (sprite, dir) => picOf('overworldPic', sprite, dir >= 0 && dir <= 3 ? { dir } : {});
+  const spriteName = sprite => { const g = G(), S = typeof DSMapSprites !== 'undefined' ? DSMapSprites : null, t = S && S[g.key === 'pt' ? 'pt' : 'hgss']; return (t && t[sprite]) || ''; };
+  // ds-map's map bench (js/ds/maps.js), when it is in the page: a place opens there
+  const mapBench = () => typeof DSMapsUI !== 'undefined' && typeof DSMapsUI.openBench === 'function';
+  function openMap(a) { Board.closeMenu(); DS.show('maps'); DSMapsUI.openBench(a.map); }
+
+  // the item's icon from the ROM (ds-items' DSItems.iconCanvas), when that file is in the page
+  const itIcon = v => { if (!v || typeof DSItems === 'undefined' || typeof DSItems.iconCanvas !== 'function') return ''; try { return DSItems.iconCanvas(G(), v) || ''; } catch (e) { return ''; } };
 
   // ---------- In battle: the items they use, how smart (and rule by rule), double battle ----------
   function battle(t, warn) {
     const g = G(), items = g.itemNames;
     const itName = v => v ? items[v] || '#' + v : T('None');
     const slots = t.items.map((v, k) => {
-      const el = h('button', { class: 'bd-txt' + (v ? ' g' : ' dim'), type: 'button', 'data-item': k, title: 'Change the item' }, v ? h('bdi', { dir: 'auto' }, txt(itName(v))) : T('None'));
+      const el = h('button', { class: 'bd-txt' + (v ? ' g' : ' dim'), type: 'button', 'data-item': k, title: 'Change the item' }, v ? [itIcon(v), h('bdi', { dir: 'auto' }, txt(itName(v)))] : T('None'));
       el.onclick = () => pickItem(el, v, i => save(T('Items they use') + ' ' + ltr(itName(v) + ' → ' + itName(i)), c => { c.items[k] = i; }));
       return el;
     });
@@ -144,29 +210,30 @@ const DSTrBoard = (() => {
       L.length ? h('div', { class: 'ds-tls' }, ...rows) : h('div', { class: 'bd-say' }, T('No lines: this trainer says nothing in battle.')));
   }
 
-  // ---------- Where they battle: the maps (as text: the map editor is its own place), and Platinum's rematches ----------
+  // ---------- Where they battle: the maps (links to ds-map's bench when it is there), the person on the map ----------
   function whereCard(id) {
-    const g = G(), w = X.where(g), at = (w && w.get(id)) || [], rem = X.rematches(g), me = rem && rem.of.get(id);
+    const g = G(), w = X.where(g), at = (w && w.get(id)) || [];
     const people = at.filter(a => a.kind === 'person'), scripts = at.filter(a => a.kind === 'script');
-    const spot = a => h('span', { class: 'bd-chip ds-tr-at', title: a.kind === 'person' ? Tf('Map {m}, x {x}, y {y}', { m: a.map, x: a.x, y: a.y }) : Tf('Map {m}', { m: a.map }) },
+    // a place: a link to ds-map's map bench when it is in the page (0.7: the chip opens the map editor), text otherwise
+    const bench = mapBench();
+    const spot = a => h(bench ? 'button' : 'span', { class: 'bd-chip ds-tr-at', type: bench ? 'button' : null, 'data-map': a.map,
+      title: (a.kind === 'person' ? Tf('Map {m}, x {x}, y {y}', { m: a.map, x: a.x, y: a.y }) : Tf('Map {m}', { m: a.map })) + (bench ? ' · ' + T('click to open the map') : ''),
+      onclick: bench ? () => openMap(a) : null },
       svg(PIN), h('bdi', { dir: 'auto' }, txt(a.place || T('Map') + ' ' + a.map)),
-      a.kind === 'person' ? h('small', {}, txt(a.second ? T('second of two') : a.sight ? Tf('sees {n}', { n: a.sight }) : T('does not look'))) : h('small', {}, T('in a script')));
+      a.kind === 'person' ? h('small', {}, txt(a.second ? T('second of two') : a.sight ? Tf('sees {n}', { n: a.sight }) : T('does not look'))) : h('small', {}, T('in a script')),
+      bench ? svg(CHEV) : '');
     const kids = [];
     if (people.length) kids.push(h('div', { class: 'bd-chips' }, ...people.map(spot)));
+    // the person on the map: their overworld sprite (DSGfx.overworldPic when ds-mons has it), and its name
+    const first = people.find(a => !a.second) || people[0];
+    if (first) {
+      const ow = owPic(first.sprite, first.dir), nm = spriteName(first.sprite);
+      kids.push(h('div', { class: 'bd-kv ds-tr-ow' }, h('span', {}, T('On the map')),
+        h('span', { class: 'ds-tr-owv', title: Tf('Overworld sprite {n}', { n: first.sprite }) }, ow || '', h('small', {}, txt(nm || T('Sprite') + ' ' + first.sprite)))));
+    }
     if (scripts.length) kids.push(h('div', { class: 'bd-chips' }, ...scripts.map(spot)),
       h('div', { class: 'bd-say ds-tr-small' }, T('"In a script": a map\'s story starts this battle (a step on a spot, or after a talk). Read from the script bytes: less sure than a person standing there.')));
     if (!at.length) kids.push(h('div', { class: 'bd-say' }, w ? T('Not on any map, and no map\'s script was seen starting this battle.') : T('The maps of this game were not found.')));
-    if (me) {
-      const stages = me.e.ids;
-      const chipOf = (v, k) => {
-        const name = k ? Tf('Rematch {n}', { n: k }) : T('First battle');
-        if (!v) return null;
-        if (v === 0xFFFF) return h('span', { class: 'bd-chip ds-tr-st dim', title: T('This rematch keeps the team of the one before') }, txt(name), h('small', {}, T('same team')));
-        const lv = Math.max(0, ...g.trainer(v).team.map(p => p.level));
-        return h('button', { class: 'bd-chip ds-tr-st' + (v === id ? ' on' : ''), type: 'button', title: '#' + v, disabled: v === id, onclick: () => go(v) }, txt(name), h('small', {}, txt(ltr(T('Lv') + ' ' + lv))));
-      };
-      kids.push(h('div', { class: 'bd-sub ds-tr-vs' }, T('Vs. Seeker rematches')), h('div', { class: 'bd-chips' }, ...stages.map(chipOf).filter(Boolean)));
-    }
     const n = new Set(at.map(a => a.place)).size;
     return Board.card('Where they battle', n ? (n === 1 ? T('1 place') : Tf('{n} places', { n })) : '', ...kids);
   }
@@ -211,7 +278,7 @@ const DSTrBoard = (() => {
     // held item; the first one given lets the whole team hold items
     const it = t.held ? m.item : 0;
     const itBtn = h('button', { class: 'bd-txt' + (it ? ' g' : ' dim'), type: 'button', 'data-held': i, title: t.held ? 'Change the item' : 'No held items in this team: choosing one lets the team hold items' },
-      it ? h('bdi', { dir: 'auto' }, txt(items[it] || '#' + it)) : T('None'));
+      it ? [itIcon(it), h('bdi', { dir: 'auto' }, txt(items[it] || '#' + it))] : T('None'));
     itBtn.onclick = () => pickItem(itBtn, it, v => team(mon(sp) + ' ' + T('Holds') + ' ' + ltr((it ? items[it] : T('None')) + ' → ' + (v ? items[v] : T('None'))),
       (tm, c) => { if (!c.held) { c.held = true; tm.forEach(x => { x.item = 0; }); } tm[i].item = v; }));
     const iv = Board.numEdit('iv' + i, m.iv, { min: 0, max: 255, title: '0 = weakest, 255 = strongest (all its hidden strengths)',
@@ -249,6 +316,30 @@ const DSTrBoard = (() => {
       Board.next('lv' + t.team.length);                                // the new one is the last: its level opens to be typed
       save(Tf('{move} added', { move: mon(v) }), c => { c.team.push({ iv: last ? last.iv : 0, abil: 0, level, species: v, form: 0, item: 0, moves: c.moves ? X.movesAt(g, v, level) : null, seal: 0 }); });
     });
+    return el;
+  }
+
+  // ---------- every time you meet them: a strip over the board, and the versions of this battle (one per starter) ----------
+  function meetStrip(id) {
+    const g = G(), mt = X.meetings(g).get(id); if (!mt) return null;
+    const enc = mt.m.enc, ci = mt.i, w = X.where(g);
+    const place = e => { for (const s of e.slots) { const a = w && (w.get(s.id) || [])[0]; if (a) return a.place || T('Map') + ' ' + a.map; } return ''; };
+    // to another meeting: the version with the same starter as the one open now
+    const goTo = e => { const s = e.slots.find(x => x.v === mt.v) || e.slots[0]; if (s.id !== cur) go(s.id); };
+    const row = h('div', { class: 'bd-chs' });
+    enc.forEach((e, k) => {
+      const wide = Math.abs(k - ci) <= 2, on = k === ci, lv = ltr(T('Lv') + ' ' + e.lvl);
+      const p = e.same ? T('Same team') : place(e) || (e.seeker ? T('Vs. Seeker') : k ? T('Rematch') : '');
+      const tip = (e.seeker ? T('Vs. Seeker rematch') + ' · ' : '') + (e.same ? T('the team of the battle before') + ' · ' : '') + (p ? p + ' · ' : '') + lv;
+      if (k) row.append(h('span', { class: 'bd-ch-ar' }, svg(CHEV)));
+      row.append(h('button', { class: 'bd-ch' + (on ? ' on' : '') + (wide ? '' : ' dot'), type: 'button', 'data-meet': k, title: tip, onclick: () => goTo(e) },
+        h('span', { class: 'no' }, txt(k + 1)), wide && p ? h('bdi', { dir: 'auto', class: 't' }, txt(p)) : '', wide ? h('small', {}, txt(lv)) : ''));
+    });
+    const el = h('div', { class: 'bd-meet' }, h('div', { class: 'bd-meet-h' }, h('b', {}, T('Every time you meet them')), h('small', {}, txt(Tf('{n} battles', { n: enc.length })))), row);
+    const here = enc[ci];
+    if (here.slots.length > 1) el.append(h('div', { class: 'bd-meet-v' }, h('span', { class: 'lab' }, T('Their starter')),
+      ...here.slots.map(s => h('button', { class: 'bd-ver' + (s.id === cur ? ' on' : ''), type: 'button', 'data-ver': s.id, title: '#' + s.id, onclick: () => { if (s.id !== cur) go(s.id); } },
+        picOf('monIcon', s.v, 0) || '', h('bdi', { dir: 'auto' }, txt(mon(s.v)))))));
     return el;
   }
 
@@ -312,7 +403,11 @@ const DSTrBoard = (() => {
     const bw = [], tw = [];
     if (t.double && t.team.length < 2) bw.push(T('A double battle needs at least 2 Pokémon.'));
     if (!t.team.length) tw.push(T('No Pokémon: this battle would not start.'));
+    const oc = hasAll() ? DSTrsBoard.onCurve(id) : null;
+    if (oc && oc.off) tw.push(Tf('Their strongest Pokémon is level {n}; about {e} is usual here in the story.', { n: oc.y, e: oc.exp }));
     const nd = node(id, t); B.put(nd, 0, 0);
+    const rc = ringOf(t.cls);
+    if (rc) { nd.style.setProperty('--ring', 'rgb(' + rc.join(',') + ')'); nd.style.setProperty('--ring-rgb', rc.join(',')); }
     const box = { x: 0, y: 0, w: nd.offsetWidth, h: nd.offsetHeight };
     const start = [battle(t, bw), whereCard(id)];
     const mems = t.team.map((m, i) => member(t, i)), end = [teamHead(t, tw), ...mems, addTile(t)].filter(Boolean);
@@ -325,7 +420,10 @@ const DSTrBoard = (() => {
     const say = sayCard(id); B.row('below', [say], box);
     for (const c of start) B.link(c, nd);
     B.link(say, nd);
-    for (const c of mems) B.link(c, nd, 'relation', 'var(--acc)');
+    for (const c of mems) B.link(c, nd, 'relation', rc ? 'rgb(' + rc.join(',') + ')' : 'var(--acc)');
+    // over everything: every time you meet them, centred on the node
+    const ms = meetStrip(id);
+    if (ms) { B.world.append(ms); const top = Math.min(0, (box.h - hs) / 2, (box.h - he) / 2); B.put(ms, (box.w - ms.offsetWidth) / 2, top - ms.offsetHeight - 36); }
     B.view.append(Board.ladder(steps('board'), B));
     Board.show(B);
   }
@@ -335,11 +433,27 @@ const DSTrBoard = (() => {
   DS.screens.trainers = function (root) {
     if (this.view('trainers') === 'table') { old.call(this, root); return; }
     if (mode === 'editor') { old.call(this, root); root.append(fixedLadder()); return; }
-    if (mode === 'all' && hasAll()) { DSTrsBoard.render(root, { go, steps, viewSeg }); return; }
+    if (mode === 'all' && hasAll()) { DSTrsBoard.render(root, { go, steps, viewSeg, ids, get filter() { return filter; }, setFilter: k => { filter = k; } }); return; }
     render(root, this.sel.trainers);
   };
   DS.viewSwitch = function (p) { return p === 'trainers' ? viewSeg() : oldSwitch.call(this, p); };
   DS.open = function (place, id) { if (place === 'trainers') mode = 'board'; return oldOpen.call(this, place, id); };
 
-  return { render, ids, label, go, steps, viewSeg, get board() { return B; }, get mode() { return mode; } };
+  // ---------- a small card of one trainer, for other screens (ds-map's People & doors) ----------
+  // The class picture, class and name, what they say when they see you, the team in short, and a button that opens their
+  // board (o.open replaces it). null for a number out of range.
+  function mini(id, o = {}) {
+    const g = G(), b = g && X.brief(g, id); if (!b) return null;
+    const open = o.open || (() => DS.open('trainers', id));
+    return h('div', { class: 'bd-card ds-trm', 'data-tr': id },
+      h('div', { class: 'ds-trm-pic' }, picOf('trainerPic', b.cls) || svg(PERSON)),
+      h('div', { class: 'ds-trm-tx' },
+        h('small', { class: 'ds-trm-k' }, T('Trainer'), txt(' · ' + ltr('#' + id))),
+        h('bdi', { class: 'ds-trm-n', dir: 'auto' }, txt(b.label || '#' + id)),
+        b.line ? h('div', { class: 'ds-trm-say' }, h('bdi', { dir: 'auto' }, txt('“' + b.line + '”'))) : '',
+        h('small', { class: 'ds-trm-t' }, txt((b.n === 1 ? T('1 Pokémon') : Tf('{n} Pokémon', { n: b.n })) + (b.n ? ' · ' + ltr(T('up to Lv') + ' ' + b.lvl) : ''))),
+        h('button', { class: 'bd-btn', type: 'button', 'data-open-tr': id, onclick: open }, Frame.icon('board'), T('Open the trainer'))));
+  }
+
+  return { render, ids, label, go, steps, viewSeg, mini, get board() { return B; }, get mode() { return mode; } };
 })();

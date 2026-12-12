@@ -1,9 +1,11 @@
 // Ember Studio DS: Cast › Trainers, all of them on one board (the 0.7 design, the GBA js/trsboard.js). One tile per
-// person (Platinum: a trainer and their Vs. Seeker rematches are one person, with how many times you battle them), in
+// person (js/ds/trainers.js meetings(): the rival's battles and versions, Vs. Seeker rematches, a name met again are one
+// person, with how many times you battle them), in
 // groups by the place of their first battle (js/ds/trainers.js where()). The bands close at the gym leaders, by level
 // (the DS games keep no story order the editor can read): a place goes with the first leader stronger than its
 // trainers. Then the trainers no map was seen starting, and the free slots (no name or no team). Pointing at a trainer
-// shows them closer (picture, team, place); a click opens their board. Nothing is edited here.
+// shows them closer (picture, team, place); a click opens their board. The pill's filters (0.7's) light some and dim
+// the rest; "Difficulty along the story" adds 0.7's curve on top. Nothing is edited here.
 'use strict';
 
 const DSTrsBoard = (() => {
@@ -23,35 +25,42 @@ const DSTrsBoard = (() => {
   let B = null, nav = null, box = null, call = null, count = null, people = [], free = [], query = '';
 
   // ---------- the people: one per person, with every trainer number they battle you as ----------
-  const kindOf = c => /elite four|champion/i.test(c) ? 'elite' : /leader/i.test(c) ? 'leader' : /rival/i.test(c) ? 'rival' : 'other';
+  const FILTERS = [['map', 'On the maps'], ['leader', 'Leaders & Elite Four'], ['rival', 'Rival'], ['all', 'All'], ['free', 'Free slots']];
   function persons() {
-    const g = G(), w = X.where(g), rem = X.rematches(g), cls = g.trClasses.map(X.shown), out = [], frees = [], seen = new Set();
+    const g = G(), w = X.where(g), M = X.meetings(g), cls = g.trClasses.map(X.shown), out = [], frees = [], seen = new Set();
+    const placeOf = id => { const L = (w && w.get(id)) || []; return L.length ? { place: L[0].place || T('Map') + ' ' + L[0].map, script: L.every(a => a.kind === 'script') } : null; };
     for (let i = 1; i < g.trainerCount; i++) {
-      const r = rem && rem.of.get(i), id = r ? r.e.ids[0] : i;          // a rematch stage: its person is the first battle
-      if (seen.has(id)) continue;
-      const t = g.trainer(id), name = g.trainerName(id) || '';
-      seen.add(id);
-      if (!name.trim() || !t.team.length) { frees.push(id); continue; }
-      const slots = r ? r.e.ids.filter(v => v && v !== 0xFFFF) : [id];
-      slots.forEach(s => seen.add(s));
-      const at = slots.map(s => (w && w.get(s)) || []).find(a => a.length) || [];
-      const c = cls[t.cls] || '';
-      out.push({ first: id, slots, n: slots.length, last: slots[slots.length - 1], cls: t.cls, kind: kindOf(c), name,
-        label: (c + ' ' + name).trim(), lvl: Math.max(...t.team.map(m => m.level)), place: at.length ? at[0].place || T('Map') + ' ' + at[0].map : null, script: !!at.length && at.every(a => a.kind === 'script') });
+      if (seen.has(i)) continue;
+      if (!(g.trainerName(i) || '').trim() || !g.trainer(i).team.length) { seen.add(i); frees.push(i); continue; }
+      const mt = M.get(i);
+      let slots = [i], first = i, last = i, n = 1, versions = 0, seeker = false;
+      if (mt) {
+        const enc = mt.m.enc, end = enc[enc.length - 1];
+        slots = [...new Set(enc.flatMap(e => e.slots.map(x => x.id)))];
+        n = enc.length; versions = mt.m.versions ? enc[0].slots.length : 0; seeker = enc.some(e => e.seeker);
+        // the first meeting a map starts (HeartGold's rival: the Cherrygrove battle, not the unused one before it)
+        const k0 = enc.findIndex(e => e.slots.some(x => placeOf(x.id))), e0 = enc[Math.max(0, k0)];
+        const s0 = e0.slots.find(x => placeOf(x.id)) || e0.slots[0];
+        first = s0.id; last = (end.slots.find(x => x.v === s0.v) || end.slots[0]).id;
+      }
+      slots.forEach(x => seen.add(x));
+      const t = g.trainer(first), name = g.trainerName(first) || '', c = cls[t.cls] || '', at = placeOf(first);
+      out.push({ first, slots, n, last, versions, seeker, cls: t.cls, kind: X.kindOf(g, first), name,
+        label: (c + ' ' + name).trim(), lvl: Math.max(...t.team.map(m => m.level)), place: at ? at.place : null, script: !!at && at.script });
     }
-    out.forEach((p, i) => { p.i = i; });
+    out.forEach((p, k) => { p.i = k; });
     return { out, frees };
   }
 
   // ---------- the bands: each closes at a gym leader (their first battle), by level ----------
-  function bands() {
+  function bands(ps = people) {
     const byPlace = new Map();
-    for (const p of people) if (p.place) { if (!byPlace.has(p.place)) byPlace.set(p.place, { place: p.place, ps: [] }); byPlace.get(p.place).ps.push(p); }
+    for (const p of ps) if (p.place) { if (!byPlace.has(p.place)) byPlace.set(p.place, { place: p.place, ps: [] }); byPlace.get(p.place).ps.push(p); }
     const groups = [...byPlace.values()];
     for (const gr of groups) { gr.ps.sort((x, y) => x.lvl - y.lvl || x.first - y.first); const l = gr.ps.map(p => p.lvl); gr.lvl = l[(l.length - 1) >> 1]; }
     // each leader once, at their weakest battle on a map
     const first = new Map();
-    for (const p of people) if (p.kind === 'leader' && p.place && (!first.has(p.name) || p.lvl < first.get(p.name).lvl)) first.set(p.name, p);
+    for (const p of ps) if (p.kind === 'leader' && p.place && (!first.has(p.name) || p.lvl < first.get(p.name).lvl)) first.set(p.name, p);
     const ch = [...first.values()].sort((x, y) => x.lvl - y.lvl || x.first - y.first).map(p => ({ top: p.lvl, leaders: [p], gs: [], home: null }));
     const after = { gs: [], leaders: null };
     for (const gr of groups) {
@@ -70,8 +79,22 @@ const DSTrsBoard = (() => {
   let thumbs = new Map(), thumbG = null;
   function thumb(cls) {
     if (thumbG !== G()) { thumbs = new Map(); thumbG = G(); }
-    if (!thumbs.has(cls)) { const cv = picOf('trainerPic', cls); thumbs.set(cls, cv ? cv.toDataURL() : ''); }
+    if (!thumbs.has(cls)) { let u = ''; try { u = crop(cls); } catch (e) { console.error(e); } thumbs.set(cls, u); }
     return thumbs.get(cls);
+  }
+  // the class picture cut to the figure (its painted pixels), square and standing on the bottom: the whole person fits
+  // the tile, as 0.7's 64-pixel pictures do
+  function crop(cls) {
+    const cv = picOf('trainerPic', cls); if (!cv) return '';
+    const raw = typeof DSGfx.trainer === 'function' ? DSGfx.trainer(G(), cls) : null;
+    if (!raw) return cv.toDataURL();
+    let x0 = raw.w, y0 = raw.h, x1 = -1, y1 = -1;
+    for (let y = 0; y < raw.h; y++) for (let x = 0; x < raw.w; x++) if (raw.px[y * raw.w + x]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (x1 < 0) return cv.toDataURL();
+    const bw = x1 - x0 + 1, bh = y1 - y0 + 1, side = Math.max(bw, bh) + 2, c = document.createElement('canvas');
+    c.width = c.height = side;
+    c.getContext('2d').drawImage(cv, x0, y0, bw, bh, Math.floor((side - bw) / 2), side - bh - 1, bw, bh);
+    return c.toDataURL();
   }
   const initials = s => s.split(/[\s&]+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('');
   function tile(p) {
@@ -84,6 +107,7 @@ const DSTrsBoard = (() => {
   const places = (p, n) => (p === 1 ? T('1 place') : Tf('{n} places', { n: p })) + ' · ' + (n === 1 ? T('1 trainer') : Tf('{n} trainers', { n }));
   function build(width) {
     box = h('div', { class: 'bd-all bd-trs', style: { width: width + 'px' } });
+    if (showCurve) box.append(curveBox(width));
     const { out, leaders } = bands();
     out.forEach((b, k) => {
       const n = b.gs.reduce((s, gr) => s + gr.ps.length, 0), sub = [txt(places(b.gs.length, n))];
@@ -118,13 +142,13 @@ const DSTrsBoard = (() => {
     const g = G(), t = g.trainer(p.first), cls = X.className(g, t.cls);
     const pic = picOf('trainerPic', t.cls) || h('span', { class: 'ds-tt-l' }, txt(initials(cls)));
     const rows = [h('div', { class: 'bd-tcr' }, p.n > 1 ? h('span', { class: 'lab' }, T('First battle')) : '', teamRow(t))];
-    if (p.n > 1) rows.push(h('div', { class: 'bd-tcr' }, h('span', { class: 'lab' }, T('Last rematch')), teamRow(g.trainer(p.last))));
+    if (p.n > 1) rows.push(h('div', { class: 'bd-tcr' }, h('span', { class: 'lab' }, T('Last battle')), teamRow(g.trainer(p.last))));
     call.replaceChildren(
       h('div', { class: 'bd-tch' }, h('div', { class: 'gr' }, pic), h('div', { class: 'tx' },
         h('small', { class: 'c' }, h('bdi', { dir: 'auto' }, txt(cls))),
         h('bdi', { class: 'g', dir: 'auto' }, txt(p.name)),
         h('small', { class: 'w' }, h('bdi', { dir: 'auto' }, txt(p.place ? p.place + (p.script ? ' (' + T('in a script') + ')' : '') : T('Not on any map'))), txt(' · ' + ltr('#' + p.first))),
-        p.n > 1 ? h('small', { class: 'n' }, txt(Tf('{n} battles', { n: p.n }) + ' · ' + T('Vs. Seeker'))) : '')),
+        p.n > 1 ? h('small', { class: 'n' }, txt(Tf('{n} battles', { n: p.n }) + (p.versions ? ' · ' + Tf('{n} versions', { n: p.versions }) : '') + (p.seeker ? ' · ' + T('Vs. Seeker') : ''))) : '')),
       ...rows,
       h('div', { class: 'ft' }, h('span', { class: 'k' }, T('Click to open their board'))));
   }
@@ -142,12 +166,15 @@ const DSTrsBoard = (() => {
   }
 
   // ---------- Find: the rest dims, names appear under a few ----------
+  let inF = null;                            // the trainers of the pill's filter (read once a filter)
   function lit() {
-    const q = query.trim().toLowerCase().replace(/^#/, '');
-    if (!q) return null;
+    const f = nav.filter, q = query.trim().toLowerCase().replace(/^#/, '');
+    if (f === 'all' && !q) return null;
+    if (f !== 'all' && (!inF || inF.f !== f)) inF = { f, set: new Set(nav.ids(f)) };
+    const ok = (slots, text) => (f === 'all' || slots.some(s => inF.set.has(s))) && (!q || slots.some(s => String(s) === q) || text.toLowerCase().includes(q));
     const on = new Set();
-    for (const p of people) if (p.slots.some(s => String(s) === q) || (p.label + ' ' + (p.place || '')).toLowerCase().includes(q)) on.add('p' + p.i);
-    for (const id of free) if (String(id) === q) on.add('f' + id);
+    for (const p of people) if (ok(p.slots, p.label + ' ' + (p.place || ''))) on.add('p' + p.i);
+    for (const id of free) if (ok([id], '')) on.add('f' + id);
     return on;
   }
   function filter() {
@@ -181,16 +208,103 @@ const DSTrsBoard = (() => {
     find.title = T('Find a trainer: name, class, number or place (Enter opens the first)');
     find.addEventListener('keydown', e => { if (e.key !== 'Enter') return; e.preventDefault(); const te = box && box.querySelector('.bd-tt.hit'); if (te) open(te); });
     count = h('span', { class: 'cnt' });
-    DSFrame.context([...nav.viewSeg(), DataTable.dv(), find, count]);
+    const seg = h('div', { class: 'seg' }, ...FILTERS.map(([k, l]) => h('button', { class: nav.filter === k ? 'on' : '', 'data-filter': k,
+      onclick: () => { nav.setFilter(k); pill(); filter(); } }, T(l))));
+    const cb = h('button', { class: showCurve ? 'on' : '', 'data-curve': '', title: T('Each trainer\'s strongest Pokémon, place by place, against the gym leaders'),
+      onclick: () => setCurve(!showCurve) }, T('Difficulty along the story'));
+    DSFrame.context([...nav.viewSeg(), DataTable.dv(), seg, DataTable.dv(), find, count, DataTable.dv(), cb]);
   }
 
-  // draw all the trainers in root. n: { go(id), steps(on), viewSeg() }
+  // ---------- difficulty along the story (0.7's curve): each person's first battle, place by place ----------
+  // x: the band (it closes at a gym leader) and the place's position in it; y: the strongest Pokémon of the first battle.
+  // The usual level runs from 5 at the start through each leader; a trainer stands out when stronger than the next
+  // leader (+3) or much weaker than the last one beaten (0.7's bounds).
+  let showCurve = false, jumpTop = false;
+  function curve(ps) {
+    const { out } = bands(ps), pts = [], leaders = [];
+    out.forEach((b, bi) => b.gs.forEach((gr, gi) => gr.ps.forEach((p, pi) => {
+      const q = { p, x: bi + (gi + 0.15 + 0.7 * (pi + 0.5) / gr.ps.length) / b.gs.length, y: p.lvl, kind: p.kind };
+      pts.push(q); if (b.leaders && b.leaders.includes(p)) leaders.push(q);
+    })));
+    leaders.sort((a, b) => a.x - b.x);
+    const anchors = [{ x: 0, y: 5 }].concat(leaders.map(l => ({ x: l.x, y: l.y })));
+    const expect = x => {
+      for (let i = 1; i < anchors.length; i++) if (x <= anchors[i].x) { const a = anchors[i - 1], b = anchors[i]; return a.y + (b.y - a.y) * (x - a.x) / Math.max(1e-6, b.x - a.x); }
+      const l = anchors[anchors.length - 1]; return l.y + Math.min(15, (x - l.x) * 10);
+    };
+    for (const q of pts) {
+      const prev = [...leaders].reverse().find(l => l.x < q.x), next = leaders.find(l => l.x >= q.x);
+      q.lo = Math.round((prev ? prev.y : 5) * 0.6) - 2; q.hi = next ? next.y + 3 : (prev ? prev.y : 5) + 15;
+      q.exp = Math.round(expect(q.x)); q.off = q.kind === 'other' && (q.y > q.hi || q.y < q.lo);
+    }
+    return { pts, leaders, expect, n: out.length };
+  }
+  // where one trainer sits on the curve (for the warning on their board): read again after every change
+  let cc = null;
+  function onCurve(id) {
+    const g = G(), key = X.meetings(g);        // a new object whenever the trainers, their teams, names or maps change
+    if (!cc || cc.g !== g || cc.key !== key) { let c = { pts: [] }; try { c = curve(persons().out); } catch (e) { console.error(e); } cc = { g, key, c }; }
+    return cc.c.pts.find(q => q.p.first === id) || null;
+  }
+  const COL = { leader: '#f2b705', elite: '#9b59b6', rival: '#3b82f6', other: '#9aa1b1' };
+  function curveBox(width) {
+    const c = curve(people), W = width - 32, H = 280, L = 34, Bm = 40, R = 10, Tm = 10, dpr = window.devicePixelRatio || 1;
+    const maxY = Math.max(70, ...c.pts.map(q => q.y)) + 5, maxX = Math.max(1, c.n);
+    const X = x => L + (W - L - R) * x / maxX, Y = y => H - Bm - (H - Bm - Tm) * y / maxY;
+    const cv = h('canvas', { class: 'ds-curve', width: Math.round(W * dpr), height: Math.round(H * dpr), style: { width: W + 'px', height: H + 'px' } });
+    let hover = null;
+    const draw = () => {
+      const ctx = cv.getContext('2d'), css = getComputedStyle(document.body);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+      ctx.font = '11px ' + (css.fontFamily || 'sans-serif'); ctx.fillStyle = css.getPropertyValue('--ink3') || '#888'; ctx.strokeStyle = 'rgba(128,128,128,.22)';
+      for (let y = 0; y <= maxY; y += 10) { ctx.beginPath(); ctx.moveTo(L, Y(y)); ctx.lineTo(W - R, Y(y)); ctx.stroke(); ctx.fillText(String(y), 6, Y(y) + 4); }
+      // the leaders under the axis
+      ctx.textAlign = 'center';
+      for (const l of c.leaders) { ctx.fillText(l.p.name, X(l.x), H - Bm + 16); ctx.fillText(ltr(T('Lv') + ' ' + l.y), X(l.x), H - Bm + 30); ctx.beginPath(); ctx.moveTo(X(l.x), Tm); ctx.lineTo(X(l.x), H - Bm); ctx.stroke(); }
+      ctx.textAlign = 'start';
+      ctx.strokeStyle = 'rgba(80,160,255,.8)'; ctx.lineWidth = 2; ctx.beginPath();
+      for (let k = 0; k <= 200; k++) { const x = maxX * k / 200, y = c.expect(x); k ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y)); }
+      ctx.stroke(); ctx.lineWidth = 1;
+      for (const q of c.pts) {
+        const r = q.kind === 'other' ? 3 : 5;
+        ctx.fillStyle = q.off ? '#e03131' : COL[q.kind] || COL.other; ctx.beginPath(); ctx.arc(X(q.x), Y(q.y), r, 0, 7); ctx.fill();
+        if (q === hover) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(X(q.x), Y(q.y), r + 3, 0, 7); ctx.stroke(); ctx.lineWidth = 1; }
+      }
+    };
+    const near = e => {
+      const r = cv.getBoundingClientRect(), z = r.width / W, mx = (e.clientX - r.left) / z, my = (e.clientY - r.top) / z;
+      let best = null, d = 64;
+      for (const q of c.pts) { const dd = (X(q.x) - mx) ** 2 + (Y(q.y) - my) ** 2; if (dd < d) { d = dd; best = q; } }
+      return best;
+    };
+    cv.addEventListener('pointermove', e => {
+      const q = near(e); if (q === hover) return; hover = q; draw();
+      cv.style.cursor = q ? 'pointer' : '';
+      cv.title = q ? q.p.label + ' · ' + ltr(T('Lv') + ' ' + q.y) + (q.p.place ? ' · ' + q.p.place : '') + (q.off ? ' · ' + Tf('about {e} is usual here', { e: q.exp }) : '') : '';
+    });
+    cv.addEventListener('pointerleave', () => { hover = null; draw(); });
+    cv.addEventListener('click', e => { const q = near(e); if (q) nav.go(q.p.first); });
+    cv.addEventListener('pointerdown', e => e.stopPropagation());
+    draw();
+    const key = (col, label) => h('span', { class: 'ds-ck' }, h('i', { style: { background: col } }), T(label));
+    const off = c.pts.filter(q => q.off).length;
+    return h('div', { class: 'bd-ab ds-curve-ab' },
+      h('div', { class: 'bd-abh' }, h('b', {}, T('Difficulty along the story')),
+        h('span', {}, T('The strongest Pokémon of each trainer\'s first battle, place by place; the bands end at the gym leaders') + ' · ' + (off === 1 ? T('1 far off the curve') : Tf('{n} far off the curve', { n: off })))),
+      cv,
+      h('div', { class: 'ds-ckeys' }, key(COL.leader, 'Leader'), key(COL.elite, 'Elite Four, champion'), key(COL.rival, 'Rival'), key(COL.other, 'Trainer'),
+        key('#e03131', 'Far off the curve'), h('span', { class: 'ds-ck' }, h('i', { class: 'ln' }), T('Usual level'))));
+  }
+  function setCurve(on) { showCurve = on; jumpTop = on; DS.show('trainers'); }
+
+  // draw all the trainers in root. n: { go(id), steps(on), viewSeg(), ids(f), filter, setFilter(f) }
   function render(root, n) {
     const g = G();
     nav = n;
     Board.closeMenu();
     const host = h('div', { class: 'bd-host' }); root.append(host);
     B = P.open(host, 'all:' + g.name);
+    inF = null;
     ({ out: people, frees: free } = persons());
     const width = Math.max(760, Math.min(1400, B.view.clientWidth - 96));
     B.put(build(width), 0, 0);
@@ -211,8 +325,8 @@ const DSTrsBoard = (() => {
     box.addEventListener('pointerleave', hideCall);
     B.view.append(Board.ladder(n.steps('all'), B));
     // the first time: from the top, at their own size; then where you left it
-    if (B.kept) Board.show(B);
-    else { B.setState({ x: Math.max(16, (B.view.clientWidth - width) / 2), y: Board.pad().t + 18, z: 1 }); Board.drawn(B.world); }
+    if (B.kept && !jumpTop) Board.show(B);
+    else { jumpTop = false; B.setState({ x: Math.max(16, (B.view.clientWidth - width) / 2), y: Board.pad().t + 18, z: 1 }); Board.drawn(B.world); }
   }
-  return { render, persons, bands: () => bands(), get people() { return people; }, get board() { return B; } };
+  return { render, persons, bands: () => bands(), curve: () => curve(people), onCurve, setCurve, get people() { return people; }, get board() { return B; } };
 })();

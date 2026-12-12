@@ -236,9 +236,10 @@ for (const f of process.argv.slice(2)) {
 
     // ---------- writing a menu icon ----------
     {
-      let bad = 0;                                       // every icon reads back as the same bytes it was read from
-      for (let n = 1; n < 494; n++) { const r = DSGfx.iconRaw(g, n); if (!r || DSGfx.iconWrite(g, n, r.px) !== false) bad++; }
-      check(!bad && !img.overrides.size, `every icon writes back as it was (${bad} not)`);
+      let bad = 0;                                       // every icon (forms and eggs too) reads back as the same bytes it was read from
+      const icons = DSGfx.narc(img, DSGfx.GAMES[g.key].icons).files.length - DSGfx.ICON0;
+      for (let n = 1; n < icons; n++) { const r = DSGfx.iconRaw(g, n); if (!r || DSGfx.iconWrite(g, n, r.px) !== false) bad++; }
+      check(!bad && !img.overrides.size && icons > 535, `all ${icons - 1} icons write back as they were (${bad} not)`);
       const n = DSGfx.iconNumber(g, 25, 0), r = DSGfx.iconRaw(g, n), q = r.px.slice(), next = DSGfx.iconRaw(g, n + 1).px;
       for (let x = 4; x < 28; x++) { q[16 * 32 + x] = 1; q[(32 + 16) * 32 + x] = 2; }
       const id = img.id(DSGfx.GAMES[g.key].icons), f0 = img.file(id);

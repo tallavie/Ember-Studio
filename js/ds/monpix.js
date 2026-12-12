@@ -117,9 +117,20 @@ const DSMonPix = (() => {
   // ---------- the menu icon: a workbench of its own, as 0.7 keeps it apart from the battle pictures ----------
   // 32 × 64: its two frames, the first on top. Its colours are one of the 3 palettes every icon shares: they are not
   // changed here; the icon picks another of the three (a byte in the game code: Platinum).
-  function iconPicture(sp) {
-    const g = G(), n = DSGfx.iconNumber(g, sp, 0);
-    return { k: 'icon', kind: 'icon', set: 'normal', label: 'Menu icon', ground: false, n,
+  // the forms with an icon of their own (DSGfx.FORM_ICONS): their names, the first being the base form's
+  const FORMS = { 201: ['A', ...'BCDEFGHIJKLMNOPQRSTUVWXYZ!?'], 386: ['Normal', 'Attack', 'Defense', 'Speed'], 412: ['Plant Cloak', 'Sandy Cloak', 'Trash Cloak'],
+    413: ['Plant Cloak', 'Sandy Cloak', 'Trash Cloak'], 422: ['West Sea', 'East Sea'], 423: ['West Sea', 'East Sea'], 487: ['Altered', 'Origin'], 492: ['Land', 'Sky'],
+    479: ['Rotom', 'Heat', 'Wash', 'Frost', 'Fan', 'Mow'], 351: ['Normal', 'Sunny', 'Rainy', 'Snowy'], 421: ['Overcast', 'Sunshine'] };
+  function iconPictures(sp) {
+    const g = G(), t = DSGfx.FORM_ICONS[sp] || (g.key !== 'pt' && DSGfx.FORM_ICONS_HGSS[sp]), names = FORMS[sp] || [];
+    const out = [];
+    for (let f = 0; f <= (t ? t[1] : 0); f++) { const p = iconPicture(sp, f, t ? 'Menu icon · ' + (names[f] || 'form ' + f) : 'Menu icon'); if (p.read()) out.push(p); }
+    return out;
+  }
+  // each icon its own set: a form may use another of the three palettes
+  function iconPicture(sp, f = 0, label = 'Menu icon') {
+    const g = G(), n = DSGfx.iconNumber(g, sp, f);
+    return { k: f ? 'icon' + f : 'icon', kind: 'icon', set: 'i' + n, label, ground: false, n,
       read: () => { if (G() !== g) return null; const r = DSGfx.iconRaw(g, n); return r && { px: r.px, pal: r.pal, w: 32, h: 64 }; },
       write: px => { if (G() !== g) throw new Error('Another game is open now: this picture was not written'); DSGfx.iconWrite(g, n, px); } };
   }
@@ -135,7 +146,7 @@ const DSMonPix = (() => {
       c.getContext('2d').putImageData(id, 0, 0); return c; };
     const pals = h('div', { class: 'ds-pb-ipals' }, ...[0, 1, 2].map(k => h('button', { class: 'fr-btn' + (r && r.pn === k ? ' on' : ''), disabled: !can || null,
       title: T(can ? 'Draw this icon with these colours' : 'Not in this game'),
-      onclick: () => History.step('Pokémon · ' + nm + ': ' + T('Menu icon') + ' · ' + T('palette') + ' ' + k, () => DSGfx.iconPalSet(g, p.n, k)) }, h('b', {}, String(k)), strip(k))));
+      onclick: () => History.step('Pokémon · ' + nm + ': ' + T(p.label) + ' · ' + T('palette') + ' ' + k, () => DSGfx.iconPalSet(g, p.n, k)) }, h('b', {}, String(k)), strip(k))));
     const cv = h('canvas', { class: 'pixel ds-pb-menu', width: 64, height: 32 });
     const draw = () => { const both = new Uint8Array(64 * 32); for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) { both[y * 64 + x] = ed.px[y * 32 + x]; both[y * 64 + 32 + x] = ed.px[(32 + y) * 32 + x]; }
       cv.getContext('2d').putImageData(Gfx.toImageData(both, 64, 32, ed.pal, true), 0, 0); };
@@ -156,20 +167,20 @@ const DSMonPix = (() => {
         if (!res) return false;
         px = new Uint8Array(32 * 64); px.set(res.px.subarray(0, 1024)); px.set(res.px.subarray(0, 1024), 1024);
       }
-      History.step('Pokémon · ' + name(sp) + ': ' + T('Menu icon') + ' · ' + T('Import PNG'), () => p.write(px));
+      History.step('Pokémon · ' + name(sp) + ': ' + T(p.label) + ' · ' + T('Import PNG'), () => p.write(px));
       toast(T('Imported, in the icon\'s own colours'));
       return true;
     } catch (x) { toast(x.message, 'err'); return false; }
   }
-  function openIcon(sp) {
+  function openIcon(sp, k = 'icon') {
     const g = G(); if (!g || typeof PixelBench === 'undefined') return null;
-    const p = iconPicture(sp); if (!p.read()) { toast(T('This picture was not found in the game.'), 'err'); return null; }
+    const pics = iconPictures(sp); if (!pics.length) { toast(T('This picture was not found in the game.'), 'err'); return null; }
     watch(g);
     const nm = name(sp);
     B = PixelBench.open({
       back: 'Pokémon', file: nm, thing: { name: nm, pic: DSGfx.iconCanvas(sp, 24) },
-      pictures: [p], cur: 'icon',
-      label: () => 'Pokémon · ' + nm + ': ' + T('Menu icon'),
+      pictures: pics, cur: pics.some(p => p.k === k) ? k : pics[0].k,
+      label: p => 'Pokémon · ' + nm + ': ' + T(p.label),
       notes: [['First colour', 'see-through in the game'], ['These colours', 'every icon shares them: pick a palette below']],
       importNote: '32 × 32: it becomes both frames. 32 × 64 (what Export PNG gives) comes back as its two frames. In the icon\'s colours.',
       stripNote: 'The two frames, the first on top; the menu moves between them',

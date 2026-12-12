@@ -12,6 +12,7 @@ const DSMonsBoard = (() => {
   const svg = s => { const t = document.createElement('template'); t.innerHTML = s; return t.content.firstChild; };
   const ltr = s => '⁦' + s + '⁩';
   const p3 = n => String(n).padStart(3, '0');
+  const DOWN = '<svg class="i" viewBox="0 0 16 16"><path d="m4.5 6.5 3.5 3.5 3.5-3.5"/></svg>';
   const SLOT = 32, LINK = 6;                                  // an icon and the line to the next one of its family
   const BANDS = [{ name: 'Kanto', lo: 1, hi: 151 }, { name: 'Johto', lo: 152, hi: 251 }, { name: 'Hoenn', lo: 252, hi: 386 }, { name: 'Sinnoh', lo: 387, hi: 493 }];
   // the evolution methods of the games that a level starts (DSGame.EVO: level, Atk/Def, personality, Ninjask,
@@ -163,15 +164,25 @@ const DSMonsBoard = (() => {
     flow.querySelectorAll('.bd-af.on').forEach(x => x.classList.remove('on'));
   }
 
-  // ---------- filters: a type and Find, shared with the table; the rest dims, names appear ----------
+  // ---------- filters: a type and Find, shared with the table, and Highlight; the rest dims, names appear ----------
   const typeF = () => DS.typeF.pokemon == null ? -1 : DS.typeF.pokemon;
+  // Highlight: 'gifts' (the starters and the Pokémon given), 'legends' (the ones standing in the world), from the
+  // scripts (js/ds/gifts.js); back to nothing when another game opens
+  let hl = null, hlG = null;
+  const HL = { gifts: 'Starters & gift Pokémon', legends: 'Legendaries in the world' };
+  const gifts = () => typeof DSGifts !== 'undefined' ? DSGifts : null;
+  function highlightSet() {
+    try { return gifts() ? gifts().species(G(), hl) : null; } catch (e) { console.error(e); return null; }
+  }
   function hits() {
-    const t = typeF(), q = (DS.q.pokemonT || '').trim().toLowerCase();
-    if (t < 0 && !q) return null;
+    if (hlG !== G()) { hl = null; hlG = G(); }
+    const t = typeF(), q = (DS.q.pokemonT || '').trim().toLowerCase(), hs = hl ? highlightSet() || new Set() : null;
+    if (t < 0 && !q && !hs) return null;
     const out = new Set();
     for (const f of fams) for (const s of f.order) {
       if (t >= 0 && !typesOf(s).includes(t)) continue;
       if (q && !name(s).toLowerCase().includes(q) && String(s) !== q && p3(s) !== q) continue;
+      if (hs && !hs.has(s)) continue;
       out.add(s);
     }
     return out;
@@ -223,8 +234,34 @@ const DSMonsBoard = (() => {
       if (s) nav.go(s);
     });
     count = h('span', { class: 'cnt' });
-    DSFrame.context([...nav.viewSeg(), DataTable.dv(), DataTable.lab('Type'),
-      ...DataTable.dots(g.types, TYPE_COLORS, typeF(), i => { DS.typeF.pokemon = i; pill(); filter(); }), DataTable.dv(), find, count]);
+    if (hlG !== g) { hl = null; hlG = g; }
+    const hb = h('button', { class: 'dd' + (hl ? ' on' : ''), title: T('Light up some Pokémon, dim the rest') }, T(hl ? HL[hl] : 'Highlight'), svg(DOWN));
+    hb.onclick = () => Board.menu(hb, [
+      { label: 'Nothing', on: !hl, go: () => { hl = null; pill(); filter(); } },
+      { label: HL.gifts, on: hl === 'gifts', go: () => { hl = 'gifts'; pill(); filter(); } },
+      { label: HL.legends, on: hl === 'legends', go: () => { hl = 'legends'; pill(); filter(); } }]);
+    const more = h('button', { class: 'ic', title: T('More') }, '⋯');
+    more.onclick = () => Board.menu(more, [
+      { label: HL.gifts, sub: T('who gives which Pokémon, and where'), go: () => setTimeout(() => places(more, 'gifts')) },
+      { label: HL.legends, sub: T('where they stand and at what level'), go: () => setTimeout(() => places(more, 'legends')) }]);
+    DSFrame.context([...nav.viewSeg(), DataTable.dv(), ...(gifts() ? [hb, DataTable.dv()] : []), DataTable.lab('Type'),
+      ...DataTable.dots(g.types, TYPE_COLORS, typeF(), i => { DS.typeF.pokemon = i; pill(); filter(); }), DataTable.dv(), find, count,
+      ...(gifts() ? [DataTable.dv(), more] : [])]);
+  }
+  // the places, read only: a Pokémon, its level and where; a click opens its map (or the Pokémon, for a starter)
+  const KIND = { starter: 'starter', gift: 'given', egg: 'an Egg', battle: 'to battle' };
+  function places(anchor, which) {
+    const g = G(); let list = [];
+    try { list = gifts().scan(g)[which] || []; } catch (e) { console.error(e); }
+    const bench = typeof DSMapsUI !== 'undefined' && typeof DSMapsUI.openBench === 'function';
+    const items = list.map(e => ({
+      game: true, label: name(e.species), find: name(e.species) + ' ' + e.place,
+      pic: DSGfx.iconCanvas(e.species, 24),
+      sub: [T(KIND[e.kind] || e.kind), e.levels.length ? Tf('Lv {n}', { n: e.levels.join('/') }) : '', e.shiny ? T('shiny') : ''].filter(Boolean).join(' · '),
+      end: e.place || (e.kind === 'starter' ? T('the first choice') : ''),
+      go: () => bench && e.maps.length ? (DS.show('maps'), DSMapsUI.openBench(e.maps[0])) : nav.go(e.species),
+    }));
+    Board.menu(anchor, items.length ? items : [{ label: 'None found in the scripts', go: () => {} }], { find: items.length > 12 });
   }
 
   // draw all the Pokémon in root. n: { go(sp), steps(on), viewSeg() }

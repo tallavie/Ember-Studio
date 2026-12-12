@@ -33,6 +33,8 @@
   }
   // a field with a line of game text under it (names of items: never translated)
   const fieldD = (label, el, hint) => h('label', { class: 'field' }, T(label), el, hint ? h('small', { class: 'muted' }, D(hint)) : null);
+  // Show: Shops · Items (js/ds/shops.js, when it is loaded), in front of the View switch as in 0.7
+  const shopSeg = () => typeof DSShopsUI !== 'undefined' ? [...DSShopsUI.showSeg(), DataTable.dv()] : [];
   const names = (g, list, max = 3) => list.slice(0, max).map(i => I.name(g, i)).join(', ') + (list.length > max ? ' ' + Tf('and {n} more', { n: list.length - max }) : '');
 
   // ---------- Things › Items ----------
@@ -69,11 +71,11 @@
         ],
       };
       const t = DataTable.mount(root, def);
-      DSFrame.context([...this.viewSwitch('items'), DataTable.dv(), DataTable.lab('Pocket'), pocketSel(), DataTable.dv(),
+      DSFrame.context([...shopSeg(), ...this.viewSwitch('items'), DataTable.dv(), DataTable.lab('Pocket'), pocketSel(), DataTable.dv(),
         DataTable.find(this.q.itemsT, v => { this.q.itemsT = v; t.refresh(); }), t.count, DataTable.dv(), toTms()]);
       return;
     }
-    DSFrame.context([...this.viewSwitch('items'), DataTable.dv(), DataTable.lab('Pocket'), pocketSel(), DataTable.dv(), toTms()]);
+    DSFrame.context([...shopSeg(), ...this.viewSwitch('items'), DataTable.dv(), DataTable.lab('Pocket'), pocketSel(), DataTable.dv(), toTms()]);
     let cur = this.sel.items;
     if (!I.used(g, cur)) cur = this.sel.items = I.ids(g)[0];
     const items = I.ids(g).filter(i => pk < 0 || it(i).pocket === pk || i === cur).map(i => [i, nm(i), it(i).price ? String(it(i).price) : '', itemIcon(g, i)]);
@@ -134,13 +136,15 @@
       this.mini('Open ' + I.tmName(tm), () => this.open('tms', tm)),
       h('span', { class: 'muted' }, T('The move and who can learn it are on TMs & HMs.')))) : null;
 
+    const shopsOf = typeof DSShopsUI !== 'undefined' ? DSShopsUI.sellersOf(g, cur) : [];
+    const soldIn = shopsOf.length ? this.sec('Sold in', h('div', { class: 'ds-itrow' }, ...shopsOf.map(s => this.mini(null, s.go, { title: T('Open the shop') })).map((b, k) => { b.append(D(shopsOf[k].title)); return b; }))) : null;
     return this.card(h('bdi', {}, D(nm)), h('span', { class: 'ds-sub' }, D(' #' + cur + ' · '), T(I.POCKETS[r.pocket] || '?')),
       h('div', { class: 'tr-head ds-ithead' }, h('div', { class: 'tr-pic ds-itpic' }, itemIcon(g, cur)),
         h('div', { class: 'fields' },
           this.field('Name', this.textIn(nm, v => this.step(L + ': ' + T('name'), () => I.setName(g, cur, v), true), 'name', g.maxLen(B.name))),
           this.field('Price', num('price', 'price', 0, 65535), Tf('Players sell it back for half: {n}', { n: r.price >> 1 })),
           this.field('Pocket in the bag', pocket))),
-      teaches,
+      teaches, soldIn,
       this.sec('Description in the bag', desc, h('p', { class: 'muted' }, T('Three lines in the bag. A new line: Enter.'))),
       party,
       this.sec('When a Pokémon holds it', h('div', { class: 'fields' },

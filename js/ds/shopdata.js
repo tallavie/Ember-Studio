@@ -4,9 +4,10 @@
 //                 puts on the shelf each one whose badge count the player has. Every Poké Mart's first clerk sells it.
 //                 Platinum arm9+0xEBAFC, HeartGold / SoulSilver +0xFBF22 (unpacked); found by its shape and by the
 //                 code that reads it (a pointer to it in the code).
-//   specialty     lists of u16 items ending 0xFFFF, and a table of pointers to them (Platinum 29 at +0x100AF8, lists
-//                 packed one after the other in +0xEB978..0xEBAFC; HeartGold / SoulSilver 30 at +0x10FA3C). The second
-//                 clerk of a mart, the Veilstone Department Store. The table is the one the same code reads.
+//   specialty     lists of u16 items ending 0xFFFF, and a table of pointers to them (Platinum 20 at +0x100B1C, read at
+//                 +0x46BF0, its decoration marts' 9 just before it at +0x100AF8, all 29 lists packed one after the other
+//                 in +0xEB978..0xEBAFC; HeartGold / SoulSilver 30 at +0x10FA3C). The second clerk of a mart, the
+//                 Veilstone Department Store. The table is the one the code right after the common mart's reads.
 //   who sells     Platinum scripts: 0x0147 u16 opens the common mart, 0x0148 u16 n specialty list n; a real call is
 //                 always followed by 0x0061 (release all) — other byte matches are movement data. The script number
 //                 is the one the call is in; the map whose header names that script file is where it stands (the
@@ -40,25 +41,29 @@ const DSShops = (() => {
         if (!ok || !ball || bs.size < 4) continue;
         const r = refsTo(c, BASE + p); if (r.length) { common = p; commonRef = r[0]; }
       }
-      // the specialty lists: a run of pointers to item lists, whose start the same code reads (a pointer near the
-      // common mart's)
+      // the specialty lists: a table of pointers to item lists read by the code right after the common mart's (the
+      // nearest pointer to a table start). Platinum keeps its 9 decoration-mart lists (command 0x0149, other numbers
+      // than items) in the table just before it and in the same block: all the lists of that block are kept, the
+      // decoration lists moved as they are when a list before them changes size (span).
       const listLen = p => { const o = p - BASE; if (o < 0 || (o & 1) || o + 2 > c.length) return 0; let n = 0; while (o + n * 2 + 2 <= c.length) { const v = u16(c, o + n * 2); if (v === 0xFFFF) return n; if (!okItem(v) || ++n > 60) return 0; } return 0; };
-      let table = -1, count = 0;
-      for (let o = 0; o + 4 <= c.length; o += 4) {
+      let best = null;
+      for (let o = 0; o + 4 <= c.length && commonRef >= 0; o += 4) {
         let k = 0; while (o + k * 4 + 4 <= c.length && listLen(u32(c, o + k * 4)) > 0) k++;
         if (k < 8) continue;
-        for (let s = o; s < o + k * 4; s += 4) {
-          const r = refsTo(c, BASE + s);
-          if (r.some(x => commonRef >= 0 && Math.abs(x - commonRef) < 0x400)) { table = s; count = (o + k * 4 - s) / 4; break; }
+        const starts = [];
+        for (let s = o; s < o + k * 4; s += 4) for (const x of refsTo(c, BASE + s)) { const d = Math.abs(x - commonRef); if (d < 0x400) starts.push({ s, d }); }
+        if (starts.length) {
+          const near = starts.reduce((a, b) => b.d < a.d ? b : a), first = Math.min(...starts.map(x => x.s));
+          if (!best || near.d < best.d) best = { d: near.d, table: near.s, end: o + k * 4, span: first };
         }
-        if (table >= 0) break;
         o += k * 4 - 4;
       }
       if (common >= 0) {
-        loc = { common, table, count, block: null };
-        if (table >= 0) {
+        loc = { common, table: -1, count: 0, span: null, block: null };
+        if (best) {
+          loc.table = best.table; loc.count = (best.end - best.table) / 4; loc.span = { start: best.span, count: (best.end - best.span) / 4 };
           // the lists' block: they must lie one after the other with nothing between them to be written again whole
-          const spans = []; for (let k = 0; k < count; k++) { const p = u32(c, table + k * 4) - BASE; spans.push([p, p + listLen(BASE + p) * 2 + 2]); }
+          const spans = []; for (let k = 0; k < loc.span.count; k++) { const p = u32(c, loc.span.start + k * 4) - BASE; spans.push([p, p + listLen(BASE + p) * 2 + 2]); }
           spans.sort((x, y) => x[0] - y[0]);
           let tight = true; for (let k = 1; k < spans.length; k++) if (spans[k][0] !== spans[k - 1][1]) tight = false;
           loc.block = { start: spans[0][0], end: spans[spans.length - 1][1], tight };
@@ -79,16 +84,18 @@ const DSShops = (() => {
   }
   // what the common mart sells with b badges (as the game does it)
   const commonWith = (g, b) => common(g).filter(e => b >= e.badges).map(e => e.item);
-  // the specialty lists: [[item…]] × count
-  function lists(g) {
-    const c = g.arm9(), L = locate(g), out = [];
-    for (let k = 0; k < L.count; k++) { const o = u32(c, L.table + k * 4) - BASE, l = []; for (let n = 0; u16(c, o + n * 2) !== 0xFFFF; n++) l.push(u16(c, o + n * 2)); out.push(l); }
+  // the lists of a table: [[number…]]
+  function read(c, at, n) {
+    const out = [];
+    for (let k = 0; k < n; k++) { const o = u32(c, at + k * 4) - BASE, l = []; for (let j = 0; u16(c, o + j * 2) !== 0xFFFF; j++) l.push(u16(c, o + j * 2)); out.push(l); }
     return out;
   }
-  // free items in the lists' block (0 as the game comes); -1 when the lists cannot be written again whole
+  // the specialty lists: [[item…]] × count (list n is what script command 0x0148 n opens)
+  function lists(g) { const L = locate(g); return L.table < 0 ? [] : read(g.arm9(), L.table, L.count); }
+  // free places in the lists' block (0 as the game comes); -1 when the lists cannot be written again whole
   function room(g) {
     const L = locate(g); if (!L.block || !L.block.tight) return -1;
-    return (L.block.end - L.block.start) / 2 - lists(g).reduce((a, l) => a + l.length + 1, 0);
+    return (L.block.end - L.block.start) / 2 - read(g.arm9(), L.span.start, L.span.count).reduce((a, l) => a + l.length + 1, 0);
   }
 
   // who sells what: the mart calls in the scripts → [{ kind: 'common' | 'list', list, file, script }] (Platinum).
@@ -112,6 +119,29 @@ const DSShops = (() => {
     return out;
   }
 
+  // Platinum's maps by script file, when js/ds/mapdata.js is not loaded: the map headers (24 bytes a map, script file
+  // at +4, place name at +18), found by shape as DSGame.areaNames finds them -> Map(file -> [{ header, place }])
+  const placesSeen = new WeakMap();
+  function scriptPlaces(g) {
+    if (g.key !== 'pt') return null;
+    const c = g.arm9();
+    if (placesSeen.has(c)) return placesSeen.get(c);
+    const out = findPlaces(g, c); placesSeen.set(c, out); return out;
+  }
+  function findPlaces(g, c) {
+    const r = o => c[o] | c[o + 1] << 8, mus = v => v >= 1000 && v <= 1300;
+    let best = null;
+    for (let s = 0; s + 24 * 100 < c.length; s += 2) {
+      if (!mus(r(s + 10))) continue;
+      let n = 0; while (s + (n + 1) * 24 <= c.length) { const o = s + n * 24, w = r(o + 14); if (mus(r(o + 10)) && mus(r(o + 12)) && (w === 0xFFFF || w < g.encCount)) n++; else break; }
+      if (n >= 400 && (!best || n > best.n)) best = { s, n };
+    }
+    if (!best) return null;
+    const loc = g.lines(433), out = new Map();
+    for (let k = 0; k < best.n; k++) { const o = best.s + k * 24, f = r(o + 4); if (!out.has(f)) out.set(f, []); out.get(f).push({ header: k, place: loc[c[o + 18]] || '' }); }
+    return out;
+  }
+
   // ---------- writing (the game code: Platinum; call inside one History step) ----------
   const itemOk = (g, v) => Number.isInteger(v) && v > 0 && v < g.itemNames.length;
   // the 19 of the common mart, all at once: [{ item, badges (the tier) }]. One item at least must be on the shelf from
@@ -131,15 +161,15 @@ const DSShops = (() => {
     if (!(n >= 0 && n < L.count)) throw new Error('No such shop list');
     if (!items.length) throw new Error('A shop sells one item at least');
     for (const v of items) if (!itemOk(g, v)) throw new Error('No such item: ' + v);
-    const now = lists(g), c0 = g.arm9(), at = k => u32(c0, L.table + k * 4) - BASE;
-    const order = [...Array(L.count).keys()].sort((x, y) => at(x) - at(y));
-    now[n] = items.slice();
+    const c0 = g.arm9(), now = read(c0, L.span.start, L.span.count), first = (L.table - L.span.start) / 4, at = k => u32(c0, L.span.start + k * 4) - BASE;
+    const order = [...Array(L.span.count).keys()].sort((x, y) => at(x) - at(y));
+    now[first + n] = items.slice();
     const need = now.reduce((a, l) => a + l.length + 1, 0), size = (L.block.end - L.block.start) / 2;
     if (need > size) throw new Error(`No room: the shop lists share ${size} places in the game code and would need ${need}. Take items off another list first.`);
     g.editArm9(c => {
       let o = L.block.start;
       for (const k of order) {
-        N.w32(c, L.table + k * 4, BASE + o);
+        N.w32(c, L.span.start + k * 4, BASE + o);
         for (const v of now[k]) { N.w16(c, o, v); o += 2; }
         N.w16(c, o, 0xFFFF); o += 2;
       }
@@ -147,7 +177,7 @@ const DSShops = (() => {
     });
   }
 
-  return { COMMON, HIDDEN, TIERS, badgesFor, locate, ok, common, commonWith, lists, room, sellers, setCommon, setList };
+  return { COMMON, HIDDEN, TIERS, badgesFor, locate, ok, common, commonWith, lists, room, sellers, scriptPlaces, setCommon, setList };
 })();
 
 if (typeof module !== 'undefined') module.exports = DSShops;

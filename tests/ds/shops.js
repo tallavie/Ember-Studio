@@ -28,7 +28,12 @@ for (const file of process.argv.slice(2)) {
   const com = S.common(g), lists0 = S.lists(g), pt = g.key === 'pt';
   check(com.length === 19 && com[0].item === g.itemNames.indexOf('Poké Ball') && com.every(e => e.badges >= 1 && e.badges <= 6), 'the common mart: 19 items, the Poké Ball first, tiers 1..6');
   check(same(S.commonWith(g, 1), com.filter(e => e.badges <= 1).map(e => e.item)) && S.commonWith(g, 6).length === 19, 'what it sells at a tier');
-  check(lists0.length === (pt ? 29 : 30) && lists0.every(l => l.length > 0), 'specialty lists: ' + lists0.length);
+  check(lists0.length === (pt ? 20 : 30) && lists0.every(l => l.length > 0), 'specialty lists: ' + lists0.length);
+  if (pt) {
+    const nm = n => lists0[n].map(i => g.itemNames[i]);
+    check(nm(1).includes('Tunnel Mail') && nm(2).includes('Bloom Mail') && nm(4).includes('Revival Herb'), 'Oreburgh sells Tunnel Mail, Floaroma Bloom Mail, Eterna\'s herb shop Revival Herb');
+    check(L.span.count === 29 && L.table - L.span.start === 36, 'the decoration marts\' 9 lists are kept with them');
+  }
   check(S.room(g) === (pt ? 0 : -1), 'room in the lists\' block: ' + S.room(g));
   const who = S.sellers(g);
   if (pt) {
@@ -60,8 +65,12 @@ for (const file of process.argv.slice(2)) {
     let empty = false; try { g.change('none from the start', () => S.setCommon(g, c1.map(e => ({ item: e.item, badges: Math.max(2, e.badges) })))); } catch (e) { empty = true; }
     check(empty && S.common(g)[3].item === tm01, 'a common mart with nothing from the start is refused');
     // the lists are kept in their own order in the block (not by number): the first one kept did not move
-    const first = [...Array(L.count).keys()].sort((x, y) => NDS.u32(img.originalArm9Code(), L.table + x * 4) - NDS.u32(img.originalArm9Code(), L.table + y * 4))[0];
-    check(NDS.u32(g.arm9(), L.table + first * 4) === NDS.u32(img.originalArm9Code(), L.table + first * 4) || first === n0 || first === n1, 'the first list in the block stays where it was');
+    const o0 = img.originalArm9Code(), first = [...Array(L.span.count).keys()].sort((x, y) => NDS.u32(o0, L.span.start + x * 4) - NDS.u32(o0, L.span.start + y * 4))[0];
+    check(NDS.u32(g.arm9(), L.span.start + first * 4) === NDS.u32(o0, L.span.start + first * 4), 'the first list in the block stays where it was');
+    // the decoration lists read the same (moved or not)
+    const dec = (c, k) => { const o = NDS.u32(c, L.span.start + k * 4) - 0x02000000, l = []; for (let j = 0; NDS.u16(c, o + j * 2) !== 0xFFFF; j++) l.push(NDS.u16(c, o + j * 2)); return l.join(); };
+    let decSame = true; for (let k = 0; k < 9; k++) if (dec(g.arm9(), k) !== dec(o0, k)) decSame = false;
+    check(decSame, 'the decoration marts\' lists read the same');
     const out = img.build(), img1 = new NDS.Image(out.u8);
     let d = 0, outside = 0; const a9 = img.arm9.off, blk = L.block;
     for (let i = 0; i < img.u8.length; i++) if (out.u8[i] !== img.u8[i]) {

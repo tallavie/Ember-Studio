@@ -9,6 +9,15 @@ const NDS = require(path.join(root, 'nds.js')), DSText = require(path.join(root,
 global.NDS = NDS; global.DSText = DSText;
 const DSGame = require(path.join(root, 'game.js')), DSGfx = require(path.join(root, 'gfx.js'));
 const { u16, u32 } = NDS;
+// the overworld sprites are decoded by nitro.js of the maps branch: here once merged, else from its worktree beside
+const nitroAt = [path.join(root, 'nitro.js'), path.join(__dirname, '..', '..', '..', 'wt-ds-map', 'js', 'ds', 'nitro.js')].find(p => fs.existsSync(p));
+if (nitroAt) global.Nitro = require(nitroAt); else console.log('(no js/ds/nitro.js: the overworld sprites are not checked)');
+// sprite number -> file of the model archive, as the decomps name them (Platinum: pl_boy01c, doctor, rival, Turtwig;
+// HGSS: the player, babyboy1, the heroine, the first and the last following Pokémon)
+const OW_KNOWN = { pt: [[0, 90], [97, 91], [99, 94], [140, 119], [148, 127], [220, 383], [4096, 95]],
+  hg: [[0, 69], [1, 0], [97, 70], [428, 297], [993, 862]] };
+OW_KNOWN.ss = OW_KNOWN.hg;
+const followers = [];
 
 let fails = 0;
 const check = (ok, what) => { if (!ok) { fails++; console.log('  FAIL ' + what); } return ok; };
@@ -179,6 +188,54 @@ for (const f of process.argv.slice(2)) {
   check(!badTr.length, 'trainer pictures that do not read: ' + badTr.slice(0, 8).join(', '));
   check(DSGfx.trainer(g, nTr) === null, 'no trainer picture past the last class');
 
+  // ---- overworld sprites (with nitro.js): the game's sprite table, every sprite's frames, the following Pokémon
+  if (global.Nitro) {
+    const t = DSGfx.owTable(g), ids = DSGfx.overworldIds(g);
+    check(t && ids.length >= 400, 'the overworld sprite table: ' + (t ? ids.length + ' sprites' : 'not found'));
+    for (const [id, m] of OW_KNOWN[g.key]) { const i = DSGfx.overworldInfo(g, id); check(i && i.member === m, `sprite ${id} is file ${m} (read ${i && i.member})`); }
+    // the hint is only a hint: a ROM where it is wrong finds the same table by searching the overlay
+    const O = P.ow, hint = O.at, g2 = DSGame.detect(new NDS.Image(fs.readFileSync(f), path.basename(f)));
+    O.at = 0x10; const t2 = DSGfx.owTable(g2); O.at = hint;
+    check(t2 && t2.at === t.at && t2.map.size === t.map.size, 'the sprite table is found without its hint too');
+    const bad = [], sizes = new Set();
+    for (const id of ids) {
+      const p = DSGfx.overworld(g, id);
+      if (!p || p.w % 16 || p.h % 16 || !p.rgba.some(v => v >>> 24)) bad.push(id); else sizes.add(p.w + 'x' + p.h);
+    }
+    check(!bad.length, 'overworld sprites without a picture: ' + bad.slice(0, 10).join(', '));
+    const up = DSGfx.overworld(g, 0, { dir: 0 }), down = DSGfx.overworld(g, 0);
+    check(up && down && up.perDir === 4 && down.frame === 4 && !same(up.rgba, down.rgba), 'the player: 4 frames a direction, up and down differ');
+    check(DSGfx.overworld(g, 0, { frame: 5 }) === DSGfx.overworld(g, 0, { frame: 1 }) && DSGfx.overworld(g, 0, { raw: 20 }).frame === 20, 'the frame within a direction wraps; raw counts in the whole file');
+    check(DSGfx.overworld(g, 0) === down, 'an overworld frame is decoded once');
+    check(DSGfx.overworld(g, 0xFFF0) === null && DSGfx.overworldPic(g, 0xFFF0) === null, 'an unknown sprite number gives null');
+    if (g.key === 'pt') check(DSGfx.followerId(g, 25) === null, 'Platinum has no following Pokémon');
+    else {
+      const fid = [], none = [];
+      for (let s = 1; s <= 493; s++) { const id = DSGfx.followerId(g, s); fid.push(id); if (id == null || !DSGfx.overworld(g, id)) none.push(s); }
+      check(!none.length, 'Pokémon without a following picture: ' + none.slice(0, 10).join(', '));
+      check(fid[0] === 428 && fid[492] === 976 && DSGfx.followerId(g, 493, { form: 17 }) === 993 && DSGfx.followerId(g, 493, { form: 18 }) === 976, 'followers: Bulbasaur 428, Arceus 976, its forms to 993, a form past the last is the first');
+      check(DSGfx.followerId(g, 3, { female: true }) === fid[2] + 1 && DSGfx.followerHasFemale(g, 3) && !DSGfx.followerHasFemale(g, 1), 'a female Venusaur follows in a picture of her own');
+      check(DSGfx.followerId(g, 201, { form: 5 }) === fid[200] + 5, 'Unown follows in its form');
+      const cz = DSGfx.overworld(g, fid[5]), czs = DSGfx.overworld(g, fid[5], { shiny: true });
+      check(cz.perDir === 2 && czs.shiny && !cz.shiny && same(cz.rgba.map(v => v >>> 24), czs.rgba.map(v => v >>> 24)) && !same(cz.rgba, czs.rgba), 'a shiny follower: the same shape in other colours');
+      const F = P.follow, keep = Object.assign({}, F); Object.assign(F, { lut: 0, formMax: 0, female: 0 });
+      const ft = DSGfx.followTables(g2), f0 = DSGfx.followTables(g); Object.assign(F, keep);
+      check(ft && same(ft.lut, f0.lut) && same(ft.formMax, f0.formMax) && same(ft.fem, f0.fem), 'the following Pokémon tables are found without their hints too');
+      followers.push({ name: g.name, fid });
+    }
+    // an edited model file is read again; Undo reads what was kept. Then without nitro.js: null, and nothing kept
+    const m0 = DSGfx.overworldInfo(g, 0).member, m1 = DSGfx.overworldInfo(g, 148).member, mm = new NDS.Arc(img, O.arc);
+    g.change('test: the player looks like the rival', () => { mm.put(m0, mm.get(m1)); mm.save(); });
+    const ed = DSGfx.overworld(g, 0);
+    check(ed !== down && same(ed.rgba, DSGfx.overworld(g, 148).rgba), 'an edited model file is read again');
+    g.back();
+    check(DSGfx.overworld(g, 0) === down, 'Undo shows the sprite as it was (what was read is kept)');
+    const N0 = global.Nitro; delete global.Nitro;
+    const noN = DSGfx.overworld(g, 1); global.Nitro = N0;
+    check(noN === null && DSGfx.overworld(g, 1) !== null, 'without nitro.js: null, and once it is there the sprite reads');
+    console.log(`  overworld: ${ids.length} sprites (${[...sizes].join(', ')}), table at overlay ${O.ov} +0x${t.at.toString(16)}`);
+  }
+
   // ---- an edited picture file is read again; Undo / Redo read what was kept (the same objects)
   const before = DSGfx.mon(g, 1);
   check(DSGfx.mon(g, 1) === before, 'a picture is read once');
@@ -200,6 +257,8 @@ if (firstPics.length > 1) {
   for (const x of firstPics) check(DSGfx.mon(x.g, 1) === x.pic && DSGfx.icon(x.g, 1) === x.icon, x.g.name + ': its pictures are its own after another game was read');
   check(firstPics[0].pic !== firstPics[1].pic, 'two games do not share a picture object');
 }
+// HeartGold and SoulSilver: the same Pokémon follow in the same sprites
+for (let k = 1; k < followers.length; k++) check(same(followers[k].fid, followers[0].fid), followers[k].name + ': the following sprites are those of ' + followers[0].name);
 
 console.log(fails ? `${fails} FAILED` : 'all pictures OK');
 process.exit(fails ? 1 : 0);

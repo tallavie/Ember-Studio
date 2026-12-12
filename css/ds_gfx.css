@@ -33,5 +33,10 @@
 /* Search: an icon in place of the place's line icon */
 .sr-ic.ds-pic-ic canvas { display: block; width: 32px; height: 32px; margin: -9px -5px -7px; }
 
+/* HeartGold / SoulSilver: the Pokémon following you, under the icon (64 px: 32x32 ones twice as big, big ones as they are) */
+.ds-mpic-follow { display: flex; align-items: center; gap: 6px; color: var(--ink3); font-size: 11px; }
+.ds-mpic-follow[hidden] { display: none; }
+.ds-mpic-follow canvas { cursor: pointer; margin: -8px 0 -8px -6px; }
+
 /* a Pokémon's animation plays in the card's picture box; a click plays it again */
 .ds-mpic canvas.ds-anim { cursor: pointer; }

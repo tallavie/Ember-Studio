@@ -316,7 +316,12 @@ const DSMapsUI = (() => {
       h('button', { title: 'Zoom out', onclick: () => zoomAt(view().z / 1.25) }, '−'),
       h('button', { title: 'Show the whole map', onclick: () => { delete S.views[S.sel]; draw(); } }, ico(IC.fit)),
       h('button', { title: 'Zoom in', onclick: () => zoomAt(view().z * 1.25) }, '+'));
-    W.box = h('div', { class: 'mp-box' }, cv, W.pos, W.zoom);
+    W.mini = h('canvas', { class: 'mp-mini', title: T('The whole area: click or drag to look there') });
+    W.box = h('div', { class: 'mp-box' }, cv, W.pos, W.zoom, W.mini);
+    const miniGo = e => { const r = W.mini.getBoundingClientRect(), s = W.miniS || 1, v = view(), tx = (e.clientX - r.left) / s, tz = (e.clientY - r.top) / s;
+      v.x = W.box.clientWidth / 2 - tx * v.z; v.y = W.box.clientHeight / 2 - tz * v.z; S.views[S.sel] = v; draw(); };
+    W.mini.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); W.mini.setPointerCapture(e.pointerId); miniGo(e); });
+    W.mini.addEventListener('pointermove', e => { if (e.buttons) miniGo(e); });
     W.stage.append(W.box, W.warn);
     W.cards = h('div', { class: 'mp-cards' });
     const ui = Workbench.open({ back: 'Maps', crumb: [W.crumb, W.job], status: '', tray: W.tray, stage: W.stage, inspector: [W.cards],
@@ -523,6 +528,7 @@ const DSMapsUI = (() => {
     }
     ctx.strokeStyle = 'rgba(244,196,48,.95)'; ctx.lineWidth = 2; ctx.stroke();
     nameTabs(ctx, m, A, v, z);
+    drawMini(v, bw, bh);
     // people, doors, signs and triggers (all of them in People & doors; dimmer under the paint tools)
     const hd = m.header(S.sel), E = hd.events < m.eventCount ? m.events(hd.events) : null, ox = A.x0 * 32, oz = A.y0 * 32;
     if (E) {
@@ -543,6 +549,20 @@ const DSMapsUI = (() => {
       const [lx, lz] = S.hover, n = S.size, a = -((n - 1) >> 1);
       ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.strokeRect(v.x + (lx + a) * z + .5, v.y + (lz + a - liftAt(lx, lz)) * z + .5, n * z - 1, n * z - 1);
     }
+  }
+  // the minimap (bottom right, as 0.7): the editor's whole area small, the neighbours dimmed, the part on screen framed
+  function drawMini(v, bw, bh) {
+    const A = W.A, c = W.mini; if (!c) return;
+    const w = A.cw * 32, hh = A.ch * 32, s = Math.min(170 / w, 120 / hh), cw = Math.round(w * s), ch = Math.round(hh * s);
+    if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; }
+    const x = c.getContext('2d'); x.fillStyle = '#16181A'; x.fillRect(0, 0, cw, ch);
+    if (W.map) { x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(W.map.cv, 0, 0, cw, ch); }
+    x.fillStyle = 'rgba(15,16,18,.55)';
+    for (let cy = A.y0; cy <= A.y1; cy++) for (let cx = A.x0; cx <= A.x1; cx++) if (!A.own.has(cy * A.mx.w + cx)) x.fillRect((cx - A.x0) * 32 * s, (cy - A.y0) * 32 * s, 32 * s, 32 * s);
+    const z = v.z, fx = -v.x / z * s, fy = -v.y / z * s, fw = bw / z * s, fh = bh / z * s;
+    x.strokeStyle = '#F4C430'; x.lineWidth = 1.5; x.strokeRect(fx + .75, fy + .75, fw - 1.5, fh - 1.5);
+    W.miniS = s;
+    c.hidden = fx <= 0 && fy <= 0 && fx + fw >= cw && fy + fh >= ch;      // everything is on screen: no need
   }
   // the map's name on a yellow tab at its north-west corner (as 0.7 does), each neighbour's on a dark one at its own
   function nameTabs(ctx, m, A, v, z) {

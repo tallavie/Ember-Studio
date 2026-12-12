@@ -121,3 +121,7 @@ body.fr-with-side .mp-this { inset-inline-end: calc(var(--side-room) + 16px); }
 .mp-mapb .bd-pd .bx .i { width: 16px; height: 16px; }
 .mp-opens { display: flex; gap: 6px; }
 .mp-opens .mp-open:first-child { flex: 1; }
+/* the editor's minimap (bottom right, as 0.7); the tile under the pointer moves to the start side */
+.mp-mini { position: absolute; inset-inline-end: 12px; bottom: 12px; border-radius: 8px; box-shadow: 0 0 0 1px var(--edge), 0 8px 24px rgba(0,0,0,.4); cursor: pointer; }
+.mp-mini[hidden] { display: none; }
+.mp-box .mp-pos { inset-inline-end: auto; inset-inline-start: 12px; }

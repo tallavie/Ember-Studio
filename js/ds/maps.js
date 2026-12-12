@@ -133,6 +133,7 @@ const DSMapsUI = (() => {
   const evName = (m, k, e) => {
     if (k === 'obj') {
       const b = ballOf(m, e); if (b) return T('Item ball') + ': ' + itName(m, b.item, b.qty);
+      const mo = DSMapMons.monOf(m, S.sel, e); if (mo) return T('A Pokémon') + ': ' + monName(m, mo.species) + ' ' + T('Lv') + ' ' + mo.level;
       const t = trainerOf(m, e), tn = t && trName(m, t); if (tn) return T('Trainer') + ': ' + tn;
       return DSMapSprites[m.kind][e.gfx] || 'Sprite ' + e.gfx;
     }
@@ -928,7 +929,8 @@ const DSMapsUI = (() => {
         el.addEventListener('dragstart', e => { e.dataTransfer.setData(DRAG, JSON.stringify({ kind: LIB.kind, id })); e.dataTransfer.effectAllowed = 'copy'; });
         list.append(el);
       };
-      if (LIB.kind === 'item') for (const j of itemIds(m)) row(j, m.g.itemNames[j] || '#' + j, itIcon(m, j), '#' + j);
+      if (LIB.kind === 'mon') for (const s of DSMapMons.standing(m)) { let pic = null; try { pic = owThumb(m, s.gfx, 1); } catch (x) { /* no picture */ } row(s.species, monName(m, s.species), pic, T('Lv') + ' ' + DSMapMons.LEVEL); }
+      else if (LIB.kind === 'item') for (const j of itemIds(m)) row(j, m.g.itemNames[j] || '#' + j, itIcon(m, j), '#' + j);
       else for (const t of trainerIds(m)) {
         let pic = null; try { const at = trainerLook(m, t); pic = owThumb(m, m.events(at.file).obj[at.i].gfx, 1); } catch (x) { /* no picture */ }
         row(t, trName(m, t) || '#' + t, pic, (isDouble(m, t) ? T('double') + ' · ' : '') + '#' + t);
@@ -936,13 +938,13 @@ const DSMapsUI = (() => {
       if (n > 120) list.append(h('div', { class: 'wb-hint' }, Tf('{n} more: search to find them', { n: n - 120 })));
       if (!n) list.append(h('div', { class: 'wb-hint' }, T('Nothing found.')));
     };
-    for (const [k, l] of [['item', 'Item'], ['trainer', 'Trainer']]) tabs.append(h('button', { class: k === LIB.kind ? 'on' : '', type: 'button', 'data-lib-kind': k,
+    for (const [k, l] of [['mon', 'A Pokémon'], ['item', 'Item'], ['trainer', 'Trainer']]) tabs.append(h('button', { class: k === LIB.kind ? 'on' : '', type: 'button', 'data-lib-kind': k,
       onclick: () => { LIB.kind = k; [...tabs.children].forEach(b => b.classList.toggle('on', b.dataset.libKind === k)); fill(); } }, T(l)));
     const find = h('input', { type: 'search', class: 'mp-lib-find', placeholder: T('Search…'), value: LIB.q, oninput: e => { LIB.q = e.target.value; fill(); } });
     fill();
     const d = h('details', { class: 'mp-lib' + (cls ? ' ' + cls : ''), open: LIB.open, ontoggle: e => { LIB.open = e.target.open; } },
       h('summary', {}, T('Drag onto the map')),
-      h('div', { class: 'wb-hint' }, T('An item becomes an item ball (a script and a flag of its own), a trainer a trainer who battles (a double battle: its two people). One step each in History.')),
+      h('div', { class: 'wb-hint' }, T('A Pokémon stands there and battles when talked to (gone once beaten, caught or fled from), an item becomes an item ball, a trainer a trainer who battles (a double battle: its two people). Each has a script of its own; one step each in History.')),
       tabs, find, list);
     return d;
   }
@@ -956,6 +958,7 @@ const DSMapsUI = (() => {
       if (!p || !m.header(p.i)) { no('Drop it on a map.'); return; }
       if (d.kind === 'item') placeBall(m, p.i, p.x, p.z, d.id);
       else if (d.kind === 'trainer') placeTrainer(m, p.i, p.x, p.z, d.id);
+      else if (d.kind === 'mon') placeMon(m, p.i, p.x, p.z, d.id);
     });
   }
   const no = msg => { toast(T(msg), 'err'); return false; };
@@ -998,6 +1001,19 @@ const DSMapsUI = (() => {
     return placeBall(m, S.sel, x, z, 17);
   }
   // a new item ball giving one of item on map i at tile x, z (+ Item ball, and an item dropped on a map)
+  const monName = (m, sp) => (m.g.species[sp] || '#' + sp);
+  // a Pokémon that stands there (0.7's legendary): a person showing it, a hide flag and a script of its own (mapmons.js)
+  function placeMon(m, i, x, z, sp) {
+    const hd = m.header(i); if (hd.events >= m.eventCount) return no('This map has no events file.');
+    const E = m.events(hd.events), id = nextId(E);
+    if (E.obj.length >= 56 || id >= 0xF0) return no('The game cannot show more people on one map.');
+    if (!DSMapItems.freeFlags(m).length) return no('No free flag is left for it.');
+    const o = { id, x, z }, y = groundAt(m, x, z, i); if (y === y) o.y = Math.round(y * 4096);
+    let k = -1;
+    if (DS.step(label(m, i) + ': ' + Tf('{name} stands here now', { name: monName(m, sp) }), () => { k = DSMapMons.addMon(m, i, o, { species: sp }); }) && k >= 0) placed(i, k);
+    else benchUpdate();
+    return k >= 0;
+  }
   function placeBall(m, i, x, z, item) {
     const hd = m.header(i); if (hd.events >= m.eventCount) return no('This map has no events file.');
     const E = m.events(hd.events), id = nextId(E);
@@ -1157,6 +1173,8 @@ const DSMapsUI = (() => {
     const rows = [];
     const it = k === 'obj' ? ballOf(m, e) : k === 'bg' ? hiddenOf(m, e) : null;
     if (it) rows.push(...itemRows(m, hd, k, i, e, it));
+    const mo = k === 'obj' ? DSMapMons.monOf(m, S.sel, e) : null;
+    if (mo) rows.push(...monRows(m, hd, i, e, mo));
     if (k === 'obj') {
       const nm = DSMapSprites[m.kind][e.gfx] || 'Sprite ' + e.gfx;
       const btn = h('button', { class: 'mp-pickbtn', 'data-k': 'ev-gfx', onclick: () => Board.menu(btn, spriteItems(m, e.gfx, v => set('gfx', 'sprite')(v)), { find: true }) },
@@ -1244,6 +1262,23 @@ const DSMapsUI = (() => {
         : hint('warn', T('A double battle needs its two people on this map (scripts 3000 + and 5000 + the number): with one alone the game crashes when it spots the player.'))) : null,
       others.length ? hint('', Tf('{who} also stands on {maps}: the game remembers a beaten trainer by number, so beating one counts for both.', { who, maps }))
         : null].filter(Boolean);
+  }
+  // a Pokémon that stands there (made by Drag onto the map): which one and its level, written in its script; another
+  // Pokémon also gets its picture
+  function monRows(m, hd, i, e, mo) {
+    const what = T('A Pokémon') + ' ' + (i + 1);
+    const put = (v, words) => {
+      DS.step(label(m, S.sel) + ': ' + what + ': ' + words, () => {
+        DSMapMons.setMon(m, S.sel, e, v);
+        if (v.species != null) { const E = clone(m.events(hd.events)); E.obj[i].gfx = DSMapMons.gfxOf(m, v.species); m.setEvents(hd.events, E); }
+      });
+      benchUpdate();
+    };
+    const btn = h('button', { class: 'mp-pickbtn', 'data-k': 'ev-mon', onclick: () => Board.menu(btn, DSMapMons.standing(m).map(s => ({ label: monName(m, s.species), game: true,
+      end: '#' + s.species, find: monName(m, s.species) + ' ' + s.species, on: s.species === mo.species, go: () => put({ species: s.species }, monName(m, s.species)) })), { find: true }) },
+      h('bdi', { dir: 'auto' }, txt(monName(m, mo.species))), h('small', {}, txt('#' + mo.species)));
+    return [row('Pokémon', btn), row('Level', DS.num(mo.level, 1, 100, v => put({ level: v }, Tf('level {n}', { n: v })), 'ev-mon-level')),
+      h('p', { class: 'wb-hint' }, txt(T('Talking to it: its cry, then a wild battle. Beaten, caught or fled from, it is gone for good (its own flag); if the player loses, it is back.')))];
   }
   function itemRows(m, hd, k, i, e, it) {
     const MI = DSMapItems, ball = k === 'obj', ro = !ball && !MI.hiddenWritable(m);

@@ -10,6 +10,8 @@ global.NDS = NDS; global.DSText = DSText;
 const DSGame = require(path.join(root, 'game.js'));
 const DSMaps = require(path.join(root, 'mapdata.js'));
 const DSMapItems = require(path.join(root, 'mapitems.js')), DSMapSprites = require(path.join(root, 'mapsprites.js')), DSMapCells = require(path.join(root, 'mapcells.js'));
+global.DSMapItems = DSMapItems; global.DSGfx = require(path.join(root, 'gfx.js'));
+const DSMapMons = require(path.join(root, 'mapmons.js'));
 
 let fails = 0;
 const check = (ok, what) => { if (!ok) { fails++; console.log('  FAIL ' + what); } return ok; };
@@ -245,6 +247,29 @@ for (const f of process.argv.slice(2)) {
         let can = 0, cells = 0; for (const hd of hs) if (hd.matrix === 0 && hd.i) for (const t of C.around(M, hd.i)) { cells++; if (!t.why) can++; }
         console.log(`  borders: ${M.placeName(take.b)} takes a cell from the land between places (one u16 of the matrix); ${can} of ${cells} cells beside a map can change hands; ${M.placeName(refuse.b)} is refused one`);
       }
+    }
+    // a Pokémon that stands there (Drag onto the map): a script of its own at the end of the map's scripts file, a free
+    // flag; every other script of that file is the same; it reads back; its level and species change in place; only
+    // the scripts and events files change; Undo is clean
+    {
+      const st = DSMapMons.standing(M), hi = hs[home].i, hd = M.header(hi), sp = kind === 'pt' ? 487 : 143;
+      check(st.length === (kind === 'pt' ? 36 : 493) && st.every(x => x.gfx > 0), 'Pokémon that can stand on a map: ' + st.length);
+      const was = M.arcOf('scripts')[hd.script], N = DSMapItems.starts(was).length, flag = DSMapItems.freeFlags(M)[0];
+      let k = -1; g.change('a Pokémon', () => { k = DSMapMons.addMon(M, hi, { id: 201, x: 6, z: 6 }, { species: sp }); });
+      const o = M.events(hd.events).obj[k], mo = DSMapMons.monOf(M, hi, o), now = M.arcOf('scripts')[hd.script];
+      check(mo && mo.species === sp && mo.level === 30 && mo.flag === flag && o.flag === flag && o.script === N + 1 && o.gfx === DSMapMons.gfxOf(M, sp), 'the new Pokémon reads back: ' + JSON.stringify(mo) + ', script ' + o.script);
+      check(same(now.subarray(N * 4 + 4, was.length + 4), was.subarray(N * 4)) && DSMapItems.starts(now).slice(0, N).every((a, j) => a === DSMapItems.starts(was)[j] + 4), 'every other script of the map is unchanged');
+      g.change('its level', () => DSMapMons.setMon(M, hi, o, { level: 50, species: st[0].species }));
+      const m2 = DSMapMons.monOf(M, hi, o), d2 = diff(M.arcOf('scripts')[hd.script], now).reduce((a, [s0, e]) => a + e - s0, 0);
+      check(m2 && m2.level === 50 && m2.species === st[0].species && d2 <= 6, 'level and species change in place: ' + d2 + ' bytes');
+      const img2 = new NDS.Image(img.build().u8, 'built.nds'), M2 = DSMaps.of(DSGame.detect(img2)), EVF = img.id(DSMaps.FILES[kind].events);
+      let other = 0; for (let id = 0; id < img.fat.length; id++) if (id !== SC && id !== EVF && !same(img2.file(id), img.file(id))) other++;
+      const b2 = DSMapMons.monOf(M2, hi, M2.events(hd.events).obj[k]);
+      check(b2 && b2.level === 50 && other === 0 && same(img2.arm9Code(), img.arm9Code()), 'the built game reads it, only the scripts and events files change: ' + other + ' other files differ');
+      g.back(); g.back();
+      check(!img.overrides.size && diff(img.build().u8, img.u8).length === 0, 'Undo takes the Pokémon back');
+      g.goTo(0);
+      console.log(`  a Pokémon on a map: ${st.length} can stand there; ${M.placeName(hi)} gets one with script ${o.script} and flag ${flag}`);
     }
     console.log(`  items: ${balls} item balls (file ${I.ballFile(M)}), ${hid} hidden items (table at arm9+0x${T9.at.toString(16)}, ${T9.count} entries); sprite named a ball without an item script ${nameNoData}, item script on another sprite ${dataNoName}`);
   }

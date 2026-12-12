@@ -27,7 +27,7 @@ for (const f of process.argv.slice(2)) {
   const t0 = Date.now();
   const img = new NDS.Image(fs.readFileSync(f), path.basename(f));
   const g = DSGame.detect(img), M = DSMaps.of(g), kind = M.kind;
-  console.log(`== ${g.name} (${img.code}): ${M.count} maps, code ${M.code.packed ? 'packed (BLZ, ' + M.code.u8.length + ' bytes unpacked)' : 'not packed'}, headers at arm9+0x${M.tableOff.toString(16)}`);
+  console.log(`== ${g.name} (${img.code}): ${M.count} maps, code ${img.codePacked ? 'packed (BLZ, ' + img.arm9Code().length + ' bytes unpacked)' : 'not packed'}, headers at arm9+0x${M.tableOff.toString(16)}`);
 
   // ---------- the headers ----------
   const hs = M.headers();

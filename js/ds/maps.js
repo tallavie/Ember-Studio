@@ -344,11 +344,16 @@ const DSMapsUI = (() => {
   const TOOL_NOTE = { coll: 'where the player can walk', beh: 'grass, water, doors…', events: 'drag one to move it', header: 'what the game knows of this map' };
   let W = null;
   const benchOn = () => !!(W && W.stage.isConnected);
-  function openBench(i) {
+  // o (optional, for other screens): { obj: n } or { ev: { k, i } } opens People & doors with that event chosen and in view
+  function openBench(i, o) {
     const m = M(); if (i == null || !m.header(i)) return;
     if (S.sel !== i) S.ev = null;
     S.sel = i; DS.sel.maps = i;
-    if (benchOn()) { benchUpdate(); return; }
+    const want = o && (o.ev || (o.obj != null ? { k: 'obj', i: o.obj } : null));
+    const e = want && (m.events(m.header(i).events)[want.k] || [])[want.i];
+    if (e) { S.tool = 'events'; S.ev = { k: want.k, i: want.i }; S.kindF = null; }
+    const focus = () => { if (e) requestAnimationFrame(() => { if (benchOn() && S.sel === i) { centreOn(e.x, e.z); draw(); } }); };
+    if (benchOn()) { benchUpdate(); focus(); return; }
     Board.closeMenu();
     const cv = h('canvas', { class: 'mp-cv', tabindex: 0 });
     W = { cv, ctx: cv.getContext('2d'), crumb: h('span', { class: 'mp-crumb' }), job: h('span', {}), stage: h('div', { class: 'wb-map' }),
@@ -385,7 +390,7 @@ const DSMapsUI = (() => {
     W.ro = new ResizeObserver(() => draw()); W.ro.observe(W.box);
     W.keys = e => { if (e.code === 'Space' && !(e.target.closest && e.target.closest('input, textarea, select'))) { W.space = e.type === 'keydown'; W.cv.classList.toggle('pan', W.space); if (e.type === 'keydown') e.preventDefault(); } };
     window.addEventListener('keydown', W.keys); window.addEventListener('keyup', W.keys);
-    benchUpdate();
+    benchUpdate(); focus();
   }
   const toolBtn = ([k, name, ic]) => h('button', { 'data-tool': k, onclick: () => { S.tool = k; benchUpdate(); } }, ico(IC[ic]), h('span', {}, T(name)));
   // the workbench is gone (Back, Esc, another place): its listeners go with it
@@ -1346,7 +1351,9 @@ const DSMapsUI = (() => {
     if (S.level === 'map' && S.sel != null && m.header(S.sel)) drawMapBoard(root);
     else { S.level = 'region'; drawRegion(root); }
   }
-  return { screen, openBench, pickMap, close: () => { if (W) { Workbench.close(true); leftBench(); } }, get open() { return benchOn(); } };
+  // another screen opens a map on one of its events (ds-items' shops board: the mart clerk), as a click in the list does
+  const openAt = (i, ev) => { if (!benchOn()) DS.show('maps'); openBench(i, { ev }); };
+  return { screen, openBench, openAt, pickMap, close: () => { if (W) { Workbench.close(true); leftBench(); } }, get open() { return benchOn(); } };
 })();
 
 DS.screens.maps = function (root) { DSMapsUI.screen(root); };

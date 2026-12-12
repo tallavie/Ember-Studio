@@ -4,15 +4,16 @@
 //   land data      one chunk: 32×32 permissions (behaviour + blocked), the buildings, the 3D model, the ground heights
 //   zone events    one map's people, warps, signs and triggers, at tile coordinates of its matrix
 //   map headers    24 bytes a map in the game code (arm9): matrix, events, music, weather, wild area, place name
-// HeartGold / SoulSilver keep their game code packed (BLZ): it is unpacked here to read the headers; writing it is not
-// supported, so their headers are read-only. Platinum's code is not packed.
+// The game code is read and changed through DSGame's one arm9 path (g.arm9(), g.editArm9; packed and unpacked by
+// js/ds/blz.js). HeartGold / SoulSilver keep it packed, and writing it stays off until it is tested in the game
+// (g.arm9Writable): their headers are read-only. Platinum's code is not packed.
 //
 // Edits are kept as small immutable values in img.overrides, so DSGame's History (it keeps the Map by reference) works:
 //   zone events     the NARC rebuilt (it is small)
 //   'maps:perm'     Map(land file -> 2048 bytes of permissions): a new Map per step, the untouched chunks shared. The
 //                   land NARC is 16–19 MB: rebuilding it on every stroke would keep a copy per History step
-//   'arm9:headers'  { off, bytes }: Platinum's header table
-// build() is wrapped once (installBuild) to write these into the new image; the image is never changed.
+//   'arm9'          the whole game code (DSGame's editArm9), for Platinum's header table
+// build() is wrapped once (installBuild) to write 'maps:perm' into the new image; the image is never changed.
 'use strict';
 
 const DSMaps = (() => {
@@ -26,46 +27,7 @@ const DSMaps = (() => {
     hgss: { matrix: 'a/0/4/1', land: 'a/0/6/5', events: 'a/0/3/2', area: 'a/0/4/2', mapname: 'fielddata/maptable/mapname.bin', loc: 279 },
   };
   const kindOf = img => img.code.startsWith('CPU') ? 'pt' : /^IP[KG]/.test(img.code) ? 'hgss' : null;
-  const PERM = 'maps:perm', HDRS = 'arm9:headers';
-
-  // ---------- the game code ----------
-  // the module params of the arm9 (magic 0xDEC00621 0x2106C0DE at +0x1C): where the packed part ends (0 = not packed)
-  function moduleParams(a) {
-    for (let o = 0x1C; o + 8 <= Math.min(a.length, 0x8000); o += 4) if (u32(a, o) === 0xDEC00621 && u32(a, o + 4) === 0x2106C0DE) return o - 0x1C;
-    return -1;
-  }
-  // BLZ (backwards LZ, the DS SDK's packer): the footer is u32 (packed length | header length << 24), u32 growth
-  function blz(a) {
-    const end = a.length, inc = u32(a, end - 4);
-    if (!inc) return a.slice();
-    const hdr = a[end - 5], enc = u32(a, end - 8) & 0xFFFFFF, dec = end - enc;
-    if (hdr < 8 || enc > end || dec < 0) throw new Error('The game code is packed in a way Ember Studio DS does not know');
-    const out = new Uint8Array(end + inc); out.set(a.subarray(0, dec));
-    let p = end - hdr, r = out.length;
-    while (r > dec) {
-      if (p <= dec) throw new Error('The packed game code ends too soon');
-      const f = a[--p];
-      for (let m = 0x80; m && r > dec; m >>= 1) {
-        if (!(f & m)) { out[--r] = a[--p]; continue; }
-        const hi = a[--p], lo = a[--p], v = hi << 8 | lo, d = (v & 0xFFF) + 3;
-        for (let n = (v >> 12) + 3; n > 0 && r > dec; n--) { r--; out[r] = out[r + d]; }
-      }
-    }
-    if (p !== dec) throw new Error('The packed game code did not unpack cleanly');   // the packed bytes end exactly where the unpacked ones start
-    return out;
-  }
-  // the arm9 as the game runs it -> { u8, packed }
-  const codeCache = new WeakMap();
-  function code(img) {
-    if (codeCache.has(img)) return codeCache.get(img);
-    const i9 = img.arm9, a = img.u8.subarray(i9.off, i9.off + i9.size), mp = moduleParams(a);
-    const end = mp >= 0 ? u32(a, mp + 0x14) : 0;
-    let r;
-    if (!end) r = { u8: a, packed: false };
-    else { const n = end - i9.ram, un = blz(a.subarray(0, n)), all = new Uint8Array(un.length + a.length - n); all.set(un); all.set(a.subarray(n), un.length); r = { u8: all, packed: true }; }
-    codeCache.set(img, r);
-    return r;
-  }
+  const PERM = 'maps:perm';
 
   // ---------- map headers ----------
   const HDR = {
@@ -286,20 +248,13 @@ const DSMaps = (() => {
     if (P.build.dsKeys) return;
     const base = P.build;
     const build = function () {
-      const own = [...this.overrides.keys()].filter(k => typeof k === 'string' && (k === PERM || k.startsWith('arm9:')));
+      const own = [...this.overrides.keys()].filter(k => k === PERM);
       if (!own.length) return base.call(this);
       const kept = own.map(k => [k, this.overrides.get(k)]);
       for (const k of own) this.overrides.delete(k);
       try {
         const out = base.call(this);
-        for (const [k, v] of kept) {
-          if (k === PERM) writePerms(this, out.u8, v);
-          else {
-            if (code(this).packed) throw new Error('This game keeps its code packed: Ember Studio DS cannot write it');
-            if (v.off < 0 || v.off + v.bytes.length > this.arm9.size) throw new Error('A change outside the game code');
-            out.u8.set(v.bytes, this.arm9.off + v.off);
-          }
-        }
+        for (const [, v] of kept) writePerms(this, out.u8, v);
         return out;
       } finally { for (const [k, v] of kept) this.overrides.set(k, v); }
     };
@@ -318,14 +273,13 @@ const DSMaps = (() => {
       for (const k of ['matrix', 'land', 'events', 'area', 'mapname']) if (!this.img.has(this.F[k])) throw new Error('This ROM has no ' + this.F[k]);
       const mn = this.img.file(this.F.mapname);
       this.ids = []; for (let i = 0; i < mn.length / 16; i++) this.ids.push(String.fromCharCode(...mn.subarray(i * 16, i * 16 + 16)).replace(/\0[\s\S]*$/, ''));
-      this.code = code(this.img);
       const lim = { events: this.arcOf('events').length, matrix: this.arcOf('matrix').length, area: this.arcOf('area').length, wild: g.encCount };
-      this.tableOff = findHeaders(this.kind, this.code.u8, lim, this.ids.length);
+      this.tableOff = findHeaders(this.kind, this.img.arm9Code(), lim, this.ids.length);
       if (this.tableOff < 0) throw new Error('The map headers were not found in the game code');
       this.cache = new Map();
     }
     get count() { return this.ids.length; }
-    get writable() { return !this.code.packed; }         // the headers: Platinum only
+    get writable() { return !!this.g.arm9Writable; }      // the headers: Platinum (HGSS once its packed code may be written)
     // a NARC of the game as it is now (parsed again when its file changed)
     arcOf(k) {
       const id = this.img.id(this.F[k]), o = this.img.overrides.get(id) || null;
@@ -337,7 +291,8 @@ const DSMaps = (() => {
     memo(key, dep, fn) { const c = this.cache.get(key); if (c && c.dep === dep) return c.v; const v = fn(); this.cache.set(key, { dep, v }); return v; }
 
     // ---------- headers ----------
-    table() { const o = this.img.overrides.get(HDRS); return o ? o.bytes : this.code.u8.subarray(this.tableOff, this.tableOff + this.count * 24); }
+    // the header table in the game code as it is now (the same array until the code changes)
+    table() { const c = this.img.arm9Code(); return this.memo('table', c, () => c.subarray(this.tableOff, this.tableOff + this.count * 24)); }
     headers() {
       const t = this.table();
       return this.memo('headers', t, () => this.ids.map((id, i) => Object.assign(readHeader(this.kind, t, i * 24), { i, id })));
@@ -372,15 +327,14 @@ const DSMaps = (() => {
       }
       return '';
     }
-    // a header field changed (Platinum): one new table in 'arm9:headers'. Call inside a History step.
+    // a header field changed (Platinum): written into the game code with g.editArm9. Call inside a History step.
     setHeader(i, k, v) {
       if (!this.writable) throw new Error('HeartGold and SoulSilver keep their game code packed: map headers can only be read here');
       const h = Object.assign({}, this.header(i)); h[k] = v;
       if (k === 'mapType') h.flags = (h.flags & ~0x7F) | (v & 0x7F);
-      const t = this.table().slice(), b = encodeHeader(this.kind, h);
-      if (same(b, t.subarray(i * 24, i * 24 + 24))) return false;
-      t.set(b, i * 24);
-      this.img.overrides.set(HDRS, { off: this.tableOff, bytes: t });
+      const b = encodeHeader(this.kind, h);
+      if (same(b, this.table().subarray(i * 24, i * 24 + 24))) return false;
+      this.g.editArm9(a => a.set(b, this.tableOff + i * 24));
       return true;
     }
 
@@ -464,7 +418,7 @@ const DSMaps = (() => {
   const games = new WeakMap();
   const of = g => { let m = games.get(g); if (!m) { m = new Maps(g); games.set(g, m); } return m; };
 
-  return { FILES, PERM, HDRS, EV, KINDS, kindOf, moduleParams, blz, code, readHeader, encodeHeader, findHeaders, parseMatrix, encodeMatrix, parseLand, encodeLand,
+  return { FILES, PERM, EV, KINDS, kindOf, readHeader, encodeHeader, findHeaders, parseMatrix, encodeMatrix, parseLand, encodeLand,
     parseEvents, encodeEvents, permAt, behName, behGroup, BEH, weatherName, WEATHER, MAPTYPE, CAMERA, DIRS, moveName, BGTYPE, installBuild, Maps, of };
 })();
 

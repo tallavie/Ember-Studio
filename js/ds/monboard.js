@@ -286,7 +286,7 @@ const DSMonBoard = (() => {
   }
 
   // ---------- the ladder: Game · All Pokémon · Family · Editor ----------
-  function goMode(m, sp) { mode = m; if (sp) DS.sel.pokemon = sp; DS.views.pokemon = 'card'; delete DS.peekView.pokemon; DS.show('pokemon'); }
+  function goMode(m, sp) { mode = m; if (sp) DS.sel.pokemon = sp; DS.view('pokemon'); DS.views.pokemon = 'card'; delete DS.peekView.pokemon; DS.show('pokemon'); }
   function go(sp) { DS.sel.pokemon = sp; goMode('board'); }
   const steps = on => [
     { name: 'Game', go: () => DS.show('home') },
@@ -320,6 +320,7 @@ const DSMonBoard = (() => {
   // a Pokémon opened from elsewhere (a table name, Search, a trainer's team) opens on its board
   DS.open = function (place, id) {
     if (place !== 'pokemon') return oldOpen.call(this, place, id);
+    this.view('pokemon');                               // reads the kept views (this.views is null until then)
     this.sel.pokemon = id; mode = 'board'; delete this.peekView.pokemon; this.views.pokemon = 'card'; this.show('pokemon'); scrollTo(0, 0);
   };
 

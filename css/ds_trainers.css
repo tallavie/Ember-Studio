@@ -1,0 +1,66 @@
+/* Ember Studio DS: the trainers board (js/ds/trboard.js) and the board of all trainers (js/ds/trsboard.js), on top of
+   the 0.7 board (css/board.css): only what the DS boards add. */
+
+/* the node: the class picture, or an empty tile until the pictures are there */
+.ds-tr-tile .ds-tr-none { width: 150px; height: 150px; fill: none; stroke: var(--ink3); stroke-width: 2.2; opacity: .55; }
+.ds-tr-tile canvas { width: 240px; height: 240px; image-rendering: pixelated; }
+
+/* What they say: one line per kind, as the game shows it */
+.bd-card:has(.ds-tls) { width: 440px; }
+.ds-tls { display: flex; flex-direction: column; gap: 6px; }
+.ds-tl { display: flex; flex-direction: column; gap: 1px; border-top: 1px solid var(--edge); padding-top: 5px; }
+.ds-tl:first-child { border-top: 0; padding-top: 0; }
+.ds-tl > small { color: var(--ink3); font-size: 11.5px; cursor: help; width: max-content; }
+.ds-tl .bd-txt.ds-tl-t { font-weight: 400; text-align: start; white-space: pre-line; line-height: 1.45; width: 100%; margin-inline-start: -5px; }
+.ds-tl .bd-tedit { width: 100%; }
+.ds-tl .bd-area { min-height: 78px; }
+
+/* Where they battle: places as text (the maps are their own place), Vs. Seeker stages as links */
+.bd-chip.ds-tr-at { cursor: default; }
+.bd-chip.ds-tr-at:hover { box-shadow: inset 0 0 0 1px var(--edge); background: var(--well); }
+.bd-chip.ds-tr-at small { color: var(--ink3); font-size: 11px; }
+.bd-chip.ds-tr-at svg { color: var(--ink3); width: 13px; height: 13px; }
+.ds-tr-small { font-size: 11.5px; color: var(--ink3); margin: 6px 0 0; }
+
+/* In battle, rule by rule */
+.ds-tr-rules { margin: 0 0 2px; padding-inline-start: 10px; border-inline-start: 2px solid var(--edge); }
+.ds-tr-rules .bd-kv { min-height: 28px; font-size: 12.5px; }
+.ds-tr-rules .bd-kv:first-child { border-top: 0; }
+
+/* the team: a Pokémon with no picture shows its number */
+.bd-tm-go .ds-tr-no { color: var(--ink3); font-size: 12px; font-variant-numeric: tabular-nums; }
+.bd-tm-go canvas { width: 64px; height: 64px; image-rendering: pixelated; }
+.bd-tm-ft [data-ab] { max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* a long item in a menu (how smart: the rules of each kind of trainer) wraps */
+.bd-menu .mi .t { white-space: normal; }
+
+/* All trainers (js/ds/trsboard.js): a tile with no picture shows the class's initials; the callout's team as names */
+.bd-tt .ds-tt-l { font-size: 12px; font-weight: 700; letter-spacing: .04em; color: var(--ink3); pointer-events: none; }
+.bd-tch .gr .ds-tt-l { font-size: 20px; }
+.bd-tct .ds-tct-n { font-size: 11px; color: var(--ink2); white-space: nowrap; max-width: 70px; overflow: hidden; text-overflow: ellipsis; }
+.bd-tct .m:has(.ds-tct-n) { width: auto; min-width: 40px; padding: 0 4px; }
+/* the person on the map (Where they battle): the overworld sprite, when there is one, and its name */
+.ds-tr-ow { margin-top: 6px; }
+.ds-tr-owv { display: inline-flex; align-items: center; gap: 6px; }
+.ds-tr-owv canvas { width: auto; height: auto; max-width: 64px; max-height: 64px; image-rendering: pixelated; }   /* game size: 32, or 64 for the big ones */
+button.bd-chip.ds-tr-at { cursor: pointer; }
+/* difficulty along the story (All trainers): 0.7's curve as the first band */
+.ds-curve-ab .ds-curve { display: block; margin: 6px 0 4px; border-radius: 10px; background: var(--well, #15171A); }
+.ds-ckeys { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--ink3); padding: 2px 4px 8px; }
+.ds-ck { display: inline-flex; align-items: center; gap: 6px; }
+.ds-ck i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.ds-ck i.ln { width: 16px; height: 2px; border-radius: 1px; background: rgba(80,160,255,.8); }
+/* a small card of one trainer (DSTrBoard.mini, for the map bench's People & doors) */
+.ds-trm { display: flex; gap: 12px; align-items: center; padding: 12px; }
+.ds-trm-pic { width: 64px; height: 64px; flex: none; display: grid; place-items: center; }
+.ds-trm-pic canvas { width: 64px; height: 64px; image-rendering: pixelated; }
+.ds-trm-pic .ds-tr-none { width: 44px; height: 44px; }
+.ds-trm-tx { display: flex; flex-direction: column; gap: 3px; min-width: 0; align-items: flex-start; }
+.ds-trm-k { color: var(--ink3); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+.ds-trm-n { font-weight: 700; font-size: 15px; color: var(--ink); }
+.ds-trm-say { color: var(--ink2); font-size: 12.5px; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ds-trm-t { color: var(--ink3); font-size: 11.5px; }
+.ds-trm .bd-btn { margin-top: 4px; }
+/* item icons from the ROM (ds-items) in front of the item's name */
+.bd-txt .ds-iticon { width: 20px; height: 20px; image-rendering: pixelated; vertical-align: -5px; margin-inline-end: 4px; }

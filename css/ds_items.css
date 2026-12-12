@@ -1,0 +1,81 @@
+/* Ember Studio DS: Things › Items and Things › TMs & HMs (js/ds/items.js), and the TM chips on the Pokémon and
+   Move cards. Only what these screens add to the 0.7 Board design (css/app.css, css/frame.css, css/ds.css). */
+
+/* item icons: 32×32 pictures of the game, drawn in whole pixels */
+.ds-iticon { display: inline-block; width: 32px; height: 32px; image-rendering: pixelated; vertical-align: middle; flex: none; }
+.dt td.ic .ds-iticon { display: block; margin: -6px auto -5px; }
+.ds-itlist .tr-item { align-items: center; padding-block: 1px; }
+.ds-itlist .tr-item .ds-iticon { width: 28px; height: 28px; margin-inline-end: 2px; }
+.tr-pic.ds-itpic { min-width: 120px; min-height: 120px; }
+.tr-pic.ds-itpic .ds-iticon { width: 96px; height: 96px; }
+.ds-ithead > .fields { flex: 1; min-width: 320px; }
+/* the price in the list, after a coin (as the 0.7 shops draw it) */
+.ds-price { display: inline-flex; align-items: center; gap: 3px; font-variant-numeric: tabular-nums; }
+.ds-coin { width: 13px; height: 13px; color: #E5A93C; flex: none; }
+/* an item picker: the item's icon in front of the list */
+.ds-itpick { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.ds-itpick > select { flex: 1; min-width: 0; }
+.ds-itpick-ic { width: 28px; height: 28px; flex: none; display: grid; place-items: center; }
+.ds-itpick-ic canvas { width: 28px; height: 28px; }
+/* Search rows with a picture (the same rule as js/ds/gfx.js's Pokémon) */
+.sr-ic.ds-pic-ic canvas { display: block; width: 32px; height: 32px; margin: -9px -5px -7px; }
+.sr-ic.ds-pic-ic svg.i { width: 15px; height: 15px; }
+.dt .ds-itdesc { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 560px; }
+
+/* a line of parts: a label, a name, a type, a button */
+.ds-itrow { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; font-size: 13px; }
+.ds-itrow .lab { font-size: 12px; color: var(--ink3); font-weight: 600; }
+.ds-itdet > summary { cursor: pointer; }
+.ds-itdet .ds-evs { margin-top: 4px; }
+.ds-fr { grid-template-columns: repeat(3, minmax(120px, 1fr)); max-width: 560px; }
+.ds-ro { min-height: 34px; display: flex; align-items: center; padding: 0 10px; border-radius: 10px; background: var(--card2); box-shadow: inset 0 0 0 1px var(--edge); color: var(--ink2); font-size: 13.5px; }
+
+/* TM labels: TMs in the accent colour, HMs in ink */
+.ds-tmno { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--acc); letter-spacing: .02em; }
+.ds-tmno.hm { color: var(--ink); }
+.tr-item .ds-tmno { min-width: 40px; font-size: 11.5px; }
+/* a TM's disc (its item icon, in the colour of its type) in front of its label */
+.ds-tmlead { display: inline-flex; align-items: center; gap: 2px; flex: none; }
+.ds-tmlead .ds-iticon { width: 28px; height: 28px; margin-block: -4px; }
+.ds-itrow > .ds-iticon { width: 24px; height: 24px; margin: -4px -6px -4px -4px; }
+
+/* the 100 TMs and HMs of a Pokémon: chips that are on or off */
+.ds-tmgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px; }
+.ds-tmchip, .ds-lchip { display: flex; gap: 6px; align-items: baseline; text-align: start; border: 0; border-radius: 8px; padding: 4px 8px; font: inherit; font-size: 12.5px;
+  background: var(--card2); color: var(--ink3); box-shadow: inset 0 0 0 1px var(--edge); cursor: pointer; overflow: hidden; white-space: nowrap; }
+.ds-tmchip { align-items: center; }
+.ds-tmchip .ds-iticon { width: 20px; height: 20px; margin: -3px -3px -3px -5px; }
+.ds-tmchip b { font-size: 11px; font-weight: 700; color: var(--ink3); font-variant-numeric: tabular-nums; flex: none; }
+.ds-tmchip span { overflow: hidden; text-overflow: ellipsis; }
+.ds-tmchip:hover, .ds-lchip:hover { box-shadow: inset 0 0 0 1px var(--ink3); color: var(--ink2); }
+.ds-tmchip.on, .ds-lchip.on { background: rgba(var(--acc-rgb), .14); box-shadow: inset 0 0 0 1px rgba(var(--acc-rgb), .55); color: var(--ink); }
+.ds-tmchip.on b { color: var(--acc); }
+.ds-tmchip.hm.on b { color: var(--ink); }
+
+/* who can learn a TM: every Pokémon as a chip */
+.ds-lhead { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-bottom: 8px; }
+.ds-lhead .dv { width: 1px; height: 18px; background: var(--edge); }
+.ds-lhead .td { width: 14px; height: 14px; border-radius: 50%; border: 0; padding: 0; cursor: pointer; }
+.ds-lhead .tsel { border: 0; border-radius: 999px; padding: 2px 8px; color: #fff; font-size: 11.5px; font-weight: 700; display: inline-flex; gap: 4px; align-items: center; cursor: pointer; }
+.ds-lhead .tsel svg.i { width: 11px; height: 11px; }
+.ds-lcount { font-size: 13px; font-weight: 600; color: var(--ink2); font-variant-numeric: tabular-nums; }
+.ds-lfind { width: 200px; }
+.ds-learn { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 3px; max-height: 460px; overflow: auto; padding: 2px; }
+.ds-lchip { padding: 3px 8px; }
+.ds-lchip.ds-out, .ds-lchip[hidden] { display: none; }
+
+/* Things › Items › Shops (js/ds/shops.js): only what the DS board adds to the 0.7 shop board (css/board.css) */
+.bd-tile.ds-shtile canvas, .bd-tile.ds-shtile .ds-iticon { width: 128px; height: 128px; image-rendering: pixelated; }
+.bd-si-ic .ds-iticon, .bd-osh .bx .ds-iticon { width: 40px; height: 40px; }
+.bd-menu .mi .ds-iticon { width: 24px; height: 24px; margin: -4px 0; flex: none; }
+.bd-card.bd-si.ds-si-tier { width: 500px; grid-template-columns: 18px 52px minmax(0, 1fr) auto auto auto; }
+.bd-tm-head:has(+ .ds-si-tier), .ds-si-tier ~ .bd-si-add { width: 500px; }
+.ds-tier { display: inline-flex; align-items: center; gap: 3px; height: 24px; padding: 0 8px; border: 0; border-radius: 999px; background: var(--card2);
+  box-shadow: inset 0 0 0 1px var(--edge); color: var(--ink2); font: inherit; font-size: 11.5px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.ds-tier.start { color: var(--ink3); }
+.ds-tier svg.i { width: 12px; height: 12px; }
+.ds-tier:disabled { cursor: default; }
+.ds-shchips { max-height: 196px; overflow: auto; }
+.bd-chip.ds-chip-off { cursor: default; }
+.ds-noroom { color: var(--ink3); font-size: 12px; text-align: center; cursor: default; }
+.ds-shro { margin: 8px 0 0; max-width: 420px; }

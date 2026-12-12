@@ -35,6 +35,8 @@ const DSFrame = (() => {
   ];
   const PLACE = { maps: 'Maps', pokemon: 'Pokémon', trainers: 'Trainers', moves: 'Moves', wild: 'Wild Pokémon', text: 'Text' };
   const areaOf = tab => AREAS.find(a => a.places.includes(tab)) || null;
+  // a place another file adds (js/ds/items.js): its area, key, name and line icon
+  function addPlace(area, key, name, svgIcon) { const a = AREAS.find(x => x.id === area); if (a && !a.places.includes(key)) a.places.push(key); PLACE[key] = name; if (svgIcon) PI[key] = svgIcon; }
   const lastPlace = {};
   const placeIcon = k => h('span', { class: 'nav-ic' }, icon(k));
   const brand = () => h('img', { src: 'ember/icon.png', alt: '' });
@@ -196,7 +198,7 @@ const DSFrame = (() => {
     const draw = () => {
       box.replaceChildren();
       list.forEach((e, k) => box.append(h('div', { class: 'sr-row' + (k === cur ? ' sel' : ''), onmousedown: ev => ev.preventDefault(), onclick: () => go(e) },
-        h('span', { class: 'sr-ic' }, icon(e.tab)), h('span', { class: 'sr-title', dir: 'auto' }, txt(e.title)), h('span', { class: 'sr-sub muted', dir: 'auto' }, e.sub))));
+        h('span', { class: 'sr-ic' + (e.pic ? ' ds-pic-ic' : '') }, e.pic ? e.pic() : icon(e.tab)), h('span', { class: 'sr-title', dir: 'auto' }, txt(e.title)), h('span', { class: 'sr-sub muted', dir: 'auto' }, e.sub))));
       const q = inp.value.trim();
       if (q && !list.length) box.append(h('div', { class: 'muted', style: { padding: '14px' } }, T('Nothing found.')));
       foot.replaceChildren();
@@ -215,7 +217,7 @@ const DSFrame = (() => {
     document.body.append(sback); inp.focus(); draw();
   }
 
-  return { init, update, context, icon, txt, openSide, closeSide, toggleSide, closePop, search, AREAS, PLACE, areaOf, placeIcon, get side() { return side; } };
+  return { init, update, context, icon, txt, openSide, closeSide, toggleSide, closePop, search, AREAS, PLACE, areaOf, placeIcon, addPlace, get side() { return side; } };
 })();
 // js/table.js opens History through Frame.openSide (its "Show in History" button)
 Frame.openSide = k => DSFrame.openSide(k);

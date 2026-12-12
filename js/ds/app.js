@@ -10,6 +10,7 @@ const VIEWS_KEY = 'ember-ds-views', RECENT_KEY = 'ember-ds-recent';
 
 const DS = {
   g: null, tab: 'start', sel: {}, q: {}, typeF: {}, path: null, name: '', saved: null, views: null, peekView: {},
+  placeDesc: {}, searchMore: [],               // what other files add: a place's line on the board, more for Search
 
   get fileName() { return this.name || ''; },
   // changes since the last download (the dot on the file chip)
@@ -117,13 +118,13 @@ const DS = {
 
   // ---------- small parts ----------
   // the list on the start side of a card: items [[id, label, sub]], with its own Find
-  list(items, cur, onpick, key, two) {
-    const box = h('div', { class: 'tr-list' + (two ? ' ds-two' : '') });          // two: the sub on a line of its own
+  list(items, cur, onpick, key, two, pic) {
+    const box = h('div', { class: 'tr-list' + (two ? ' ds-two' : '') + (pic ? ' ds-pics' : '') });   // two: the sub on a line of its own; pic(id): a picture first
     const fill = q => {
       box.replaceChildren(); q = (q || '').trim().toLowerCase();
       for (const [id, label, sub] of items) {
         if (q && !(String(id) === q || label.toLowerCase().includes(q) || (sub || '').toLowerCase().includes(q))) continue;
-        box.append(h('button', { class: 'tr-item' + (id === cur ? ' sel' : ''), onclick: () => onpick(id) }, h('span', { class: 'tr-id' }, D('#' + id)), h('bdi', { class: 'tr-name' }, D(label)), sub ? h('span', { class: 'muted' }, D(sub)) : null));
+        box.append(h('button', { class: 'tr-item' + (id === cur ? ' sel' : ''), onclick: () => onpick(id) }, pic ? pic(id) : null, h('span', { class: 'tr-id' }, D('#' + id)), h('bdi', { class: 'tr-name' }, D(label)), sub ? h('span', { class: 'muted' }, D(sub)) : null));
       }
     };
     const s = h('input', { type: 'search', placeholder: 'Find…', value: this.q[key] || '', oninput: () => { this.q[key] = s.value; fill(s.value); } });
@@ -174,7 +175,7 @@ const DS = {
     q = q.trim().toLowerCase(); if (!q) return [];
     const g = this.g, res = [], add = (score, e) => res.push([score, e]);
     const score = s => { s = (s || '').toLowerCase(); return s === q ? 0 : s.startsWith(q) ? 1 : s.includes(q) ? 2 : -1; };
-    for (const i of this.monIds()) { const s = score(g.species[i]); if (s >= 0 || String(i) === q) add(s < 0 ? 0 : s, { tab: 'pokemon', title: g.species[i], sub: '#' + i + ' · ' + T('Pokémon'), go: () => this.open('pokemon', i) }); }
+    for (const i of this.monIds()) { const s = score(g.species[i]); if (s >= 0 || String(i) === q) add(s < 0 ? 0 : s, { tab: 'pokemon', title: g.species[i], sub: '#' + i + ' · ' + T('Pokémon'), pic: () => DSGfx.iconCanvas(i, 32), go: () => this.open('pokemon', i) }); }
     for (let i = 1; i < g.moveCount; i++) { const s = score(g.moveNames[i]); if (s >= 0) add(s + .1, { tab: 'moves', title: g.moveNames[i], sub: '#' + i + ' · ' + T('Move'), go: () => this.open('moves', i) }); }
     for (let i = 1; i < g.trainerCount; i++) {
       const n = g.trainerName(i), c = g.trClasses[g.t.trdata.get(i)[1]] || '', s = Math.max(score(n), score(c) >= 0 ? score(c) + 1 : -1);
@@ -182,6 +183,7 @@ const DS = {
     }
     const places = g.areaNames();
     if (places) for (const [i, names] of places) { const s = Math.min(...names.map(score).map(x => x < 0 ? 9 : x)); if (s < 9) add(s + .3, { tab: 'wild', title: names.join(' / '), sub: '#' + i + ' · ' + T('Wild Pokémon'), go: () => this.open('wild', i) }); }
+    for (const f of this.searchMore) f(q, add, score);
     res.sort((a, b) => a[0] - b[0] || a[1].title.length - b[1].title.length);
     return res.slice(0, 60).map(x => x[1]);
   },
@@ -207,7 +209,7 @@ DS.screens.start = function (root) {
     h('div', { class: 'panel ds-note' }, h('h3', {}, T('A preview')),
       h('p', {}, T('The games this version writes are checked byte by byte: everything you did not change stays exactly the same. Platinum and HeartGold games it wrote were played in melonDS. Keep a copy of your ROM and test your game before you share it.'))),
     h('div', { class: 'panel' }, h('h3', {}, T('Not in this version yet')),
-      h('p', { class: 'muted' }, T('Scripts, pictures, music, the starters and TM lists (they live in the game code), and Hebrew inside the game.'))));
+      h('p', { class: 'muted' }, T('Scripts, music, the starters (they live in the game code), and Hebrew inside the game.'))));
   root.append(wrap);
 };
 
@@ -225,10 +227,10 @@ DS.screens.home = function (root) {
   const area = a => h('section', { class: 'gb-area', 'data-area': a.id },
     h('header', {}, h('div', {}, h('h2', {}, T(a.name)), h('p', {}, T(a.sub))), h('small', {}, a.places.length === 1 ? T('1 place') : Tf('{n} places', { n: a.places.length }))),
     ...a.places.map(k => h('button', { class: 'gb-place', 'data-tab': k, onclick: () => this.show(k) }, h('span', { class: 'ds-big' }, DSFrame.icon(k)),
-      h('span', {}, h('b', {}, T(DSFrame.PLACE[k])), h('small', {}, DESC[k]())), Frame.icon('chev'))));
+      h('span', {}, h('b', {}, T(DSFrame.PLACE[k])), h('small', {}, (DESC[k] || this.placeDesc[k])())), Frame.icon('chev'))));
   const grid = h('div', { class: 'gb ds-gb' }, h('div', { class: 'gb-hint' }, T('This is the whole game. Click a place to open it.')), ...DSFrame.AREAS.map(area));
   const info = h('div', { class: 'gb-legend ds-info' },
-    h('b', {}, D(g.name)), D(' · ' + g.code + ' · '), T('Not in this version yet') + ': ', T('scripts, pictures, music'));
+    h('b', {}, D(g.name)), D(' · ' + g.code + ' · '), T('Not in this version yet') + ': ', T('scripts, music'));
   root.append(h('div', { class: 'gb-wrap' }, grid, info));
 };
 
@@ -250,6 +252,7 @@ DS.screens.pokemon = function (root) {
       what: n => tf >= 0 ? Tf('{n} {type} Pokémon', { n, type: g.types[tf] }) : Tf('{n} Pokémon', { n }),
       count: (n, all) => Tf('{n} of {all} Pokémon', { n, all }),
       cols: [
+        { k: 'ic', name: '', head: '', w: 44, cls: 'ic', nosort: true, get: () => '', cell: i => DSGfx.iconCanvas(i, 32) },
         { k: 'no', name: '#', w: 52, cls: 'no', get: i => i },
         { k: 'name', name: 'Name', w: 136, get: nm, cell: i => DataTable.nameLink(nm(i), () => this.open('pokemon', i)) },
         { k: 'types', name: 'Types', w: 150, get: i => g.types[m(i).type1], sortv: i => m(i).type1 * 32 + m(i).type2, cell: i => this.types(m(i).type1, m(i).type2) },
@@ -309,7 +312,7 @@ DS.screens.pokemon = function (root) {
   const sorted = ls.every((e, k) => !k || ls[k - 1].level <= e.level);
 
   const cardEl = this.card(h('bdi', {}, D(nm)), h('span', { class: 'ds-sub' }, D(' #' + cur + ' '), this.types(m.type1, m.type2)),
-    h('div', { class: 'fields' },
+    DSGfx.monHead(cur, h('div', { class: 'fields' },
       this.field('Name', this.textIn(nm, v => this.step(L + ': ' + T('name'), () => g.setLine(g.def.banks.species, cur, v.toUpperCase()), true), 'name', g.maxLen(g.def.banks.species))),
       this.field('Type 1', this.pick(g.types, m.type1, set('type1', 'type'), 't1')),
       this.field('Type 2', this.pick(g.types, m.type2, set('type2', 'type'), 't2')),
@@ -317,7 +320,7 @@ DS.screens.pokemon = function (root) {
       this.field('Ability 2', this.pick(ab, m.ab2, set('ab2', 'ability'), 'a2', { none: true })),
       this.field('Held item (50%)', this.pick(itn, m.item1, set('item1', 'held item'), 'i1', { none: true })),
       this.field('Held item (5%)', this.pick(itn, m.item2, set('item2', 'held item'), 'i2', { none: true }))),
-    this.sec('Base stats', st),
+    this.sec('Base stats', st)),
     this.sec('Catching and growing', h('div', { class: 'fields' },
       this.field('Catch rate', this.num(m.catch, 0, 255, set('catch', 'catch rate'), 'catch'), '3 = hard, 255 = easy'),
       this.field('Base experience', this.num(m.exp, 0, 255, set('exp', 'base experience'), 'exp')),
@@ -334,9 +337,8 @@ DS.screens.pokemon = function (root) {
     this.sec('Moves it learns by level', lt, h('div', { class: 'row', style: { marginTop: '8px' } },
       ls.length < 20 ? this.mini('Add a move', () => saveLs(ls.concat([{ level: Math.min(100, (ls.length ? ls[ls.length - 1].level : 0) + 1), move: 1 }]), 'move added'), { icon: 'plus' }) : h('span', { class: 'muted' }, T('20 moves at most')),
       !sorted ? this.mini('Sort by level', () => saveLs(ls.slice().sort((a, b) => a.level - b.level), 'sorted by level')) : null)),
-    m.tm.length ? this.sec('TMs and HMs it can learn', h('div', { class: 'mv-who' }, m.tm.map(k => h('span', { class: 'chip' }, D(k < 92 ? 'TM' + String(k + 1).padStart(2, '0') : 'HM0' + (k - 91))))),
-      h('p', { class: 'muted' }, T('Which move each TM teaches lives in the game code: not editable in this version.'))) : null);
-  root.append(this.split(this.list(items, cur, i => { this.sel.pokemon = i; this.show('pokemon'); }, 'pokemon'), cardEl));
+    this.monTms(cur));                                  // the TMs and HMs it can learn: js/ds/items.js
+  root.append(this.split(this.list(items, cur, i => { this.sel.pokemon = i; this.show('pokemon'); }, 'pokemon', false, i => DSGfx.iconCanvas(i, 32)), cardEl));
 };
 
 // ---------- Things › Moves ----------
@@ -393,7 +395,8 @@ DS.screens.moves = function (root) {
       this.field('Flags', this.num(m.flags, 0, 255, set('flags', 'flags'), 'flags')))),
     this.sec('Description', desc, h('p', { class: 'muted' }, T('A new line: Enter. The game shows it in the bag and the summary screens.'))),
     this.sec('Who learns it', h('div', { class: 'muted' }, T('By level') + ' (' + who.length + '):'),
-      who.length ? h('div', { class: 'mv-who' }, ...who.map(([s, lv]) => h('button', { class: 'chip', onclick: () => this.open('pokemon', s) }, D(g.species[s] + ' ' + T('lv') + ' ' + lv)))) : h('p', { class: 'muted' }, '—')));
+      who.length ? h('div', { class: 'mv-who' }, ...who.map(([s, lv]) => h('button', { class: 'chip', onclick: () => this.open('pokemon', s) }, D(g.species[s] + ' ' + T('lv') + ' ' + lv)))) : h('p', { class: 'muted' }, '—'),
+      this.moveTms(cur)));                              // the TMs and HMs that teach it: js/ds/items.js
   root.append(this.split(this.list(items, cur, i => { this.sel.moves = i; this.show('moves'); }, 'moves'), cardEl));
 };
 

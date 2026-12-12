@@ -231,7 +231,7 @@ const DSShopsUI = (() => {
   let showing = 'items';
   const showItems = () => { showing = 'items'; };
   function showSeg() {
-    const go = v => { showing = v; if (v === 'shops') view = 'all'; DS.show('items'); };
+    const go = v => { showing = v; if (v === 'shops') view = 'all'; else toItems(); DS.show('items'); };
     return [h('span', { class: 'lab' }, T('Show')), h('div', { class: 'seg' },
       h('button', { class: showing === 'shops' ? 'on' : '', onclick: () => go('shops') }, T('Shops')),
       h('button', { class: showing !== 'shops' ? 'on' : '', onclick: () => go('items') }, T('Items')))];
@@ -258,8 +258,11 @@ const DSShopsUI = (() => {
   const nav = {
     go: key => { cur = key; view = 'board'; showing = 'shops'; DS.show('items'); },
     board: () => { view = 'board'; DS.show('items'); },
-    items: () => { showing = 'items'; DS.show('items'); },
+    items: () => { showing = 'items'; toItems(); DS.show('items'); },
+    all: () => { showing = 'shops'; view = 'all'; DS.show('items'); },
   };
+  // Show: Items and the ladder's Items start at all the items (js/ds/itemsboard.js), as 0.7
+  function toItems() { if (typeof DSItemsBoard !== 'undefined') DSItemsBoard.home(); }
   function render(root) {
     const g = G(), all = shops(g);
     if (view === 'all' && all.length && typeof DSShopsAll !== 'undefined') { DSShopsAll.render(root, nav); return; }
@@ -293,7 +296,7 @@ const DSShopsUI = (() => {
       { name: 'Game', go: () => DS.show('home') },
       { name: 'All shops', title: T('Every shop of the game, by town'), go: () => { view = 'all'; DS.show('items'); } },
       { name: 'Shop', on: true },
-      { name: 'Items', title: T('Every item, as a table or one at a time'), go: () => { showing = 'items'; DS.show('items'); } }], B));
+      { name: 'Items', title: T('Every item of the game'), go: () => nav.items() }], B));
     Board.show(B);
   }
 

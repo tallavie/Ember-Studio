@@ -73,12 +73,15 @@ const DSShopsAll = (() => {
     return box;
   }
 
+  // the places that sell item i, in the board's order (also for the board of all the items, js/ds/itemsboard.js)
+  const soldIn = (i, all, order) => [...new Set(order.filter(j => all[j].items.includes(i)).flatMap(j => all[j].kind === 'common' ? [T('Every Poké Mart')] : all[j].where.length ? all[j].where.map(w => w.label) : [all[j].title]))];
+
   // ---------- the callout: an item closer, the places that sell it (in the board's order) ----------
   function fill(el, i, all, order) {
     const g = G(), it = I.used(g, i) ? I.item(g, i) : null, pk = it ? I.POCKETS[it.pocket] : '';
     let desc = ''; try { desc = (I.desc(g, i) || '').replace(/\s*\n\s*/g, ' ').trim(); } catch (e) { desc = ''; }
     const k = I.tmOfItem(i), says = k >= 0 ? [Tf('Teaches {move}', { move: g.moveNames[I.tmMove(g, k)] || '?' })] : [];
-    const sold = [...new Set(order.filter(j => all[j].items.includes(i)).flatMap(j => all[j].kind === 'common' ? [T('Every Poké Mart')] : all[j].where.length ? all[j].where.map(w => w.label) : [all[j].title]))];
+    const sold = soldIn(i, all, order);
     const ic = I.iconCanvas(g, i);
     el.replaceChildren(
       h('div', { class: 'bd-tch' }, h('div', { class: 'gr' }, ic || ''), h('div', { class: 'tx' },
@@ -165,9 +168,9 @@ const DSShopsAll = (() => {
       { name: 'Game', go: () => DS.show('home') },
       { name: 'All shops', on: true },
       { name: 'Shop', title: T('The shop you opened last'), go: () => n.board() },
-      { name: 'Items', title: T('Every item, as a table or one at a time'), go: () => n.items() }], B));
+      { name: 'Items', title: T('Every item of the game'), go: () => n.items() }], B));
     if (B.kept) Board.show(B);
     else { B.setState({ x: Math.max(16, (B.view.clientWidth - width) / 2), y: Board.pad().t + 18, z: 1 }); Board.drawn(B.world); }
   }
-  return { render, towns, get board() { return B; }, get box() { return box; } };
+  return { render, towns, soldIn, get board() { return B; }, get box() { return box; } };
 })();

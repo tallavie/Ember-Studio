@@ -57,12 +57,14 @@ const DSGfx = (() => {
     anim: 'poketool/poke_edit/pl_poke_data.narc',
     scramble: { mons: 'f', trainers: 'f' }, iconPalAt: 0xF0780,      // where Platinum (Rev 1) keeps the icon palette table: a hint, checked
     ow: { arc: 'data/mmodel/mmodel.narc', ov: 5, at: 0x2BC34, wide: true },   // the sprite table: {u32 id, u32 file}
+    marks: 'battle/graphic/pl_batt_obj.narc',                         // the type and move-kind icons (TYPE_MARKS)
   };
   const HGSS = {
     mons: 'a/0/0/4', icons: 'a/0/2/0', trainers: 'a/0/5/8', anim: 'a/1/8/0',
     scramble: { mons: 'f', trainers: 'b' }, iconPalAt: 0xFFC10,      // in the unpacked arm9
     ow: { arc: 'a/0/8/1', ov: 1, at: 0x21BA8, wide: false, first: 1 }, // the sprite table: {u16 id, u16 file, u16 flags}, from id 1
     follow: { lut: 0xFF088, formMax: 0xFE8D4, female: 0xFECAE },     // species -> following Pokémon, in the unpacked arm9
+    marks: 'a/0/0/8',
   };
   const GAMES = { pt: PT, hg: HGSS, ss: HGSS };
   const SPECIES = 494;                                    // 0..493 (0 is no Pokémon: its pictures are noise)
@@ -125,50 +127,14 @@ const DSGfx = (() => {
     return out;
   }
 
-  // ---------- the game code (arm9), unpacked when it is packed (HeartGold / SoulSilver) ----------
-  // The module params at the end of the start-up code: [.., compressed end (RAM address), sdk, 0xDEC00621, 0x2106C0DE].
-  // A packed arm9 is backward LZ ("BLZ"): its last 8 bytes say how long the packed part is, how long its footer is and
-  // how much bigger it gets; it is read from the end to the start.
-  function blz(a, end) {
-    const lh = u32(a, end - 8), grow = u32(a, end - 4), foot = lh >>> 24, packed = lh & 0xFFFFFF;
-    if (packed > end || foot > packed || foot < 8) throw new Error('BLZ footer does not fit');
-    const out = new Uint8Array(end + grow);
-    out.set(a.subarray(0, end));
-    let s = end - foot, d = end + grow;
-    const stop = end - packed;
-    while (s > stop) {
-      let f = a[--s];
-      for (let i = 0; i < 8 && s > stop; i++, f <<= 1) {
-        if (f & 0x80) {
-          const v = a[--s] << 8 | a[--s], len = (v >> 12) + 3, back = (v & 0xFFF) + 3;
-          if (d - len < stop || d - 1 + back >= out.length) throw new Error('BLZ copy outside the code');
-          for (let j = 0; j < len; j++, d--) out[d - 1] = out[d - 1 + back];
-        } else out[--d] = a[--s];
-      }
-    }
-    if (d !== stop) throw new Error('BLZ did not end where its footer says');
-    return out;
-  }
+  // ---------- the game code (arm9), unpacked (HeartGold and SoulSilver pack it) ----------
+  // img.arm9Code() (nds.js): the edited copy or the original, unpacked by blz.js; a new object after each change
   function arm9(img) {
-    const st = S(img);
-    // once the shared arm9 code of the ds-items branch is merged (img.arm9Code(): unpacked, the edited copy or the
-    // original), read through it; until then, the game code as it is in the ROM, unpacked here
-    if (typeof img.arm9Code === 'function') {
-      const u8 = img.arm9Code();
-      if (!st.arm9 || st.arm9.u8 !== u8) st.arm9 = { u8, packed: !!img.codePacked };
-      return st.arm9;
-    }
-    if (st.arm9Raw) { if (st.arm9Raw.error) throw st.arm9Raw.error; return st.arm9Raw; }   // a failed unpack is not tried again
-    const a = img.u8.subarray(img.arm9.off, img.arm9.off + img.arm9.size);
-    let out = { u8: a, packed: false };
-    for (let i = 0; i + 8 <= Math.min(a.length, 0x8000); i += 4) {
-      if (u32(a, i) !== 0xDEC00621 || u32(a, i + 4) !== 0x2106C0DE) continue;
-      const end = u32(a, i - 8);                        // compressed static end, as a RAM address; 0 = not packed
-      if (end) { try { out = { u8: blz(a, end - img.arm9.ram), packed: true }; } catch (err) { st.arm9Raw = { error: err }; throw err; } }
-      break;
-    }
-    return (st.arm9Raw = out);
+    const st = S(img), u8 = img.arm9Code();
+    if (!st.arm9 || st.arm9.u8 !== u8) st.arm9 = { u8, packed: !!img.codePacked };
+    return st.arm9;
   }
+  const blzLib = () => typeof BLZ !== 'undefined' ? BLZ : require('./blz.js');
 
   // ---------- reading once ----------
   // Everything read is kept per ROM (two games open one after the other never mix) and per state of each file: an
@@ -325,6 +291,42 @@ const DSGfx = (() => {
   }
   function trainerCount(g) { const P = GAMES[g.key], e = P && narc(g.img, P.trainers); return e && e.files ? Math.floor(e.files.length / 5) : 0; }
 
+  // ---------- the type and move-kind icons of the battle screen and the bag (32x16) ----------
+  // One archive (Platinum battle/graphic/pl_batt_obj.narc, HGSS a/0/0/8), the same file numbers in both games (the
+  // decomps' TypeIcon tables): file 74 the palette (3 palettes of 16), one LZ-packed picture a type (Normal .. Dark,
+  // ??? = 9) and a kind (Physical, Special, Status), each with the palette it uses.
+  const TYPE_MARKS = { pal: 74,
+    types: [234, 225, 227, 235, 229, 237, 231, 228, 238, 236, 226, 241, 233, 222, 223, 230, 221, 224], typePal: [0, 0, 1, 1, 0, 0, 2, 1, 0, 2, 0, 1, 2, 0, 1, 1, 2, 0],
+    kinds: [244, 246, 245], kindPal: [0, 1, 0] };
+  // LZ77 (the 0x10 kind of the DS BIOS): -> the bytes, or null when it is not one
+  function lz10(a) {
+    if (!a || a.length < 4 || a[0] !== 0x10) return null;
+    const n = a[1] | a[2] << 8 | a[3] << 16, out = new Uint8Array(n); let i = 4, o = 0;
+    while (o < n && i < a.length) {
+      const f = a[i++];
+      for (let b = 7; b >= 0 && o < n; b--) {
+        if (f >> b & 1) { if (i + 1 >= a.length) return null; const x = a[i++], y = a[i++], len = (x >> 4) + 3, d = ((x & 15) << 8 | y) + 1; if (d > o) return null; for (let k = 0; k < len && o < n; k++, o++) out[o] = out[o - d]; }
+        else out[o++] = a[i++];
+      }
+    }
+    return o === n ? out : null;
+  }
+  // one icon: k = 'types' or 'kinds', i its number -> { w: 32, h: 16, px, pal } or null; read once per state of the archive
+  function mark(g, k, i) {
+    const P = GAMES[g.key], e = P && P.marks && narc(g.img, P.marks), id = TYPE_MARKS[k][i];
+    if (!e || !e.files || id == null) return null;
+    if (!e.marks) e.marks = new Map();
+    const key = k + i; if (e.marks.has(key)) return e.marks.get(key);
+    let pic = null;
+    try {
+      const f = e.files[id], pf = e.files[TYPE_MARKS.pal], c = ncgr(lz10(f) || f), cols = nclr(lz10(pf) || pf);
+      if (c.data.length >= 256) pic = { w: 32, h: 16, px: pixels(c.data, 32, 16, c.rows, 4), pal: rgba(cols, TYPE_MARKS[k === 'types' ? 'typePal' : 'kindPal'][i] * 16) };
+    } catch (err) { warn('icon ' + key + ': ' + err.message); }
+    e.marks.set(key, pic);
+    return pic;
+  }
+  const typeIcon = (g, t) => mark(g, 'types', t), kindIcon = (g, c) => mark(g, 'kinds', c);
+
   // ---------- overworld: the people and Pokémon on the maps, and HeartGold / SoulSilver's following Pokémon ----------
   // A map person's sprite number (the u16 at +2 of a zone event person) -> a file of the model archive, by the game's
   // own table in its field overlay (Platinum overlay 5: {u32 id, u32 file}; HGSS overlay 1: {u16 id, u16 file, u16
@@ -343,7 +345,7 @@ const DSGfx = (() => {
       if (!e) {
         const b = img.file(fid);
         e = { u8: b };
-        if (packed) try { e.u8 = blz(b, b.length); } catch (err) { e.u8 = b; }   // an edited overlay may be stored unpacked
+        if (packed) try { e.u8 = blzLib().decode(b) || b; } catch (err) { e.u8 = b; }   // an edited overlay may be stored unpacked
         if (over) s.edited.set(over, e); else s.orig.set('ov' + n, e);
       }
       return e;
@@ -529,6 +531,9 @@ const DSGfx = (() => {
   function monPic(g, sp, form = 0) { return orNull(g, () => mon(g, sp, { form }), 'ds-mon'); }         // 80x80, front
   // a map sprite (the trainer boards, the maps): standing, facing down unless o says; 32x32 or 64x64
   function overworldPic(g, id, o = {}) { return orNull(g, () => overworld(g, id, o), 'ds-ow'); }
+  // the game's type icon (0 Normal .. 17 Dark) and move-kind icon (0 Physical, 1 Special, 2 Status), 32x16
+  function typeCanvas(t, size = 32) { const g = G(); return canvas(g && safe(() => typeIcon(g, t)), size, 'ds-mark'); }
+  function kindCanvas(c, size = 32) { const g = G(); return canvas(g && safe(() => kindIcon(g, c)), size, 'ds-mark'); }
   function owCanvas(id, o = {}) { const g = G(); return canvas(g && safe(() => overworld(g, id, o)), o.size || 64, 'ds-ow'); }
   // the picture as a PNG file (its own size), for "Save as PNG"
   function savePNG(pic, name) {
@@ -580,9 +585,9 @@ const DSGfx = (() => {
       h('div', { class: 'ds-mhead-main' }, ...kids));
   }
 
-  return { GAMES, SPECIES, ICON0, FORM_ICONS, FORM_ICONS_HGSS, ncgr, nclr, rgba, unscramble, pixels, blz, arm9, narc, mon, animation, animFrames, hasFemale, icon, iconNumber, iconPals, findIconPals, trainer, trainerCount,
-    overlay, owTable, overworld, overworldInfo, overworldIds, followTables, followerId, followerHasFemale,
-    toRGBA, canvas, monCanvas, iconCanvas, trainerCanvas, trainerPic, monIcon, monPic, overworldPic, owCanvas, savePNG, monHead, view };
+  return { GAMES, SPECIES, ICON0, FORM_ICONS, FORM_ICONS_HGSS, ncgr, nclr, rgba, unscramble, pixels, arm9, narc, mon, animation, animFrames, hasFemale, icon, iconNumber, iconPals, findIconPals, trainer, trainerCount,
+    TYPE_MARKS, lz10, typeIcon, kindIcon, typeCanvas, kindCanvas, overlay, owTable, overworld, overworldInfo, overworldIds, followTables, followerId, followerHasFemale,
+    toRGBA, canvas, player, monCanvas, iconCanvas, trainerCanvas, trainerPic, monIcon, monPic, overworldPic, owCanvas, savePNG, monHead, view };
 })();
 
 if (typeof module !== 'undefined') module.exports = DSGfx;

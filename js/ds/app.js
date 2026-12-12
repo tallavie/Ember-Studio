@@ -253,7 +253,7 @@ DS.screens.pokemon = function (root) {
       count: (n, all) => Tf('{n} of {all} Pokémon', { n, all }),
       cols: [
         { k: 'ic', name: '', head: '', w: 44, cls: 'ic', nosort: true, get: () => '', cell: i => DSGfx.iconCanvas(i, 32) },
-        { k: 'no', name: '#', w: 52, cls: 'no', get: i => i },
+        { k: 'no', name: '#', w: 52, cls: 'no', get: i => i, cell: i => document.createTextNode(String(i).padStart(3, '0')) },   // 001, as 0.7
         { k: 'name', name: 'Name', w: 136, get: nm, cell: i => DataTable.nameLink(nm(i), () => this.open('pokemon', i)) },
         { k: 'types', name: 'Types', w: 150, get: i => g.types[m(i).type1], sortv: i => m(i).type1 * 32 + m(i).type2, cell: i => this.types(m(i).type1, m(i).type2) },
         stat('hp', 'HP', 56), stat('atk', 'Attack', 64), stat('def', 'Defense', 70), stat('spe', 'Speed', 62), stat('spa', 'Sp. Atk', 66), stat('spd', 'Sp. Def', 66),
@@ -359,7 +359,7 @@ DS.screens.moves = function (root) {
         { k: 'no', name: '#', w: 52, cls: 'no', get: i => i },
         { k: 'name', name: 'Name', w: 150, get: nm, cell: i => DataTable.nameLink(nm(i), () => this.open('moves', i)) },
         { k: 'type', name: 'Type', w: 96, get: i => g.types[m(i).type] || '', sortv: i => m(i).type, cell: i => this.typePill(m(i).type) },
-        { k: 'cat', name: 'Category', w: 88, get: i => T(CATS[m(i).cat] || '?'), cell: i => h('span', { class: m(i).cat === 2 ? 'dim' : '' }, T(CATS[m(i).cat] || '?')) },
+        { k: 'cat', name: 'Category', w: 120, get: i => T(CATS[m(i).cat] || '?'), cell: i => h('span', { class: 'ds-kind' + (m(i).cat === 2 ? ' dim' : '') }, DSGfx.kindCanvas(m(i).cat, 32), T(CATS[m(i).cat] || '?')) },   // the game's own icon
         byte('power', 'Power', 0, 255, 66), byte('acc', 'Accuracy', 0, 100, 78), byte('pp', 'PP', 1, 64, 54), byte('chance', 'Effect chance', 0, 100, 84, 'Effect %'),
         { k: 'prio', name: 'Priority', num: true, w: 70, get: i => m(i).prio, set: (i, v) => g.setMove(i, 'prio', v), min: -7, max: 7, cell: i => { const p = m(i).prio; return h('span', { class: p ? '' : 'dim' }, D(p > 0 ? '+' + p : p < 0 ? '−' + -p : '0')); } },
         { k: 'effect', name: 'Effect number', head: 'Effect', num: true, w: 66, get: i => m(i).effect, cell: i => h('span', { class: 'dim' }, D(m(i).effect)) },
@@ -379,7 +379,7 @@ DS.screens.moves = function (root) {
   const desc = h('textarea', { dir: 'ltr', rows: 4, 'data-k': 'desc', class: 'ds-desc', onchange: () => this.step(L + ': ' + T('description'), () => g.setLine(descBank, cur, desc.value)) });
   desc.value = g.line(descBank, cur);
   const who = (this.learners().get(cur) || []).slice().sort((a, b) => a[1] - b[1] || a[0] - b[0]);
-  const cardEl = this.card(h('bdi', {}, D(names[cur])), h('span', { class: 'ds-sub' }, D(' #' + cur + ' '), this.typePill(m.type), D(' '), T(CATS[m.cat] || '')),
+  const cardEl = this.card(h('bdi', {}, D(names[cur])), h('span', { class: 'ds-sub' }, D(' #' + cur + ' '), this.typePill(m.type), D(' '), DSGfx.kindCanvas(m.cat, 32), D(' '), T(CATS[m.cat] || '')),
     h('div', { class: 'fields' },
       this.field('Name', this.textIn(names[cur], v => this.step(L + ': ' + T('name'), () => { g.setLine(banks.moves, cur, v); g.setLine(capsBank, cur, v.toUpperCase()); }, true), 'name', g.maxLen(banks.moves))),
       this.field('Type', this.pick(g.types, m.type, set('type', 'type'), 'type')),

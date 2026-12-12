@@ -127,6 +127,60 @@ for (const f of process.argv.slice(2)) {
   check(!blank.length, 'animations that would show an empty picture: ' + blank.slice(0, 6).join(', '));
   check(DSGfx.animFrames(g, 412)[1] === DSGfx.mon(g, 412) && DSGfx.animFrames(g, 1)[1] === DSGfx.mon(g, 1, { frame: 1 }), 'an empty second frame is the first; a real one is kept');
 
+  // ---- writing a battle picture (monRaw / monWrite, the pixel workbench)
+  // every picture of the game: its first word unscrambles to 0 and scrambling it again with its own key gives the
+  // same bytes (so a picture written back unchanged stays the same file)
+  {
+    const files = DSGfx.narc(img, P.mons).files; let n = 0, notZero = [], notSame = [];
+    for (let i = 6; i < files.length; i++) {
+      if (i % 6 >= 4 || !files[i].length) continue;
+      const d = DSGfx.ncgr(files[i]).data, plain = DSGfx.unscramble(d, 'f'); n++;
+      if (plain[0] || plain[1]) notZero.push(i);
+      if (!same(DSGfx.scramble(plain, u16(d, 0), 'f'), d)) notSame.push(i);
+    }
+    check(!notZero.length && !notSame.length, `pictures scrambled back: ${n}; first word not 0: ${notZero.slice(0, 5)}; not the same bytes: ${notSame.slice(0, 5)}`);
+    const id = img.id(P.mons), before = img.overrides.size;
+    // Pikachu's front: a line drawn and colour 1 changed -> read back as written; written back as it was -> no change at all
+    const r0 = DSGfx.monRaw(g, 25), px = r0.px.slice(), pal = r0.pal.slice();
+    check(r0.w === 160 && r0.h === 80 && r0.px.length === 12800 && r0.pal.length === 16 && r0.shinyPal.length === 16, 'monRaw: 160 x 80 and two palettes of 16');
+    for (let x = 0; x < 160; x++) px[40 * 160 + x] = 3;
+    px[1] = 5; pal[1] = 0x1234;
+    let t = Date.now(); DSGfx.monWrite(g, 25, {}, px, pal, false); const ms = Date.now() - t;
+    const r1 = DSGfx.monRaw(g, 25);
+    check(r1.px[1] === 0 && r1.px.every((v, i) => i < 4 || v === px[i]), 'monWrite: the dots read back as written (the first four stay see-through)');
+    check(r1.pal[1] === 0x1234 && same(r1.shinyPal, r0.shinyPal), 'monWrite: the normal palette changed, the shiny one did not');
+    check(DSGfx.mon(g, 25).px[40 * 80 + 10] === 3 && DSGfx.mon(g, 25, { frame: 1 }).px[40 * 80 + 10] === 3, 'the picture shown is the new one, both frames');
+    check(same(DSGfx.monRaw(g, 25, { back: true }).px, DSGfx.monRaw({ key: g.key, img: new NDS.Image(fs.readFileSync(f), 'x') }, 25, { back: true }).px), 'the back did not change');
+    t = Date.now(); DSGfx.monWrite(g, 25, {}, r0.px, r0.pal, false);
+    check(img.overrides.size === before && !img.overrides.has(id), 'written back as it was: the archive is the original again');
+    // shiny palette only
+    const sp2 = r0.shinyPal.slice(); sp2[3] = 0x7C00;
+    DSGfx.monWrite(g, 25, { back: true }, DSGfx.monRaw(g, 25, { back: true }).px, sp2, true);
+    check(DSGfx.monRaw(g, 25).shinyPal[3] === 0x7C00 && same(DSGfx.monRaw(g, 25).pal, r0.pal), 'the shiny palette alone');
+    DSGfx.monWrite(g, 25, { back: true }, DSGfx.monRaw(g, 25, { back: true }).px, r0.shinyPal, true);
+    check(!img.overrides.has(id), 'and back');
+    // the female file: its own where it differs (Venusaur); written with Front where it is the same picture
+    const mons = DSGfx.narc(img, P.mons).files;
+    const twinSp = [...Array(493).keys()].map(i => i + 1).find(s => mons[s * 6 + 2].length && mons[s * 6 + 3].length && same(mons[s * 6 + 2], mons[s * 6 + 3]));
+    if (twinSp) {
+      const r = DSGfx.monRaw(g, twinSp), q = r.px.slice(); q[160 * 70 + 70] = (q[160 * 70 + 70] + 1) & 15;
+      DSGfx.monWrite(g, twinSp, {}, q, null);
+      const m2 = DSGfx.narc(img, P.mons).files;
+      check(same(m2[twinSp * 6 + 2], m2[twinSp * 6 + 3]) && !same(m2[twinSp * 6 + 3], mons[twinSp * 6 + 3]), 'Front of #' + twinSp + ' (the same picture as its female) writes both');
+      DSGfx.monWrite(g, twinSp, {}, r.px, null);
+    } else check(false, 'no Pokémon with the same female and male picture');
+    check(DSGfx.hasFemale(g, 3) && DSGfx.monRaw(g, 3, { female: true }) && !DSGfx.monRaw(g, 1, { female: true }), 'a female picture only where the Pokémon has its own');
+    {
+      const r = DSGfx.monRaw(g, 3), q = r.px.slice(); q[160 * 60 + 60] = (q[160 * 60 + 60] + 1) & 15;
+      DSGfx.monWrite(g, 3, {}, q, null);
+      const m2 = DSGfx.narc(img, P.mons).files;
+      check(same(m2[3 * 6 + 2], mons[3 * 6 + 2]) && !same(m2[3 * 6 + 3], mons[3 * 6 + 3]), 'Front of Venusaur leaves its female picture as it is');
+      DSGfx.monWrite(g, 3, {}, r.px, null);
+    }
+    check(!img.overrides.has(id), 'every test write undone: the archive is the original');
+    console.log(`  writing: ${n} pictures scramble back to the same bytes; one picture written in ${ms} ms (twin #${twinSp})`);
+  }
+
   // ---- the game code and the icon palette table
   const a9 = DSGfx.arm9(img);
   if (g.key === 'pt') check(!a9.packed && a9.u8.length === img.arm9.size, 'Platinum arm9 is not packed');

@@ -101,7 +101,7 @@ const DSMonPix = (() => {
     const nm = name(sp);
     B = PixelBench.open({
       back: 'Pokémon', file: nm, thing: { name: nm, pic: DSGfx.iconCanvas(sp, 24) },
-      pictures: pics, cur: pics.some(p => p.k === k) ? k : pics[0].k,
+      pictures: pics, cur: [k, k.replace('F', ''), pics[0].k].find(x => pics.some(p => p.k === x)),   // a female picture only one side has: the other side's picture
       label: p => 'Pokémon · ' + nm + ': ' + T(p.label),
       sets: [['normal', 'Normal'], ['shiny', 'Shiny']],
       notes: [['First colour', 'see-through in the game'], ['Front and back', 'share these colours'], ['Top left', 'its first four dots stay see-through']],
@@ -180,5 +180,8 @@ const DSMonPix = (() => {
     return B;
   }
 
-  return { open, openIcon, pictures, stack, side, get on() { return !!(B && B.ed && B.ed.el && B.ed.el.isConnected); } };
+  // another screen (a top-bar tab): the workbench goes quietly, as 0.7's App.show closes it
+  function close() { if (B && B.ed && B.ed.el && B.ed.el.isConnected) Workbench.close(true); B = null; }
+
+  return { open, openIcon, close, pictures, stack, side, get on() { return !!(B && B.ed && B.ed.el && B.ed.el.isConnected); } };
 })();

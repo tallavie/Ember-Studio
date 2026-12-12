@@ -81,6 +81,7 @@ const DS = {
     DataTable.leave(tab);
     for (const k of Object.keys(this.peekView)) if (k !== tab) delete this.peekView[k];
     DSFrame.closePop(); DSFrame.context(null);
+    if (tab !== this.tab && typeof DSMonPix !== 'undefined' && DSMonPix.on) DSMonPix.close();   // the pixel workbench goes with its screen (maps.js keeps its own)
     this.tab = tab;
     const root = $('#main'); root.replaceChildren(); root.className = 'ds-' + tab;
     try { this.screens[tab].call(this, root); }

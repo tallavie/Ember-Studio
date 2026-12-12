@@ -912,7 +912,7 @@ const DSMapsUI = (() => {
     const m = M(), out = [];
     if (S.tool === 'coll') out.push(collCard());
     else if (S.tool === 'beh') out.push(behCard(m));
-    else if (S.tool === 'events') { out.push(eventsCard(m)); if (S.ev) { const c = evCard(m); if (c) out.push(c); } }
+    else if (S.tool === 'events') { out.push(eventsCard(m)); if (S.ev) { const t = trainerCard(m), c = evCard(m); if (t) out.push(t); if (c) out.push(c); } }
     else out.push(headerCard(m));
     out.push(viewCard(), mapCard(m));
     W.cards.replaceChildren(...out);
@@ -1223,11 +1223,25 @@ const DSMapsUI = (() => {
       h('div', { class: 'bd-foot' }, h('small', { class: 'bd-cap' }, m.writable ? T('Name, music, weather and more: in Map header.') : T('HeartGold and SoulSilver: map headers can only be read.')),
         h('button', { class: 'bd-link', type: 'button', onclick: () => toBench(i, 'header') }, T('Map header'), ico(IC.go))));
   }
+  // the trainer a person is (as js/ds/trainers.js reads it): script 3000 + id - 1, or 5000 + id - 1 for the second
+  // person of a double battle; 0 for anyone else
+  const trainerOf = (m, e) => {
+    const s = e.script, id = s >= 3000 && s < 5000 ? s - 2999 : s >= 5000 && s < 7000 ? s - 4999 : 0;
+    return id > 0 && id < (m.g.trainerCount || 0) ? id : 0;
+  };
+  // the chosen person's trainer as ds-trainers' small card (DSTrBoard.mini: class picture, name, the line before the
+  // battle, the team in short, Open the trainer), as 0.7 shows it under the person
+  function trainerCard(m) {
+    if (!S.ev || S.ev.k !== 'obj' || typeof DSTrBoard === 'undefined' || !DSTrBoard.mini) return null;
+    const e = (m.events(m.header(S.sel).events).obj || [])[S.ev.i], id = e && trainerOf(m, e); if (!id) return null;
+    let c = null; try { c = DSTrBoard.mini(id); } catch (x) { console.error(x); }
+    return c;
+  }
   // People & doors: what is on the map by kind, the first of them; a click opens one in the editor
   const evKind = (m, k, e) => {
     if (k !== 'obj') return k === 'warp' ? 'door' : k === 'bg' ? 'sign' : 'trigger';
     const nm = (DSMapSprites[m.kind][e.gfx] || '').toLowerCase();
-    return /item ball|poke ball|pokeball/.test(nm) ? 'item' : /sign|board|post|mailbox/.test(nm) ? 'sign' : e.trainer ? 'trainer' : 'person';
+    return /item ball|poke ball|pokeball/.test(nm) ? 'item' : /sign|board|post|mailbox/.test(nm) ? 'sign' : e.trainer || trainerOf(m, e) ? 'trainer' : 'person';
   };
   const KINDS = [['person', 'People'], ['trainer', 'Trainers'], ['item', 'Items'], ['sign', 'Signs'], ['door', 'Doors'], ['trigger', 'Triggers']];
   function boardPeopleCard(m, i) {

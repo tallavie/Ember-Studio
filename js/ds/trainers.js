@@ -356,7 +356,17 @@ const DSTrainers = (() => {
     return m && m.m.versions ? 'rival' : 'other';
   }
 
-  return { AI, KINDS, kind, shown, className, pairs, offsets, lines, setLine, lineBank, aiRules, aiMasks, aiName, unpack, arm9, headers, where, rematches, meetings, kindOf, movesAt, DEF };
+  // one trainer in brief, for other screens (ds-map's People & doors card): null for a number out of range
+  // -> { id, cls, className, name, label, line (what they say when they see you, on one line), lvl, n (Pokémon), kind }
+  function brief(g, id) {
+    if (!(id >= 1 && id < g.trainerCount)) return null;
+    const t = g.trainer(id), c = className(g, t.cls), name = g.trainerName(id) || '';
+    const l = lines(g, id).find(x => x.kind === 0) || lines(g, id)[0];
+    return { id, cls: t.cls, className: c, name, label: (c + ' ' + name).trim(), line: l ? l.text.replace(/\\[rnf]|\n/g, ' ').replace(/\s+/g, ' ').trim() : '',
+      lvl: Math.max(0, ...t.team.map(m => m.level)), n: t.team.length, kind: kindOf(g, id) };
+  }
+
+  return { AI, KINDS, kind, shown, className, pairs, offsets, lines, setLine, lineBank, aiRules, aiMasks, aiName, unpack, arm9, headers, where, rematches, meetings, kindOf, brief, movesAt, DEF };
 })();
 
 if (typeof module !== 'undefined') module.exports = DSTrainers;

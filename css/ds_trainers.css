@@ -51,3 +51,14 @@ button.bd-chip.ds-tr-at { cursor: pointer; }
 .ds-ck { display: inline-flex; align-items: center; gap: 6px; }
 .ds-ck i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
 .ds-ck i.ln { width: 16px; height: 2px; border-radius: 1px; background: rgba(80,160,255,.8); }
+/* a small card of one trainer (DSTrBoard.mini, for the map bench's People & doors) */
+.ds-trm { display: flex; gap: 12px; align-items: center; padding: 12px; }
+.ds-trm-pic { width: 64px; height: 64px; flex: none; display: grid; place-items: center; }
+.ds-trm-pic canvas { width: 64px; height: 64px; image-rendering: pixelated; }
+.ds-trm-pic .ds-tr-none { width: 44px; height: 44px; }
+.ds-trm-tx { display: flex; flex-direction: column; gap: 3px; min-width: 0; align-items: flex-start; }
+.ds-trm-k { color: var(--ink3); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+.ds-trm-n { font-weight: 700; font-size: 15px; color: var(--ink); }
+.ds-trm-say { color: var(--ink2); font-size: 12.5px; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ds-trm-t { color: var(--ink3); font-size: 11.5px; }
+.ds-trm .bd-btn { margin-top: 4px; }

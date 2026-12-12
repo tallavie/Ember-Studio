@@ -426,5 +426,21 @@ const DSTrBoard = (() => {
   DS.viewSwitch = function (p) { return p === 'trainers' ? viewSeg() : oldSwitch.call(this, p); };
   DS.open = function (place, id) { if (place === 'trainers') mode = 'board'; return oldOpen.call(this, place, id); };
 
-  return { render, ids, label, go, steps, viewSeg, get board() { return B; }, get mode() { return mode; } };
+  // ---------- a small card of one trainer, for other screens (ds-map's People & doors) ----------
+  // The class picture, class and name, what they say when they see you, the team in short, and a button that opens their
+  // board (o.open replaces it). null for a number out of range.
+  function mini(id, o = {}) {
+    const g = G(), b = g && X.brief(g, id); if (!b) return null;
+    const open = o.open || (() => DS.open('trainers', id));
+    return h('div', { class: 'bd-card ds-trm', 'data-tr': id },
+      h('div', { class: 'ds-trm-pic' }, picOf('trainerPic', b.cls) || svg(PERSON)),
+      h('div', { class: 'ds-trm-tx' },
+        h('small', { class: 'ds-trm-k' }, T('Trainer'), txt(' · ' + ltr('#' + id))),
+        h('bdi', { class: 'ds-trm-n', dir: 'auto' }, txt(b.label || '#' + id)),
+        b.line ? h('div', { class: 'ds-trm-say' }, h('bdi', { dir: 'auto' }, txt('“' + b.line + '”'))) : '',
+        h('small', { class: 'ds-trm-t' }, txt((b.n === 1 ? T('1 Pokémon') : Tf('{n} Pokémon', { n: b.n })) + (b.n ? ' · ' + ltr(T('up to Lv') + ' ' + b.lvl) : ''))),
+        h('button', { class: 'bd-btn', type: 'button', 'data-open-tr': id, onclick: open }, Frame.icon('board'), T('Open the trainer'))));
+  }
+
+  return { render, ids, label, go, steps, viewSeg, mini, get board() { return B; }, get mode() { return mode; } };
 })();

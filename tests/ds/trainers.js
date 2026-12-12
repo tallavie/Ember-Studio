@@ -136,6 +136,12 @@ for (const f of process.argv.slice(2)) {
     check(silver && pb && sameM(silver, pb) && M.get(silver).m.versions, 'the rival is one person with versions, the Cherrygrove battle included: ' + silver + ' ' + pb);
   }
 
+  // ---------- one trainer in brief (for the map bench) ----------
+  const br = DST.brief(g, 1);
+  check(br && br.label === DST.className(g, g.trainer(1).cls) + ' ' + g.trainerName(1) && br.n === g.trainer(1).team.length && !/\\[rnf]|\n/.test(br.line) && br.line.length > 5,
+    'brief(1): ' + JSON.stringify(br));
+  check(DST.brief(g, 0) === null && DST.brief(g, g.trainerCount) === null, 'brief of a number out of range is null');
+
   // ---------- moves at a level ----------
   const mv = DST.movesAt(g, 1, 10);
   check(mv.length === 4 && mv.every(x => x >= 0) && mv.includes(33), 'Bulbasaur at 10 knows Tackle: ' + mv.map(x => g.moveNames[x]));

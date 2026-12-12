@@ -65,7 +65,33 @@ const DSMapsUI = (() => {
   const home = m => { const id = m.kind === 'pt' ? 'T01' : 'T20'; const h0 = m.headers().find(h => h.id === id); return h0 ? h0.i : 0; };
   const label = (m, i) => m.placeName(i) + ' ' + m.header(i).id;
   // a person's look as the game draws it (js/ds/overworld.js), or null (a sign, a berry patch, a look set by a variable)
-  const owSprite = (m, gfx, dir) => typeof DSOverworld !== 'undefined' ? DSOverworld.canvas(m.g, gfx, { dir }) : null;
+  const owSprite = (m, gfx, dir) => (typeof DSOverworld !== 'undefined' ? DSOverworld.canvas(m.g, gfx, { dir }) : null) || owModel(m, gfx);
+  // Platinum's signs, the book and the Elite Four door are 3D models in mmodel.narc (board_a–f, book, door) reached by a
+  // table of their own: drawn with the map's rasterizer, slanted as the map, into a canvas laid out like a sprite's (the
+  // tile's centre 8 pixels above the bottom middle)
+  const PT3D = { 91: 429, 92: 430, 93: 431, 94: 432, 95: 433, 96: 434, 183: 427, 209: 436 };
+  const M3D = new WeakMap();
+  function owModel(m, gfx) {
+    if (m.kind !== 'pt' || !(gfx in PT3D) || typeof DSMapRender === 'undefined') return null;
+    const k = S.k, all = M3D.get(m) || (M3D.set(m, new Map()), M3D.get(m)), key = gfx + ':' + k;
+    if (all.has(key)) return all.get(key);
+    let cv = null;
+    try {
+      const arc = m._mm || (m._mm = NDS.NARC.parse(m.img.file('data/mmodel/mmodel.narc')).files);
+      const md = DSMapRender.of(m).model(arc[PT3D[gfx]], [], -1, 'mm' + PT3D[gfx]);
+      if (md) {
+        const P = md.me.pos; let x1 = 0, y0 = 0;
+        for (let i = 0; i < P.length; i += 3) { x1 = Math.max(x1, Math.abs(P[i])); y0 = Math.min(y0, P[i + 2] - k * P[i + 1]); }
+        const half = Math.ceil(x1) + 1, top = Math.ceil(-y0) + 1, w = half * 2, hh = top + 8;
+        const B = DSMapRender.target(w, hh), V = { ppu: 1, k, X0: -half, Z0: -top };
+        DSMapRender.drawMesh(B, md.me, md.mats, 0, 0, 0, V, 0); DSMapRender.drawMesh(B, md.me, md.mats, 0, 0, 0, V, 1);
+        cv = h('canvas', { class: 'pixel ds-pic', width: w, height: hh });
+        cv.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(B.px.buffer), w, hh), 0, 0);
+      }
+    } catch (e) { console.warn('A 3D object of the map was not drawn', gfx, e); }
+    all.set(key, cv);
+    return cv;
+  }
   const owThumb = (m, gfx, dir, cls) => {
     const sp = owSprite(m, gfx, dir); if (!sp) return null;
     const c = h('canvas', { class: 'pixel mp-ow ' + (cls || ''), width: sp.width, height: sp.height }); c.getContext('2d').drawImage(sp, 0, 0); return c;

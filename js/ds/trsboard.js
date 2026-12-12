@@ -80,9 +80,13 @@ const DSTrsBoard = (() => {
   // square and standing on the bottom, so the whole person fits the tile as 0.7's 64-pixel pictures do. The figure is
   // kept as a canvas per class (figure(cls)); the tiles use its data URL. The overworld person is on the trainer's
   // board ("On the map"), as 0.7 keeps it in the full editor.
-  let figs = new Map(), urls = new Map(), figG = null;
+  // kept while the class pictures' file is as it was: a picture drawn on ds-mons' workbench (DSMonPix.openTrainer), or
+  // its Undo, writes a new copy of the file, and the figures are cut again
+  let figs = new Map(), urls = new Map(), figG = null, figK = null;
+  const picFile = () => { const g = G(), d = typeof DSGfx !== 'undefined' && DSGfx.GAMES && DSGfx.GAMES[g.key], i = d && d.trainers ? g.img.id(d.trainers) : -1; return i >= 0 ? g.img.overrides.get(i) || null : null; };
   function figure(cls) {
-    if (figG !== G()) { figs = new Map(); urls = new Map(); figG = G(); }
+    const k = picFile();
+    if (figG !== G() || figK !== k) { figs = new Map(); urls = new Map(); figG = G(); figK = k; }
     if (!figs.has(cls)) { let c = null; try { c = crop(cls); } catch (e) { console.error(e); } figs.set(cls, c); }
     return figs.get(cls);
   }

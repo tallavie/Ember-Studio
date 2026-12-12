@@ -98,11 +98,19 @@ const DSTrBoard = (() => {
     Board.menu(el, list, { find: true });
   }
 
+  // how many trainers have this class (the picture is the class's)
+  const sameClass = (g, c) => { let n = 0; for (let i = 1; i < g.trainerCount; i++) if (g.t.trdata.get(i)[1] === c) n++; return n; };
+
   // ---------- the node: class picture, name, number, class ----------
   function node(id, t) {
     const g = G(), cls = g.trClasses.map(X.shown), drawn = picOf('trainerPic', t.cls);
     const pic = drawn || svg(PERSON);
-    const tile = h('div', { class: 'bd-tile ds-tr-tile', title: drawn ? T('The picture of the class') : T('No picture: pictures come with js/ds/gfx.js') }, pic);
+    // the class's picture on ds-mons' pixel workbench (DSMonPix.openTrainer): every trainer of the class changes with it
+    const canPix = drawn && typeof DSMonPix !== 'undefined' && typeof DSMonPix.openTrainer === 'function';
+    const others = canPix ? sameClass(g, t.cls) : 0, warnPix = Tf('Every {c} changes with it: {n} trainers', { c: cls[t.cls] || '#' + t.cls, n: others });
+    const editPic = () => DSMonPix.openTrainer(t.cls, { name: cls[t.cls], back: label(id), onClose: () => DS.show('trainers') });
+    const tile = h(canPix ? 'button' : 'div', { class: 'bd-tile ds-tr-tile' + (canPix ? ' bd-tile-btn' : ''), type: canPix ? 'button' : null, 'data-pix': canPix ? t.cls : null,
+      title: canPix ? T('Edit the picture') + ' · ' + warnPix : drawn ? T('The picture of the class') : T('No picture: pictures come with js/ds/gfx.js'), onclick: canPix ? editPic : null }, pic);
     const name = g.trainerName(id) || '', max = g.maxLen(g.def.banks.trNames);
     const nm = Board.textEdit('name', name, { cls: 'bd-name g', max, title: 'Click to rename',
       set: v => edit(Tf('Name {a}', { a: ltr(name + ' → ' + v) }), () => { if (v.length > max) throw new Error(Tf('{n} letters at most', { n: max })); g.setLine(g.def.banks.trNames, id, v); }) });
@@ -124,6 +132,7 @@ const DSTrBoard = (() => {
     const more = h('button', { class: 'bd-btn sq', type: 'button', title: T('More') }, '⋯');
     more.onclick = () => Board.menu(more, [
       { label: 'Full editor', sub: T('every field of this trainer, as a form'), go: () => { mode = 'editor'; DS.show('trainers'); } },
+      ...(canPix ? [{ label: 'Edit the picture…', sub: warnPix, go: editPic }] : []),
       ...(at && mapBench() ? [{ label: 'Show on the map', sub: txt(at.place || T('Map') + ' ' + at.map), go: () => openMap(at) }] : []),
       ...(hasAll() ? [{ label: 'All trainers', sub: T('every trainer of the game on one board'), go: () => { mode = 'all'; DS.show('trainers'); } },
         { label: 'Difficulty along the story', sub: T('where this trainer sits on the curve'), go: () => { mode = 'all'; DSTrsBoard.setCurve(true); } }] : []),

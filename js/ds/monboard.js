@@ -242,15 +242,20 @@ const DSMonBoard = (() => {
   }
 
   // ---------- Pictures: the four battle pictures, the icon, and (HeartGold / SoulSilver) the Pokémon following you ----------
+  // a battle picture or the menu icon opens the pixel workbench on it (js/ds/monpix.js, as 0.7); the follower the Editor
   function pictures(sp) {
-    const g = G();
-    const cell = (c, label, o) => h('button', { class: 'bd-pic', type: 'button', title: T('In the Editor: every picture, its animation, Save as PNG'),
-      onclick: () => { if (o) Object.assign(DSGfx.view, o); goMode('editor'); } }, h('span', { class: 'bx' }, c || ''), h('span', {}, T(label)));
+    const g = G(), pix = typeof DSMonPix !== 'undefined';
+    const cell = (c, label, o) => {
+      const k = o && pix ? (o.back ? 'back' : 'front') + (o.shiny ? 'S' : '') : null;
+      const ic = !o && pix && label === 'Menu icon';
+      return h('button', { class: 'bd-pic', type: 'button', 'data-pic': k || (ic ? 'icon' : ''), title: T(k || ic ? 'Draw on it in the workbench' : 'In the Editor: every picture, its animation, Save as PNG'),
+        onclick: () => { if (k) { DSMonPix.open(sp, k); return; } if (ic) { DSMonPix.openIcon(sp); return; } if (o) Object.assign(DSGfx.view, o); goMode('editor'); } }, h('span', { class: 'bx' }, c || ''), h('span', {}, T(label)));
+    };
     // six pictures (with the follower) in the width of 0.7's five: smaller cells
     let fid = null; try { fid = g.key !== 'pt' ? DSGfx.followerId(g, sp) : null; } catch (e) { console.error(e); }
     const follow = fid != null ? pic('owCanvas', fid, { size: 52 }) : null, px = follow ? 52 : 64;
     const big = o => pic('monCanvas', sp, Object.assign({ size: px }, o));
-    return Board.card('Pictures', '',
+    return Board.card('Pictures', pix ? h('button', { class: 'bd-link', type: 'button', onclick: () => DSMonPix.open(sp, 'front') }, T('Pixel editor'), svg(CHEV)) : '',
       h('div', { class: 'bd-pics' + (follow ? ' ds-six' : '') },
         cell(big({}), 'Front', { back: false, shiny: false }), cell(big({ back: true }), 'Back', { back: true, shiny: false }),
         cell(big({ shiny: true }), 'Shiny front', { back: false, shiny: true }), cell(big({ back: true, shiny: true }), 'Shiny back', { back: true, shiny: true }),
@@ -295,7 +300,7 @@ const DSMonBoard = (() => {
     if (!ids.includes(sp)) sp = ids[0];
     DS.sel.pokemon = sp;
     Board.closeMenu();
-    DSFrame.context([...viewSeg(), DataTable.dv(), finder()]);
+    DSFrame.context([...viewSeg(), DataTable.dv(), finder(), ...M().placeButtons()]);
     const host = h('div', { class: 'bd-host' }); root.append(host);
     B = P.open(host, g.name + ':' + sp);
     const nd = node(sp); B.put(nd, 0, 0);

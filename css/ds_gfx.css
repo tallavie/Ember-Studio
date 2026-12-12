@@ -17,7 +17,8 @@
 .ds-mpic-segs .seg button { flex: 1; height: 24px; border-radius: 7px; padding: 0 8px; font: inherit; font-size: 12px; border: 0; background: none; color: var(--ink2); cursor: pointer; }
 .ds-mpic-segs .seg button:hover { color: var(--ink); }
 .ds-mpic-segs .seg button.on { background: var(--on2); box-shadow: 0 0 0 1px #4A5057; color: var(--ink); font-weight: 600; }
-.ds-mpic-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ds-mpic-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.ds-mpic-foot .ds-mpic-draw { flex: 1 0 100%; justify-content: center; }
 .ds-mpic-icon { display: inline-flex; align-items: center; gap: 4px; color: var(--ink3); font-size: 11px; }
 .ds-mpic-icon canvas { width: 32px; height: 32px; margin: -4px 0; }
 .ds-mpic-foot .ds-mini svg { width: 13px; height: 13px; }
@@ -56,3 +57,16 @@ canvas.ds-mark.none { display: none; }
 /* the Pokédex card: height and weight as the game prints them, metric under them */
 .bd-dexv { display: flex; flex-direction: column; gap: 1px; padding: 4px 5px; font-variant-numeric: tabular-nums; }
 .bd-dexv small { color: var(--ink3); font-size: 11px; }
+/* the Family board's pill: Starters & gift Pokémon, Legendaries in the world, each with the game's menu icon (as 0.7) */
+.fr-pill.ctx > button.ds-place { gap: 4px; padding: 0 9px 0 4px; }
+.fr-pill.ctx > button.ds-place canvas { width: 24px; height: 24px; margin: -4px 0; flex: none; }
+/* the pixel workbench's "In battle" card (js/ds/monpix.js): the two frames side by side on a field */
+.ds-pb-battle { display: flex; justify-content: center; padding: 12px 0 8px; border-radius: 10px; background: linear-gradient(#DDEFD6, #B7DCA8); }
+.ds-pb-battle.back { background: linear-gradient(#E9E3D2, #CFC4A6); }
+.ds-pb-battle canvas { width: 240px; height: 120px; image-rendering: pixelated; }
+.ds-pb-ipals { display: flex; flex-direction: column; gap: 4px; margin: 2px 0 6px; }
+.ds-pb-ipals .fr-btn { justify-content: flex-start; gap: 10px; }
+.ds-pb-ipals .fr-btn.on { outline: 2px solid var(--accent, #E8743B); outline-offset: -2px; }
+.ds-pb-ipal { width: 160px; height: 14px; image-rendering: pixelated; border-radius: 3px; background: repeating-conic-gradient(#ccc 0 25%, #fff 0 50%) 0 0 / 8px 8px; }
+.ds-pb-field { display: flex; justify-content: center; padding: 10px 0; border-radius: 10px; background: linear-gradient(#5FA8D8, #3E7FB8); }
+.ds-pb-menu { width: 128px; height: 64px; image-rendering: pixelated; }

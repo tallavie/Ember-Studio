@@ -127,6 +127,144 @@ for (const f of process.argv.slice(2)) {
   check(!blank.length, 'animations that would show an empty picture: ' + blank.slice(0, 6).join(', '));
   check(DSGfx.animFrames(g, 412)[1] === DSGfx.mon(g, 412) && DSGfx.animFrames(g, 1)[1] === DSGfx.mon(g, 1, { frame: 1 }), 'an empty second frame is the first; a real one is kept');
 
+  // ---- writing a battle picture (monRaw / monWrite, the pixel workbench)
+  // every picture of the game: its first word unscrambles to 0 and scrambling it again with its own key gives the
+  // same bytes (so a picture written back unchanged stays the same file)
+  {
+    const files = DSGfx.narc(img, P.mons).files; let n = 0, notZero = [], notSame = [];
+    for (let i = 6; i < files.length; i++) {
+      if (i % 6 >= 4 || !files[i].length) continue;
+      const d = DSGfx.ncgr(files[i]).data, plain = DSGfx.unscramble(d, 'f'); n++;
+      if (plain[0] || plain[1]) notZero.push(i);
+      if (!same(DSGfx.scramble(plain, u16(d, 0), 'f'), d)) notSame.push(i);
+    }
+    check(!notZero.length && !notSame.length, `pictures scrambled back: ${n}; first word not 0: ${notZero.slice(0, 5)}; not the same bytes: ${notSame.slice(0, 5)}`);
+    const id = img.id(P.mons), before = img.overrides.size;
+    // Pikachu's front: a line drawn and colour 1 changed -> read back as written; written back as it was -> no change at all
+    const r0 = DSGfx.monRaw(g, 25), px = r0.px.slice(), pal = r0.pal.slice();
+    check(r0.w === 160 && r0.h === 80 && r0.px.length === 12800 && r0.pal.length === 16 && r0.shinyPal.length === 16, 'monRaw: 160 x 80 and two palettes of 16');
+    for (let x = 0; x < 160; x++) px[40 * 160 + x] = 3;
+    px[1] = 5; pal[1] = 0x1234;
+    let t = Date.now(); DSGfx.monWrite(g, 25, {}, px, pal, false); const ms = Date.now() - t;
+    const r1 = DSGfx.monRaw(g, 25);
+    check(r1.px[1] === 0 && r1.px.every((v, i) => i < 4 || v === px[i]), 'monWrite: the dots read back as written (the first four stay see-through)');
+    check(r1.pal[1] === 0x1234 && same(r1.shinyPal, r0.shinyPal), 'monWrite: the normal palette changed, the shiny one did not');
+    check(DSGfx.mon(g, 25).px[40 * 80 + 10] === 3 && DSGfx.mon(g, 25, { frame: 1 }).px[40 * 80 + 10] === 3, 'the picture shown is the new one, both frames');
+    check(same(DSGfx.monRaw(g, 25, { back: true }).px, DSGfx.monRaw({ key: g.key, img: new NDS.Image(fs.readFileSync(f), 'x') }, 25, { back: true }).px), 'the back did not change');
+    t = Date.now(); DSGfx.monWrite(g, 25, {}, r0.px, r0.pal, false);
+    check(img.overrides.size === before && !img.overrides.has(id), 'written back as it was: the archive is the original again');
+    // shiny palette only
+    const sp2 = r0.shinyPal.slice(); sp2[3] = 0x7C00;
+    DSGfx.monWrite(g, 25, { back: true }, DSGfx.monRaw(g, 25, { back: true }).px, sp2, true);
+    check(DSGfx.monRaw(g, 25).shinyPal[3] === 0x7C00 && same(DSGfx.monRaw(g, 25).pal, r0.pal), 'the shiny palette alone');
+    DSGfx.monWrite(g, 25, { back: true }, DSGfx.monRaw(g, 25, { back: true }).px, r0.shinyPal, true);
+    check(!img.overrides.has(id), 'and back');
+    // the female file: its own where it differs (Venusaur); written with Front where it is the same picture
+    const mons = DSGfx.narc(img, P.mons).files;
+    const twinSp = [...Array(493).keys()].map(i => i + 1).find(s => mons[s * 6 + 2].length && mons[s * 6 + 3].length && same(mons[s * 6 + 2], mons[s * 6 + 3]));
+    if (twinSp) {
+      const r = DSGfx.monRaw(g, twinSp), q = r.px.slice(); q[160 * 70 + 70] = (q[160 * 70 + 70] + 1) & 15;
+      DSGfx.monWrite(g, twinSp, {}, q, null);
+      const m2 = DSGfx.narc(img, P.mons).files;
+      check(same(m2[twinSp * 6 + 2], m2[twinSp * 6 + 3]) && !same(m2[twinSp * 6 + 3], mons[twinSp * 6 + 3]), 'Front of #' + twinSp + ' (the same picture as its female) writes both');
+      DSGfx.monWrite(g, twinSp, {}, r.px, null);
+    } else check(false, 'no Pokémon with the same female and male picture');
+    check(DSGfx.hasFemale(g, 3) && DSGfx.monRaw(g, 3, { female: true }) && !DSGfx.monRaw(g, 1, { female: true }), 'a female picture only where the Pokémon has its own');
+    {
+      const r = DSGfx.monRaw(g, 3), q = r.px.slice(); q[160 * 60 + 60] = (q[160 * 60 + 60] + 1) & 15;
+      DSGfx.monWrite(g, 3, {}, q, null);
+      const m2 = DSGfx.narc(img, P.mons).files;
+      check(same(m2[3 * 6 + 2], mons[3 * 6 + 2]) && !same(m2[3 * 6 + 3], mons[3 * 6 + 3]), 'Front of Venusaur leaves its female picture as it is');
+      DSGfx.monWrite(g, 3, {}, r.px, null);
+    }
+    check(!img.overrides.has(id), 'every test write undone: the archive is the original');
+    // the archive patched in place is what building it again would give
+    {
+      const r = DSGfx.monRaw(g, 7), q = r.px.slice(); q[160 * 50 + 50] = (q[160 * 50 + 50] + 1) & 15;
+      DSGfx.monWrite(g, 7, {}, q, null);
+      const cur = img.file(id), n = NDS.NARC.parse(cur);
+      check(same(cur, NDS.NARC.build(n.files, { fnt: n.fnt, pad: n.pad, flags: n.flags })), 'the archive patched in place is the same as built again');
+      DSGfx.monWrite(g, 7, {}, r.px, null);
+    }
+    // a Pokémon with only the female files: its Front is that file
+    {
+      const fo = [...Array(493).keys()].map(i => i + 1).find(s => mons[s * 6 + 2].length && !mons[s * 6 + 3].length);
+      if (fo) {
+        const r = DSGfx.monRaw(g, fo), q = r.px.slice(); q[160 * 50 + 50] = (q[160 * 50 + 50] + 1) & 15;
+        DSGfx.monWrite(g, fo, {}, q, null);
+        check(r.file === fo * 6 + 2 && !same(DSGfx.narc(img, P.mons).files[fo * 6 + 2], mons[fo * 6 + 2]), 'Front of #' + fo + ' (only the female files) is its female file');
+        DSGfx.monWrite(g, fo, {}, r.px, null);
+      } else console.log('  (no Pokémon with only the female files in this game)');
+    }
+    // Undo of a stroke keeps the bytes it changed, not two copies of the 11.8 MB archive (game.js); back, forward, goTo
+    {
+      const r = DSGfx.monRaw(g, 4), q = r.px.slice();
+      for (let x = 10; x < 70; x++) q[160 * 30 + x] = 2;
+      g.change('stroke 1', () => DSGfx.monWrite(g, 4, {}, q, r.pal, false));
+      const s1 = g.undo[g.undo.length - 1], v1 = img.file(id);
+      check(s1 && s1.runs && s1.runs.length === 1 && s1.runs[0][0] === id && !s1.before.has(id) && !s1.after.has(id), 'a stroke: one step with the changed bytes, no copy of the archive');
+      check(s1.runs[0][1].reduce((n, x) => n + x[1].length, 0) < 200, 'a stroke keeps only a few bytes: ' + s1.runs[0][1].reduce((n, x) => n + x[1].length, 0));
+      const q2 = q.slice(); for (let x = 10; x < 70; x++) q2[160 * 32 + x] = 3;
+      g.change('stroke 2', () => DSGfx.monWrite(g, 4, {}, q2, r.pal, false));
+      const v2 = img.file(id), n0 = g.undo.length;
+      g.change('nothing', () => DSGfx.monWrite(g, 4, {}, q2, r.pal, false));
+      check(g.undo.length === n0, 'a stroke that changes nothing is no step');
+      g.back(); check(same(img.file(id), v1), 'Undo: the archive as after stroke 1');
+      g.back(); check(!img.overrides.has(id), 'Undo again: the original');
+      g.forward(); g.forward(); check(same(img.file(id), v2), 'Redo twice: as after stroke 2');
+      g.goTo(0); check(!img.overrides.has(id), 'History: back to the start');
+      g.goTo(2); check(same(img.file(id), v2) && same(DSGfx.monRaw(g, 4).px.subarray(160 * 32 + 10, 160 * 32 + 70), q2.subarray(160 * 32 + 10, 160 * 32 + 70)), 'History: to the last step');
+      g.goTo(0); g.undo.length = 0; g.redo.length = 0;
+      check(!img.overrides.size, 'all undone');
+      // strokes with another kind of step between them (a small file, kept whole): every way back and forward
+      const pid = img.id(g.t.personal.path), p0 = img.file(pid);
+      g.change('stroke A', () => DSGfx.monWrite(g, 4, {}, q, r.pal, false)); const vA = img.file(id);
+      g.change('HP', () => g.t.personal.edit(4, c => { c[0] = (c[0] + 1) & 255; })); const pB = img.file(pid);
+      g.change('stroke B', () => DSGfx.monWrite(g, 4, {}, q2, r.pal, false)); const vB = img.file(id);
+      g.goTo(0); const at0 = !img.overrides.size;
+      g.goTo(3); const at3 = same(img.file(id), vB) && same(img.file(pid), pB);
+      g.back(); const b1 = same(img.file(id), vA) && same(img.file(pid), pB);
+      g.back(); const b2 = same(img.file(id), vA) && same(img.file(pid), p0);
+      g.back(); const b3 = !img.overrides.size;
+      g.goTo(2); const at2 = same(img.file(id), vA) && same(img.file(pid), pB);
+      check(at0 && at3 && b1 && b2 && b3 && at2, `strokes and a stat edit: goTo(0) ${at0}, goTo(3) ${at3}, back ${b1} ${b2} ${b3}, goTo(2) ${at2}`);
+      g.goTo(0); g.undo.length = 0; g.redo.length = 0;
+    }
+    // a female picture side by side: Torchic differs only from behind, Raichu only from the front
+    check(DSGfx.monRaw(g, 255, { back: true, female: true }) && !DSGfx.monRaw(g, 255, { female: true }), 'Torchic: a female back, no female front');
+    check(DSGfx.monRaw(g, 26, { female: true }) && !DSGfx.monRaw(g, 26, { back: true, female: true }), 'Raichu: a female front, no female back');
+
+    // ---------- writing a menu icon ----------
+    {
+      let bad = 0;                                       // every icon (forms and eggs too) reads back as the same bytes it was read from
+      const icons = DSGfx.narc(img, DSGfx.GAMES[g.key].icons).files.length - DSGfx.ICON0;
+      for (let n = 1; n < icons; n++) { const r = DSGfx.iconRaw(g, n); if (!r || DSGfx.iconWrite(g, n, r.px) !== false) bad++; }
+      check(!bad && !img.overrides.size && icons > 535, `all ${icons - 1} icons write back as they were (${bad} not)`);
+      const n = DSGfx.iconNumber(g, 25, 0), r = DSGfx.iconRaw(g, n), q = r.px.slice(), next = DSGfx.iconRaw(g, n + 1).px;
+      for (let x = 4; x < 28; x++) { q[16 * 32 + x] = 1; q[(32 + 16) * 32 + x] = 2; }
+      const id = img.id(DSGfx.GAMES[g.key].icons), f0 = img.file(id);
+      g.change('icon stroke', () => DSGfx.iconWrite(g, n, q));
+      const st = g.undo[g.undo.length - 1], kept = st && st.runs ? st.runs.reduce((a, [, rs]) => a + rs.reduce((b, x) => b + x[1].length, 0), 0) : -1;
+      const back = DSGfx.iconRaw(g, n), pic = DSGfx.icon(g, 25, { frame: 1 });
+      check(same(back.px, q) && pic && pic.px[16 * 32 + 10] === 2 && same(DSGfx.iconRaw(g, n + 1).px, next), 'Pikachu icon: both frames read back, Raichu\'s unchanged');
+      check(st && st.runs && kept > 0 && kept < 200 && !st.after.has(id), `an icon stroke keeps ${kept} bytes, not the ${f0.length}-byte archive`);
+      g.back(); check(same(img.file(id), f0) && !img.overrides.size, 'icon stroke undone');
+      g.undo.length = 0; g.redo.length = 0;
+      // the palette an icon uses (Platinum: a byte in the game code; HGSS keep their code packed)
+      const t = DSGfx.iconPals(g), pn = t.pals[n], other = (pn + 1) % 3;
+      if (g.arm9Writable) {
+        g.change('icon palette', () => DSGfx.iconPalSet(g, n, other));
+        check(DSGfx.iconPals(g).pals[n] === other && DSGfx.iconRaw(g, n).pn === other && DSGfx.iconPals(g).pals[n + 1] === t.pals[n + 1], 'icon palette changed for that icon only');
+        g.back(); check(DSGfx.iconPals(g).pals[n] === pn && !img.overrides.size, 'icon palette undone');
+        g.undo.length = 0; g.redo.length = 0;
+      } else {
+        let threw = false; try { DSGfx.iconPalSet(g, n, other); } catch (e) { threw = true; }
+        check(threw && !img.overrides.size, 'icon palette: refused where the game code is packed');
+      }
+    }
+    console.log(`  writing: ${n} pictures scramble back to the same bytes; one picture written in ${ms} ms (twin #${twinSp})`);
+  }
+
   // ---- the game code and the icon palette table
   const a9 = DSGfx.arm9(img);
   if (g.key === 'pt') check(!a9.packed && a9.u8.length === img.arm9.size, 'Platinum arm9 is not packed');
@@ -242,7 +380,7 @@ for (const f of process.argv.slice(2)) {
     console.log(`  overworld: ${ids.length} sprites (${[...sizes].join(', ')}), table at overlay ${O.ov} +0x${t.at.toString(16)}`);
   }
 
-  // ---- an edited picture file is read again; Undo / Redo read what was kept (the same objects)
+  // ---- an edited picture file is read again; Undo reads what was kept (the same object), Redo the same picture
   const before = DSGfx.mon(g, 1);
   check(DSGfx.mon(g, 1) === before, 'a picture is read once');
   const arc = new NDS.Arc(img, P.mons);
@@ -252,7 +390,9 @@ for (const f of process.argv.slice(2)) {
   g.back();
   check(DSGfx.mon(g, 1) === before, 'Undo shows the picture as it was (what was read is kept)');
   g.forward();
-  check(DSGfx.mon(g, 1) === edited, 'Redo shows the edited picture again (kept too)');
+  // Redo of the 11.8 MB archive builds it again from the bytes the step kept (game.js), so it is read again: the same picture
+  const redone = DSGfx.mon(g, 1);
+  check(redone && same(redone.px, edited.px) && same(redone.pal, edited.pal), 'Redo shows the edited picture again');
   g.back(); img.overrides = new Map(); g.reload();
   firstPics.push({ g, pic: DSGfx.mon(g, 1), icon: DSGfx.icon(g, 1), at: tp && tp.at });
   console.log(`  ${((Date.now() - t0) / 1000).toFixed(1)} s`);

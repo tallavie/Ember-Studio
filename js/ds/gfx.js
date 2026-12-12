@@ -1,5 +1,6 @@
 // Ember Studio DS: the pictures of the game, read from the ROM when they are shown (also runs in node for the tests).
-// Nothing here is kept in the editor: every picture comes from the user's own ROM. Read only in this version.
+// Nothing here is kept in the editor: every picture comes from the user's own ROM. Written: a Pokémon's battle pictures
+// and their two palettes (monRaw / monWrite, for the pixel workbench of js/ds/monpix.js); the rest is read only.
 //
 //   battle pictures  Platinum poketool/pokegra/pl_pokegra.narc, HGSS a/0/0/4: 6 files a species, [female back,
 //                    male back, female front, male front, palette, shiny palette]. Each picture is 160x80, 4 bits a
@@ -192,6 +193,108 @@ const DSGfx = (() => {
     const pic = picture(g.img, P.mons, px, sp * 6 + (o.shiny ? 5 : 4), { mode: P.scramble.mons, frame: o.frame });
     return pic && o.form ? Object.assign({}, pic, { form: 0, fallback: true }) : pic;
   }
+  // ---------- changing a battle picture (the pixel workbench, js/ds/monpix.js) ----------
+  // The file a picture is: the male one, or the only one a Pokémon of one gender has; female only where both exist
+  // and differ, side by side (Scyther, Torchic, Chimecho, Buizel and Floatzel differ only from behind; Pikachu and
+  // others only from the front)
+  const sameBytes = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+  function monFile(e, sp, back, female) {
+    const b = sp * 6 + (back ? 0 : 2), has = i => !!(e.files[i] && e.files[i].length);
+    if (female) return has(b) && has(b + 1) && !sameBytes(e.files[b], e.files[b + 1]) ? b : -1;
+    return has(b + 1) ? b + 1 : has(b) ? b : -1;
+  }
+  // the inverse of unscramble: the same stream of numbers, started from seed. Plain word 0 must be 0: the game takes
+  // its key from the first scrambled word, so that word is the seed itself.
+  function scramble(plain, seed, mode) {
+    const out = plain.slice(), n = out.length >> 1;
+    let x = seed & 0xFFFF;
+    for (let k = 0; k < n; k++) {
+      const i = (mode === 'b' ? n - 1 - k : k) * 2, v = (out[i] | out[i + 1] << 8) ^ (x & 0xFFFF);
+      out[i] = v & 255; out[i + 1] = v >> 8;
+      x = (Math.imul(x, 0x41C64E6D) + 0x6073) >>> 0;
+    }
+    return out;
+  }
+  // monRaw(g, sp, { back, female }) -> { px (160x80, one byte a dot, frame 0 on the left), w, h, pal, shinyPal (16 BGR555
+  // each), file } or null when the Pokémon has no such picture
+  function monRaw(g, sp, o = {}) {
+    const P = GAMES[g.key]; if (!P || !(sp > 0 && sp < SPECIES)) return null;
+    const e = narc(g.img, P.mons); if (!e || !e.files) return null;
+    const f = monFile(e, sp, o.back, o.female); if (f < 0) return null;
+    const c = ncgr(e.files[f]);
+    if (c.bpp !== 4 || !c.rows || c.tw * 8 !== 160 || c.th * 8 !== 80) throw new Error('Not a 160 × 80 picture');
+    const pal = k => { const a = Array.from(nclr(e.files[sp * 6 + k]).subarray(0, 16), v => v & 0x7FFF); while (a.length < 16) a.push(0); return a; };
+    return { px: pixels(unscramble(c.data, P.scramble.mons), 160, 80, true), w: 160, h: 80, pal: pal(4), shinyPal: pal(5), file: f };
+  }
+  // monWrite(g, sp, { back, female }, px, pal, shiny): the picture's dots (160x80 as monRaw gives them) and the normal or
+  // the shiny palette, into the game. The first four dots of the top row stay see-through (the key word above). It keeps
+  // the picture's own key, so a picture written back unchanged is the same bytes. "Front" of a Pokémon whose female
+  // file is the same picture writes both, so the females in the game change too. Only those files change: the archive
+  // is copied with them in place (the sizes stay), not built again (11.8 MB).
+  function monWrite(g, sp, o, px, pal, shiny) {
+    const P = GAMES[g.key]; if (!P || !(sp > 0 && sp < SPECIES)) throw new Error('No such Pokémon');
+    const e = narc(g.img, P.mons); if (!e || !e.files) throw new Error('The pictures of the game were not found');
+    const f = monFile(e, sp, o.back, o.female); if (f < 0) throw new Error('This Pokémon has no such picture');
+    const pic = e.files[f].slice(), c = ncgr(pic);
+    if (c.bpp !== 4 || !c.rows || c.tw * 8 !== 160 || c.th * 8 !== 80 || c.data.length < 6400) throw new Error('Not a 160 × 80 picture');
+    const plain = new Uint8Array(c.data.length);
+    for (let i = 4; i < 160 * 80; i++) plain[i >> 1] |= (i & 1) ? (px[i] & 15) << 4 : px[i] & 15;
+    if (P.scramble.mons !== 'f') throw new Error('Pictures scrambled from the end are not written');
+    c.data.set(scramble(plain, u16(c.data, 0), 'f'));
+    const out = [[f, pic]], twin = f === sp * 6 + (o.back ? 1 : 3) ? f - 1 : -1;
+    if (!o.female && twin >= 0 && e.files[twin] && e.files[twin].length && sameBytes(e.files[twin], e.files[f])) out.push([twin, pic]);
+    if (pal) {
+      const k = sp * 6 + (shiny ? 5 : 4), pb = e.files[k].slice(), s = u16(pb, 12), at = s + 8 + u32(pb, s + 20);
+      if (at + 32 > pb.length) throw new Error('A palette shorter than 16 colours');
+      for (let i = 0; i < 16; i++) { const v = (pal[i] || 0) & 0x7FFF; pb[at + i * 2] = v & 255; pb[at + i * 2 + 1] = v >> 8; }
+      out.push([k, pb]);
+    }
+    patch(g.img, P.mons, out);
+  }
+  // ---------- writing a menu icon (by its icon number: iconNumber) ----------
+  // 32 × 64 dots (frame 0 on top) in 8 × 8 tiles, 4 a row, not scrambled; its colours are one of the 3 palettes of 16
+  // that every icon shares (the number is a byte a icon in the game code: iconPals). Only the dots are written here.
+  function iconRaw(g, n) {
+    const P = GAMES[g.key]; if (!P) return null;
+    const e = narc(g.img, P.icons), count = e && e.files ? e.files.length - ICON0 : 0;
+    if (!(n > 0 && n < count)) return null;
+    const f = e.files[ICON0 + n]; if (!f || !f.length) return null;
+    const c = ncgr(f); if (c.bpp !== 4 || c.data.length < 1024) return null;
+    const t = iconPals(g), pn = t ? t.pals[n] : 0, colours = nclr(e.files[0]);
+    const pal = Array.from({ length: 16 }, (_, i) => colours[pn * 16 + i] || 0);
+    return { px: pixels(c.data.subarray(0, 1024), 32, 64, false, 4), w: 32, h: 64, pal, pn, palettes: Math.floor(colours.length / 16), palFound: !!t, file: ICON0 + n };
+  }
+  function iconWrite(g, n, px) {
+    const P = GAMES[g.key], r = iconRaw(g, n); if (!P || !r) throw new Error('This icon was not found in the game');
+    const e = narc(g.img, P.icons), pic = e.files[r.file].slice(), c = ncgr(pic), data = new Uint8Array(1024);
+    for (let t = 0; t < 32; t++) {                     // the inverse of pixels(data, 32, 64, false, 4)
+      const x0 = (t % 4) * 8, y0 = (t >> 2) * 8;
+      for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x += 2) data[t * 32 + y * 4 + (x >> 1)] = (px[(y0 + y) * 32 + x0 + x] & 15) | (px[(y0 + y) * 32 + x0 + x + 1] & 15) << 4;
+    }
+    if (sameBytes(c.data.subarray(0, 1024), data)) return false;
+    c.data.set(data); patch(g.img, P.icons, [[r.file, pic]]); return true;
+  }
+  // which of the 3 palettes an icon uses: one byte in the game code (Platinum; HGSS keep it packed: g.arm9Writable)
+  function iconPalSet(g, n, pn) {
+    const t = iconPals(g); if (!t) throw new Error('The icon palette table was not found in the game code');
+    if (!(n >= 0 && n < t.pals.length) || !(pn >= 0 && pn <= 2)) throw new Error('No such icon or palette');
+    if (t.pals[n] === pn) return false;
+    g.editArm9(c => { c[t.at + n] = pn; }); return true;
+  }
+
+  // put members of a NARC of the image: in place when every one keeps its size, else the NARC is built again
+  function patch(img, path, list) {
+    const id = img.id(path), cur = img.file(id), n = N.NARC.parse(cur);
+    if (list.every(([i, b]) => n.files[i] && n.files[i].length === b.length)) {
+      const out = cur.slice();
+      for (const [i, b] of list) out.set(b, n.files[i].byteOffset - cur.byteOffset);
+      img.set(id, out);
+    } else {
+      const files = n.files.slice(); for (const [i, b] of list) files[i] = b;
+      img.set(id, N.NARC.build(files, { fnt: n.fnt, pad: n.pad, flags: n.flags }));
+    }
+  }
+
   // How the two frames of a battle picture are played when the Pokémon comes out (its summary, a battle): one file
   // (Platinum poketool/poke_edit/pl_poke_data.narc, HGSS a/1/8/0) of 89 bytes a species: front, then back, each
   // [u8 cry delay, u8 movement (the squash / hop scripts of pokeanime: not played here), u8 delay before it starts, then
@@ -582,13 +685,16 @@ const DSGfx = (() => {
     const name = () => (g.species[sp] || 'pokemon' + sp).toLowerCase().replace(/[^a-z0-9]+/g, '_') + '_' + (view.back ? 'back' : 'front') + (view.shiny ? '_shiny' : '') + (view.female && fem ? '_female' : '') + '.png';
     const ic = h('div', { class: 'ds-mpic-icon', title: T('Menu icon') }, iconCanvas(sp, 32), h('small', {}, T('Icon')));
     const save = h('button', { class: 'fr-btn ds-mini', title: T('The picture as it is shown, 80 × 80, as a PNG file'), onclick: () => savePNG(safe(() => mon(g, sp, opts())), name()) }, Frame.icon('down'), T('Save as PNG'));
+    // Draw: the pixel workbench on the picture shown (js/ds/monpix.js), as 0.7's "Draw on this picture"
+    const drawBtn = typeof DSMonPix !== 'undefined' ? h('button', { class: 'fr-btn ds-mini ds-mpic-draw', title: T('The pixel workbench, on the picture shown'),
+      onclick: () => DSMonPix.open(sp, (view.back ? 'back' : 'front') + (view.female && fem ? 'F' : '') + (view.shiny ? 'S' : '')) }, T('Draw on this picture')) : null;
     draw();
     return h('div', { class: 'ds-mhead' },
-      h('div', { class: 'ds-mpic-col' }, box, segs, h('div', { class: 'ds-mpic-foot' }, ic, save), follow),
+      h('div', { class: 'ds-mpic-col' }, box, segs, h('div', { class: 'ds-mpic-foot' }, ic, save, drawBtn), follow),
       h('div', { class: 'ds-mhead-main' }, ...kids));
   }
 
-  return { GAMES, SPECIES, ICON0, FORM_ICONS, FORM_ICONS_HGSS, ncgr, nclr, rgba, unscramble, pixels, arm9, narc, mon, animation, animFrames, hasFemale, icon, iconNumber, iconPals, findIconPals, trainer, trainerCount,
+  return { GAMES, SPECIES, ICON0, FORM_ICONS, FORM_ICONS_HGSS, ncgr, nclr, rgba, unscramble, scramble, pixels, arm9, narc, mon, monRaw, monWrite, animation, animFrames, hasFemale, icon, iconNumber, iconPals, findIconPals, iconRaw, iconWrite, iconPalSet, trainer, trainerCount,
     TYPE_MARKS, lz10, typeIcon, kindIcon, typeCanvas, kindCanvas, overlay, owTable, overworld, overworldInfo, overworldIds, followTables, followerId, followerHasFemale,
     toRGBA, canvas, player, monCanvas, iconCanvas, trainerCanvas, trainerPic, monIcon, monPic, overworldPic, owCanvas, savePNG, monHead, view };
 })();

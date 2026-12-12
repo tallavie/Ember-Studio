@@ -230,22 +230,47 @@ const DSGame = (() => {
     }
 
     // ---------- undo ----------
-    // one step: whatever fn changed, as one Undo; meta (the place it was made in, for History) is kept with it
+    // one step: whatever fn changed, as one Undo; meta (the place it was made in, for History) is kept with it.
+    // A step keeps the files as they were before and after it. A big file (BIG and more) that kept its size is kept as
+    // the runs of bytes that changed instead (step.runs: [id, [[at, old, now]…]]): a picture drawn stroke by stroke in
+    // the 11.8 MB picture archive would otherwise keep 11.8 MB a stroke. Going back or forward puts those bytes into a
+    // copy of the file as it is then (steps are undone in order, so it is the file the step left).
     change(label, fn, meta) {
       const before = new Map(this.img.overrides);
       try { fn(); } catch (e) { this.img.overrides = before; this.reload(); throw e; }
       const after = new Map(this.img.overrides);
-      if (!sameMap(before, after)) { this.undo.push(Object.assign({ label, before, after, at: Date.now() }, meta)); this.redo.length = 0; this.emit(); }
+      if (sameMap(before, after)) return;
+      const step = Object.assign({ label, before, after, at: Date.now() }, meta);
+      for (const id of new Set([...before.keys(), ...after.keys()])) {
+        if (typeof id !== 'number' || before.get(id) === after.get(id)) continue;
+        const a = before.get(id) || this.img.original(id), b = after.get(id) || this.img.original(id);
+        if (a.length !== b.length || a.length < BIG) continue;
+        const runs = diffRuns(a, b);
+        if (runs.length) (step.runs || (step.runs = [])).push([id, runs]);
+        before.delete(id); after.delete(id);
+      }
+      if (!step.runs && sameMap(before, after)) return;        // written again as it was (a stroke that changed nothing)
+      this.undo.push(step); this.redo.length = 0; this.emit();
     }
-    back() { const s = this.undo.pop(); if (!s) return null; this.redo.push(s); this.img.overrides = new Map(s.before); this.reload(); this.emit(); return s.label; }
-    forward() { const s = this.redo.pop(); if (!s) return null; this.undo.push(s); this.img.overrides = new Map(s.after); this.reload(); this.emit(); return s.label; }
+    // the files as they were before (side 'before') or after (side 'after') step s
+    restore(s, side) {
+      const big = (s.runs || []).map(([id, runs]) => {
+        const c = this.img.file(id).slice();
+        for (const [at, old, now] of runs) c.set(side === 'before' ? old : now, at);
+        return [id, c];
+      });
+      this.img.overrides = new Map(s[side]);
+      for (const [id, c] of big) this.img.set(id, c);
+    }
+    back() { const s = this.undo.pop(); if (!s) return null; this.redo.push(s); this.restore(s, 'before'); this.reload(); this.emit(); return s.label; }
+    forward() { const s = this.redo.pop(); if (!s) return null; this.undo.push(s); this.restore(s, 'after'); this.reload(); this.emit(); return s.label; }
     // History: every step in order (the undone ones after the current one), and going to any of them at once
     steps() { return this.undo.concat(this.redo.slice().reverse()); }
     goTo(n) {
-      const all = this.steps(); n = Math.max(0, Math.min(all.length, n));
+      n = Math.max(0, Math.min(this.undo.length + this.redo.length, n));
       if (n === this.undo.length) return;
-      this.undo = all.slice(0, n); this.redo = all.slice(n).reverse();
-      this.img.overrides = new Map(n ? all[n - 1].after : (all[0] ? all[0].before : this.img.overrides));
+      while (this.undo.length > n) { const s = this.undo.pop(); this.redo.push(s); this.restore(s, 'before'); }
+      while (this.undo.length < n) { const s = this.redo.pop(); this.undo.push(s); this.restore(s, 'after'); }
       this.reload(); this.emit();
     }
     reload() { for (const t of Object.values(this.t)) t.reload(); this.cache = {}; }
@@ -255,6 +280,20 @@ const DSGame = (() => {
     get changed() { return this.img.overrides.size; }
   }
   function sameMap(a, b) { if (a.size !== b.size) return false; for (const [k, v] of a) if (b.get(k) !== v) return false; return true; }
+  // a numeric file of at least BIG bytes that keeps its size is kept in a step as the bytes that changed (the 11.8 MB
+  // battle pictures, the 585 KB menu icons: a stroke keeps a few bytes, not another copy of the archive)
+  const BIG = 256 << 10;
+  // the bytes that differ between a and b (the same length), as [at, old, now] runs; runs closer than 16 bytes join
+  function diffRuns(a, b) {
+    const runs = [], n = a.length;
+    for (let i = 0; i < n; i++) {
+      if (a[i] === b[i]) continue;
+      let e = i + 1, gap = 0;
+      for (let j = i + 1; j < n && gap < 16; j++) { if (a[j] !== b[j]) { e = j + 1; gap = 0; } else gap++; }
+      runs.push([i, a.slice(i, e), b.slice(i, e)]); i = e;
+    }
+    return runs;
+  }
 
   // a 9-bit packed line (0xF100, then 15 bits per word, lowest first, 0x1FF ends) -> its characters
   function unpack(cs) {

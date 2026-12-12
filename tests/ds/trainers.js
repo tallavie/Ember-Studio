@@ -142,6 +142,18 @@ for (const f of process.argv.slice(2)) {
     'brief(1): ' + JSON.stringify(br));
   check(DST.brief(g, 0) === null && DST.brief(g, g.trainerCount) === null, 'brief of a number out of range is null');
 
+  // ---------- what a trainer on a map needs (ds-map's rules): the game's own trainers all have it ----------
+  {
+    let onMap = 0, dbl = 0; const off = [];
+    for (let id = 1; id < g.trainerCount; id++) {
+      const s = DST.standing(g, id); if (!s.maps.length) continue;
+      onMap++; if (s.double) dbl++;
+      if (s.alone.length || s.extra.length || s.missing.length) off.push(id + ' ' + JSON.stringify({ alone: s.alone.map(m => m.map), extra: s.extra.map(m => m.map), missing: s.missing }));
+    }
+    check(!off.length, `every trainer the game stands on a map has its people and lines (${onMap} on maps, ${dbl} double battles): ` + off.slice(0, 5).join('; '));
+    check(dbl > 0, 'some trainers on maps are double battles');
+  }
+
   // ---------- moves at a level ----------
   const mv = DST.movesAt(g, 1, 10);
   check(mv.length === 4 && mv.every(x => x >= 0) && mv.includes(33), 'Bulbasaur at 10 knows Tackle: ' + mv.map(x => g.moveNames[x]));

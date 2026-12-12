@@ -416,6 +416,11 @@ const DSTrBoard = (() => {
     // warnings pinned to what causes them
     const bw = [], tw = [];
     if (t.double && t.team.length < 2) bw.push(T('A double battle needs at least 2 Pokémon.'));
+    // a trainer who stands on a map: the people and lines their battle needs (DSTrainers.standing, ds-map's rules)
+    const st = X.standing(g, id), pl = m => m.place || T('Map') + ' ' + m.map;
+    for (const m of st.alone) bw.push(Tf('On {place} only one of the two people of this double battle stands: the game crashes when they spot the player. Add the other in the map editor (+ Trainer).', { place: pl(m) }));
+    for (const m of st.extra) bw.push(Tf('{place} has a second person for this trainer (a double battle\'s partner), but this is a single battle.', { place: pl(m) }));
+    if (st.missing.length) bw.push(Tf(t.double ? 'On a map, a double battle shows the lines of both people (kinds 3 to 10): {n} of them are missing.' : 'On a map, a trainer shows lines 0 to 2 (before, beaten, after): {n} of them are missing.', { n: st.missing.length }));
     if (!t.team.length) tw.push(T('No Pokémon: this battle would not start.'));
     const oc = hasAll() ? DSTrsBoard.onCurve(id) : null;
     if (oc && oc.off) tw.push(Tf('Their strongest Pokémon is level {n}; about {e} is usual here in the story.', { n: oc.y, e: oc.exp }));
@@ -464,7 +469,7 @@ const DSTrBoard = (() => {
     return h('div', { class: 'bd-card ds-trm', 'data-tr': id },
       h('div', { class: 'ds-trm-pic' }, figOf(b.cls) || svg(PERSON)),
       h('div', { class: 'ds-trm-tx' },
-        h('small', { class: 'ds-trm-k' }, T('Trainer'), txt(' · ' + ltr('#' + id))),
+        h('small', { class: 'ds-trm-k' }, T('Trainer'), txt(' · ' + ltr('#' + id)), b.double ? txt(' · ' + T('Double battle')) : ''),
         h('bdi', { class: 'ds-trm-n', dir: 'auto' }, txt(b.label || '#' + id)),
         b.line ? h('div', { class: 'ds-trm-say' }, h('bdi', { dir: 'auto' }, txt('“' + b.line + '”'))) : '',
         h('small', { class: 'ds-trm-t' }, txt((b.n === 1 ? T('1 Pokémon') : Tf('{n} Pokémon', { n: b.n })) + (b.n ? ' · ' + ltr(T('up to Lv') + ' ' + b.lvl) : ''))),

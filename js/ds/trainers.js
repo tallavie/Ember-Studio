@@ -357,16 +357,37 @@ const DSTrainers = (() => {
   }
 
   // one trainer in brief, for other screens (ds-map's People & doors card): null for a number out of range
-  // -> { id, cls, className, name, label, line (what they say when they see you, on one line), lvl, n (Pokémon), kind }
+  // -> { id, cls, className, name, label, line (what they say when they see you, on one line), lvl, n (Pokémon), kind,
+  //      double }
   function brief(g, id) {
     if (!(id >= 1 && id < g.trainerCount)) return null;
     const t = g.trainer(id), c = className(g, t.cls), name = g.trainerName(id) || '';
     const l = lines(g, id).find(x => x.kind === 0) || lines(g, id)[0];
     return { id, cls: t.cls, className: c, name, label: (c + ' ' + name).trim(), line: l ? l.text.replace(/\\[rnf]|\n/g, ' ').replace(/\s+/g, ' ').trim() : '',
-      lvl: Math.max(0, ...t.team.map(m => m.level)), n: t.team.length, kind: kindOf(g, id) };
+      lvl: Math.max(0, ...t.team.map(m => m.level)), n: t.team.length, kind: kindOf(g, id), double: !!t.double };
   }
 
-  return { AI, KINDS, kind, shown, className, pairs, offsets, lines, setLine, lineBank, aiRules, aiMasks, aiName, unpack, arm9, headers, where, rematches, meetings, kindOf, brief, movesAt, DEF };
+  // what a trainer who stands on a map needs, as ds-map's + Trainer keeps it (pokeplatinum / pokeheartgold
+  // trainer_data.c): one person and lines 0, 1, 2 (before, beaten, after) for a single battle; for a double battle two
+  // people on the same map (script 3000 + id - 1 and its partner 5000 + id - 1: with one alone the game crashes when it
+  // spots the player) and lines 3 to 10. A trainer no person stands for (a story battle, a rematch, unused) needs none.
+  // -> { double, maps: [{ map, place, first, second }], alone: [maps with one of the two], extra: [maps with a partner
+  //      for a single battle], missing: [line kinds the battle shows that the trainer has not] }
+  const NEEDS = { single: [0, 1, 2], double: [3, 4, 5, 6, 7, 8, 9, 10] };
+  function standing(g, id) {
+    const t = g.trainer(id), w = where(g), ppl = ((w && w.get(id)) || []).filter(a => a.kind === 'person'), by = new Map();
+    for (const a of ppl) {
+      if (!by.has(a.map)) by.set(a.map, { map: a.map, place: a.place, first: 0, second: 0 });
+      by.get(a.map)[a.second ? 'second' : 'first']++;
+    }
+    const maps = [...by.values()], has = new Set(lines(g, id).map(l => l.kind));
+    return { double: !!t.double, maps,
+      alone: t.double ? maps.filter(m => !m.first || !m.second) : [],
+      extra: t.double ? [] : maps.filter(m => m.second),
+      missing: maps.length ? NEEDS[t.double ? 'double' : 'single'].filter(k => !has.has(k)) : [] };
+  }
+
+  return { AI, KINDS, kind, shown, className, pairs, offsets, lines, setLine, lineBank, aiRules, aiMasks, aiName, unpack, arm9, headers, where, rematches, meetings, kindOf, brief, standing, NEEDS, movesAt, DEF };
 })();
 
 if (typeof module !== 'undefined') module.exports = DSTrainers;

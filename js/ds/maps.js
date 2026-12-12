@@ -55,10 +55,11 @@ const DSMapsUI = (() => {
   // look, k and alpha are how the map is shown (kept from one game to the next): the game's look or the ground types,
   // slanted (k = 0.5) or flat (0), and how strongly a paint tool's colours cover the map
   const S = { g: null, sel: null, rsel: null, click: { i: -1, t: 0 }, views: {}, tool: 'coll', block: true, size: 1, beh: 0, ev: null, hide: {}, B: null, keep: null, center: null,
-    look: 'game', k: 0.5, alpha: 0.55 };
+    look: 'game', k: 0.5, alpha: 0.55, level: 'region', kindSel: null, mapOf: null, MB: null };
   const M = () => DSMaps.of(DS.g);
   function reset() {
-    Object.assign(S, { g: DS.g, sel: null, rsel: null, click: { i: -1, t: 0 }, views: {}, tool: 'coll', block: true, size: 1, beh: 0, ev: null, hide: {}, B: null, keep: null, center: null });
+    Object.assign(S, { g: DS.g, sel: null, rsel: null, click: { i: -1, t: 0 }, views: {}, tool: 'coll', block: true, size: 1, beh: 0, ev: null, hide: {}, B: null, keep: null, center: null,
+      level: 'region', kindSel: null, mapOf: null, MB: null });
     W = null; RC = null; if (RM) RM.stop = true; RM = null;
   }
   const home = m => { const id = m.kind === 'pt' ? 'T01' : 'T20'; const h0 = m.headers().find(h => h.id === id); return h0 ? h0.i : 0; };
@@ -192,6 +193,7 @@ const DSMapsUI = (() => {
     B.view.append(Board.ladder([
       { name: 'Game', go: () => DS.show('home') },
       { name: 'Region', on: true },
+      { name: 'Map', title: T('The chosen map with everything on it'), go: () => goMap(rs) },
       { name: 'Editor', title: T('Paint and place on the chosen map'), go: () => openBench(rs) }], B));
     // a click picks a map, a second click on it opens it; the tip says which map is under the pointer
     const tip = h('div', { class: 'mp-tip', hidden: true }); host.append(tip);
@@ -212,7 +214,7 @@ const DSMapsUI = (() => {
       const [x, z] = tileAt(e), i = regionHdr(m, x, z);
       if (i < 0 || !m.header(i)) return;
       const now = Date.now();
-      if (last.i === i && now - last.t < 450) { last.i = -1; openBench(i); return; }
+      if (last.i === i && now - last.t < 450) { last.i = -1; goMap(i); return; }
       last.i = i; last.t = now;
       if (rs !== i) { S.sel = i; DS.sel.maps = i; DS.show('maps'); }
     });
@@ -248,9 +250,8 @@ const DSMapsUI = (() => {
   // a map found or clicked in a list: on the region it is centred and chosen; a map inside (a house, a cave) opens
   function pickMap(i) {
     const m = M(), hd = m.header(i); if (!hd) return;
-    DS.sel.maps = i; S.sel = i;
-    if (hd.matrix === 0 && m.cells(i).length) { S.center = i; if (W) { Workbench.close(true); leftBench(); } DS.show('maps'); }
-    else openBench(i);
+    if (W) { Workbench.close(true); leftBench(); }
+    goMap(i);
   }
   // the floating card of the chosen map
   function thisCard(m, i) {
@@ -269,11 +270,12 @@ const DSMapsUI = (() => {
       kv('Chunks', txt(m.cells(i).length || T('none of its own'))));
     if (inside.length) {
       card.append(h('div', { class: 'mp-cap' }, T('Inside'), h('small', {}, txt(inside.length))));
-      const box = h('div', { class: 'mp-inside' }, ...inside.slice(0, 16).map(h0 => h('button', { class: 'mp-chip', title: T('Open it in the editor'), onclick: () => openBench(h0.i) }, ico(IC.door), txt(h0.id))));
+      const box = h('div', { class: 'mp-inside' }, ...inside.slice(0, 16).map(h0 => h('button', { class: 'mp-chip', title: T('Open the map'), onclick: () => goMap(h0.i) }, ico(IC.door), txt(h0.id))));
       if (inside.length > 16) box.append(h('span', { class: 'muted' }, txt('+' + (inside.length - 16))));
       card.append(box);
     }
-    card.append(h('button', { class: 'fr-btn pri mp-open', onclick: () => openBench(i) }, ico(IC.coll), T('Open in the editor')),
+    card.append(h('div', { class: 'mp-opens' }, h('button', { class: 'fr-btn pri mp-open', onclick: () => goMap(i) }, T('Open the map')),
+      h('button', { class: 'fr-btn mp-open', onclick: () => openBench(i) }, ico(IC.coll), T('Editor'))),
       h('div', { class: 'wb-hint' }, T('Double-click a map to open it. Drag to move around, the wheel zooms.')));
     return card;
   }
@@ -867,7 +869,271 @@ const DSMapsUI = (() => {
       ...warns,
       doors.length ? h('div', { class: 'mp-cap' }, T('Its doors lead to')) : null,
       doors.length ? h('div', { class: 'mp-inside' }, ...doors.map(x => h('button', { class: 'mp-chip', title: label(m, x), onclick: () => openBench(x) }, ico(IC.door), h('bdi', { dir: 'auto' }, txt(m.placeName(x) === m.placeName(i) ? m.header(x).id : m.placeName(x)))))) : null,
-      hd.matrix === 0 && m.cells(i).length ? h('button', { class: 'fr-btn mp-go', onclick: () => { S.center = i; Workbench.close(); } }, T('Show it on the region')) : null);
+      hd.matrix === 0 && m.cells(i).length ? h('button', { class: 'fr-btn mp-go', onclick: () => { S.center = i; S.level = 'region'; Workbench.close(); } }, T('Show it on the region')) : null);
+  }
+
+  // ========== the map (the ladder's Map, as 0.7): the map as the game draws it with its people on it, its cards round
+  // it (Map on the start side; People & doors and Wild Pokémon on the end side), the maps its doors lead to under it with
+  // a line from each door. A click on a person, door, sign or trigger opens it in the editor ==========
+  const PICS = new Map();                                     // pictures drawn or being drawn: 'map:k' -> job (the last 24)
+  const BRUSH = '<path d="M3 13h2.5l7-7L10 3.5l-7 7z"/><path d="m8.8 4.7 2.5 2.5"/>';
+  const GLY = { warp: IC.door, bg: '<path d="M3 3.5h10v6H3zM8 9.5V14"/>', trig: '<path d="M9 1.5 4 9h4l-1 5.5L12 7H8z"/>', obj: IC.person };
+  // the tiles of its matrix a map shows: its chunks (none of its own: where its people are); a room the part with walls
+  // or things in it and a tile round it
+  function cropOf(m, i) {
+    const A = area(m, i); if (A.empty) return null;
+    let tx0 = A.fit.x0 * 32, tz0 = A.fit.y0 * 32, tx1 = (A.fit.x1 + 1) * 32, tz1 = (A.fit.y1 + 1) * 32;
+    const cells = A.own.size ? [...A.own] : [];
+    if (!cells.length) for (let cy = A.fit.y0; cy <= A.fit.y1; cy++) for (let cx = A.fit.x0; cx <= A.fit.x1; cx++) if (A.mx.land[cy * A.mx.w + cx] !== 0xFFFF) cells.push(cy * A.mx.w + cx);
+    if (cells.length === 1 && A.mi !== 0) {
+      const l = A.mx.land[cells[0]], p = l < m.landCount ? m.perm(l) : null; let a = 99, b = 99, c = -1, e = -1;
+      if (p) for (let t = 0; t < 1024; t++) if (p[t * 2 + 1] & 0x80 || p[t * 2]) { const x = t & 31, z = t >> 5; a = Math.min(a, x); b = Math.min(b, z); c = Math.max(c, x); e = Math.max(e, z); }
+      if (c >= 0) { const ox = tx0, oz = tz0; tx0 = ox + Math.max(0, a - 1); tz0 = oz + Math.max(0, b - 1); tx1 = ox + Math.min(32, c + 2); tz1 = oz + Math.min(32, e + 2); }
+    }
+    return { A, cells: cells.sort((x, y) => x - y), tx0, tz0, tx1, tz1, w: tx1 - tx0, h: tz1 - tz0 };
+  }
+  // the picture of map i as the game draws it, 16 pixels a tile, drawn a chunk at a time (north to south); slanted, a
+  // strip on top for what stands up on the north edge. job.ons are told after each chunk
+  function picture(m, i) {
+    const key = i + ':' + S.k + ':' + m.img.code;
+    if (PICS.has(key)) { const J = PICS.get(key); PICS.delete(key); PICS.set(key, J); return J; }
+    const C = cropOf(m, i); if (!C) return null;
+    const top = S.k > 0 ? 40 : 0, cv = h('canvas', { width: C.w * 16, height: C.h * 16 + top }), ctx = cv.getContext('2d'), tmp = h('canvas');
+    const RR = DSMapRender.of(m), A = C.A, k = S.k;
+    const queue = C.cells.filter(c => { const x = (c % A.mx.w) * 32, z = ((c / A.mx.w) | 0) * 32; return A.mx.land[c] < m.landCount && x < C.tx1 && x + 32 > C.tx0 && z < C.tz1 && z + 32 > C.tz0; });
+    const J = { key, cv, C, top, total: queue.length, done: 0, ons: new Set(), stop: false };
+    PICS.set(key, J);
+    while (PICS.size > 24) { const [k0, j0] = PICS.entries().next().value; j0.stop = true; PICS.delete(k0); }
+    const pump = () => {
+      if (J.stop || !queue.length) return;
+      const c = queue.shift();
+      try {
+        const r = RR.render(A.mx.land[c], RR.areaFor(A.mi, c, A.mx.headers ? A.mx.headers[c] : i), { k, ppu: 1 });
+        tmp.width = r.w; tmp.height = r.h; tmp.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(r.px.buffer), r.w, r.h), 0, 0);
+        const x = ((c % A.mx.w) * 32 - C.tx0) * 16, y = (((c / A.mx.w) | 0) * 32 - C.tz0) * 16 + top;
+        ctx.clearRect(x, y, 512, 512); ctx.drawImage(tmp, x - r.ox, y - r.oy);
+      } catch (e) { console.warn('A chunk of the map was not drawn', e); }
+      J.done++; J.ons.forEach(f => f());
+      if (queue.length) setTimeout(pump, 0);
+    };
+    setTimeout(pump, 0);
+    return J;
+  }
+  // where an event stands on a picture: x, y of its tile's top left (slanted: lifted by the ground's height there)
+  function picAt(m, J, gx, gz) {
+    const C = J.C, A = C.A; let lift = 0;
+    if (S.k > 0) {
+      const cx = gx >> 5, cz = gz >> 5;
+      if (cx >= 0 && cz >= 0 && cx < A.mx.w && cz < A.mx.h) { const l = A.mx.land[cz * A.mx.w + cx]; if (l !== 0xFFFF && l < m.landCount) { const y = DSMapRender.of(m).ground(l)[(gz & 31) * 32 + (gx & 31)]; if (y === y) lift = S.k * y; } }
+    }
+    return [(gx - C.tx0) * 16, (gz - C.tz0) * 16 + J.top - lift];
+  }
+  // the people (as their sprites, north to south), the signs and the triggers on the picture; doors are buttons over it
+  function paintEvents(m, i, J, ctx) {
+    const hd = m.header(i); if (hd.events >= m.eventCount) return;
+    const E = m.events(hd.events);
+    ctx.lineWidth = 1.5;
+    for (const e of E.trig) { const [x, y] = picAt(m, J, e.x, e.z); ctx.setLineDash([4, 3]); ctx.strokeStyle = EVC.trig; ctx.strokeRect(x + .75, y + .75, Math.max(1, e.w) * 16 - 1.5, Math.max(1, e.l) * 16 - 1.5); ctx.setLineDash([]); }
+    for (const e of E.bg) { const [x, y] = picAt(m, J, e.x, e.z); ctx.fillStyle = EVC.bg; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.beginPath(); ctx.moveTo(x + 8, y + 2); ctx.lineTo(x + 14, y + 8); ctx.lineTo(x + 8, y + 14); ctx.lineTo(x + 2, y + 8); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+    for (const e of E.obj.slice().sort((a, b) => a.z - b.z)) {
+      const [x, y] = picAt(m, J, e.x, e.z), sp = owSprite(m, e.gfx, e.dir);
+      if (sp) ctx.drawImage(sp, Math.round(x + 8 - sp.width / 2), Math.round(y + 16 - sp.height));
+      else { ctx.fillStyle = EVC.obj; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.beginPath(); ctx.arc(x + 8, y + 8, 5.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+    }
+  }
+  // what is at a tile of the map: a person (or the head of the one below), a door, a sign, a trigger
+  function eventOn(m, i, gx, gz) {
+    const hd = m.header(i); if (hd.events >= m.eventCount) return null;
+    const E = m.events(hd.events), find = (k, f) => { const n = E[k].findIndex(f); return n < 0 ? null : { k, i: n }; };
+    return find('obj', e => e.x === gx && e.z === gz) || find('warp', e => e.x === gx && e.z === gz) || find('bg', e => e.x === gx && e.z === gz)
+      || find('obj', e => e.x === gx && e.z === gz + 1) || find('trig', e => gx >= e.x && gz >= e.z && gx < e.x + Math.max(1, e.w) && gz < e.z + Math.max(1, e.l));
+  }
+  const toBench = (i, tool, ev) => { S.tool = tool; if (ev !== undefined) S.ev = ev; openBench(i); };
+  const goMap = i => { S.level = 'map'; S.sel = i; DS.sel.maps = i; DS.show('maps'); };
+  // the node: the map itself, its name on top with Paint and build
+  function mapNode(m, i, J) {
+    const hd = m.header(i), C = J.C, sc = clamp(Math.min(720 / J.cv.width, 560 / J.cv.height), .2, 2);
+    const cv = h('canvas', { class: 'bd-mpic', width: J.cv.width, height: J.cv.height });
+    cv.style.width = Math.round(J.cv.width * sc) + 'px'; cv.style.height = Math.round(J.cv.height * sc) + 'px';
+    const prog = h('small', { class: 'bd-mtip' });
+    const paint = () => {
+      if (!cv.isConnected && J.done > 0 && cv._drawn) { J.ons.delete(paint); return; }
+      const c = cv.getContext('2d'); c.clearRect(0, 0, cv.width, cv.height); c.drawImage(J.cv, 0, 0); paintEvents(m, i, J, c); cv._drawn = true;
+      prog.textContent = J.done < J.total ? Tf('drawing {n} of {t}', { n: J.done, t: J.total }) : '';
+    };
+    J.ons.add(paint); paint();
+    let down = null;
+    const tile = e => { const b = cv.getBoundingClientRect(), px = (e.clientX - b.left) / b.width * cv.width, py = (e.clientY - b.top) / b.height * cv.height; return [C.tx0 + Math.floor(px / 16), C.tz0 + Math.floor((py - J.top) / 16)]; };
+    cv.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
+    cv.addEventListener('click', e => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4) return; const ev = eventOn(m, i, ...tile(e)); if (ev) toBench(i, 'events', ev); });
+    cv.addEventListener('mousemove', e => { const ev = eventOn(m, i, ...tile(e)); cv.classList.toggle('on-ev', !!ev); cv.title = ev ? T(EVN[ev.k][0]) + ': ' + evName(m, ev.k, m.events(hd.events)[ev.k][ev.i]) : ''; });
+    const more = h('button', { class: 'bd-btn sq', type: 'button', title: T('More') }, '⋯');
+    more.onclick = () => Board.menu(more, [
+      hd.matrix === 0 && m.cells(i).length ? { label: T('Show it on the region'), go: () => { S.level = 'region'; S.center = i; DS.show('maps'); } } : null,
+      { label: T('Collision'), sub: T('where the player can walk'), go: () => toBench(i, 'coll') },
+      { label: T('Ground types'), sub: T('grass, water, doors…'), go: () => toBench(i, 'beh') },
+      { label: T('Map header'), sub: T('what the game knows of this map'), go: () => toBench(i, 'header') }].filter(Boolean));
+    const node = h('div', { class: 'bd-mnode mp-mnode', 'data-map': i },
+      h('div', { class: 'bd-mhead' },
+        h('bdi', { dir: 'auto', class: 'bd-mname g' }, txt(m.placeName(i))), h('small', {}, txt(ltr(C.w + ' × ' + C.h) + ' · ' + hd.id + ' · #' + i)),
+        h('span', { class: 'sp' }), prog,
+        h('button', { class: 'bd-btn', type: 'button', 'data-act': 'paint', onclick: () => toBench(i, S.tool === 'header' ? 'coll' : S.tool) }, ico(BRUSH), T('Paint and place')), more),
+      h('div', { class: 'bd-mbox' }, cv));
+    node._pic = cv; node._sc = sc;
+    return node;
+  }
+  // Map: the name it shows, the maps joined to it, music, weather, wild area; the header itself is edited in the editor
+  function joinsOf(m, i) {
+    const hd = m.header(i); if (hd.matrix !== 0) return [];
+    const mx = m.matrix(0), out = new Map(), D = [[0, -1, 'north'], [0, 1, 'south'], [-1, 0, 'west'], [1, 0, 'east']];
+    for (const c of m.cells(i)) {
+      const cx = c % mx.w, cz = (c / mx.w) | 0;
+      for (const [dx, dz, nm] of D) {
+        const x = cx + dx, z = cz + dz; if (x < 0 || z < 0 || x >= mx.w || z >= mx.h) continue;
+        const o = mx.headers[z * mx.w + x]; if (mx.land[z * mx.w + x] === 0xFFFF || o === i || !o || !m.header(o) || out.has(o)) continue;   // 0: the filler between places
+        out.set(o, nm);
+      }
+    }
+    return [...out].map(([o, dir]) => ({ i: o, dir }));
+  }
+  function boardMapCard(m, i) {
+    const hd = m.header(i), joins = joinsOf(m, i), kv = (a, ...b) => h('div', { class: 'bd-kv' }, h('span', {}, T(a)), ...b);
+    const inside = hd.matrix === 0 ? [] : m.headers().filter(h0 => h0.loc === hd.loc && h0.matrix === 0 && m.cells(h0.i).length);
+    return Board.card('Map', txt(hd.id + ' · #' + i),
+      kv('Name', h('bdi', { dir: 'auto', class: 'g' }, txt(m.placeName(i)))),
+      joins.length ? h('div', { class: 'bd-kv bd-kv-wrap' }, h('span', {}, T('Joined to')), h('span', { class: 'bd-joins' }, ...joins.slice(0, 6).map(j => h('button', { class: 'bd-join', type: 'button', onclick: () => goMap(j.i) },
+        h('small', {}, T(j.dir)), h('bdi', { dir: 'auto', class: 'g' }, txt(m.placeName(j.i))))))) : null,
+      inside.length ? kv('In', h('button', { class: 'bd-join', type: 'button', onclick: () => goMap(inside[0].i) }, h('bdi', { dir: 'auto', class: 'g' }, txt(m.placeName(inside[0].i))))) : null,
+      kv('Music', txt(hd.musicDay === hd.musicNight ? '#' + hd.musicDay : Tf('#{a} by day, #{b} at night', { a: hd.musicDay, b: hd.musicNight }))),
+      kv('Weather', txt(DSMaps.weatherName(m.kind, hd.weather))),
+      kv('Wild Pokémon', hd.wild < 0 || hd.wild >= DS.g.encCount ? h('small', {}, T('none here')) : h('button', { class: 'bd-link', type: 'button', onclick: () => DS.open('wild', hd.wild) }, txt(T('area') + ' #' + hd.wild), ico(IC.go))),
+      h('div', { class: 'bd-foot' }, h('small', { class: 'bd-cap' }, m.writable ? T('Name, music, weather and more: in Map header.') : T('HeartGold and SoulSilver: map headers can only be read.')),
+        h('button', { class: 'bd-link', type: 'button', onclick: () => toBench(i, 'header') }, T('Map header'), ico(IC.go))));
+  }
+  // People & doors: what is on the map by kind, the first of them; a click opens one in the editor
+  const evKind = (m, k, e) => {
+    if (k !== 'obj') return k === 'warp' ? 'door' : k === 'bg' ? 'sign' : 'trigger';
+    const nm = (DSMapSprites[m.kind][e.gfx] || '').toLowerCase();
+    return /item ball|poke ball|pokeball/.test(nm) ? 'item' : /sign|board|post|mailbox/.test(nm) ? 'sign' : e.trainer ? 'trainer' : 'person';
+  };
+  const KINDS = [['person', 'People'], ['trainer', 'Trainers'], ['item', 'Items'], ['sign', 'Signs'], ['door', 'Doors'], ['trigger', 'Triggers']];
+  function boardPeopleCard(m, i) {
+    const hd = m.header(i);
+    if (hd.events >= m.eventCount) return Board.card('People & doors', '', h('div', { class: 'bd-empty' }, T('This map has no events file.')));
+    const E = m.events(hd.events), all = [];
+    for (const k of ORDER) E[k].forEach((e, n) => all.push({ k, n, e, kind: evKind(m, k, e) }));
+    const count = t => all.filter(x => x.kind === t).length;
+    if (S.kindSel && !count(S.kindSel)) S.kindSel = null;
+    const list = all.filter(x => !S.kindSel || x.kind === S.kindSel), show = list.slice(0, 7), rest = list.length - show.length;
+    const pills = h('div', { class: 'bd-pdk' }, ...KINDS.filter(([t]) => count(t)).map(([t, l]) => h('button', { class: 'bd-pdp' + (S.kindSel === t ? ' on' : ''), type: 'button',
+      onclick: () => { S.kindSel = S.kindSel === t ? null : t; DS.show('maps'); } }, T(l), h('b', {}, txt(count(t))))));
+    const icon = x => (x.k === 'obj' && owThumb(m, x.e.gfx, 1)) || ico(GLY[x.k]);
+    const row = x => h('button', { class: 'bd-pd', type: 'button', onclick: () => toBench(i, 'events', { k: x.k, i: x.n }) },
+      h('span', { class: 'bx' }, icon(x)), h('bdi', { dir: 'auto', class: 't' }, txt(evName(m, x.k, x.e))), h('small', {}, txt(ltr(x.e.x + ', ' + x.e.z))));
+    return Board.card('People & doors', txt(Tf('{n} on this map', { n: all.length })),
+      all.length ? pills : h('div', { class: 'bd-empty' }, T('Nobody and nothing on this map.')),
+      h('div', { class: 'bd-pdl' }, ...show.map(row)),
+      rest > 0 ? h('button', { class: 'bd-more', type: 'button', onclick: () => toBench(i, 'events') }, txt(Tf('and {n} more', { n: rest })), h('small', {}, T('in the editor'))) : null);
+  }
+  // Wild Pokémon: the area's kinds of encounter (the first three), each Pokémon with its share and levels
+  function boardWildCard(m, i) {
+    const hd = m.header(i), g = DS.g;
+    if (hd.wild < 0 || hd.wild >= g.encCount) return Board.card('Wild Pokémon', '', h('div', { class: 'bd-empty' }, T('No wild Pokémon here.')));
+    const e = g.encounters(hd.wild), sp = g.species, secs = [];
+    const used = e.groups.filter(gr => gr.slots.some(s => s.species && s.species < sp.length));
+    for (const gr of used.slice(0, 3)) {
+      const by = new Map();
+      for (const s of gr.slots) {
+        if (!s.species || s.species >= sp.length) continue;
+        const lo = s.min || 0, hi = s.max || s.min || 0, o = by.get(s.species) || { pct: 0, lo: 999, hi: 0 };
+        o.pct += s.pct || 0; o.lo = Math.min(o.lo, lo || 999); o.hi = Math.max(o.hi, hi); by.set(s.species, o);
+      }
+      const rows = [...by].sort((a, b) => b[1].pct - a[1].pct).slice(0, 5).map(([s, o]) => {
+        const pic = typeof DSGfx !== 'undefined' && DSGfx.monIcon ? DSGfx.monIcon(g, s, 0) : null;
+        if (pic) pic.style.width = pic.style.height = '32px';
+        return h('div', { class: 'bd-wr' }, h('span', { class: 'bd-wic' }, pic || ''), h('bdi', { dir: 'auto', class: 'g mp-wn' }, txt(sp[s])),
+          h('small', { class: 'mp-wp' }, txt(o.pct ? o.pct + '%' : '')), h('small', { class: 'mp-wl' }, txt(o.hi ? T('Lv') + ' ' + (o.lo < o.hi ? o.lo + '–' + o.hi : o.hi) : '')));
+      });
+      secs.push(h('div', { class: 'bd-ws' }, h('div', { class: 'bd-wh' }, h('b', {}, T(gr.label)), by.size > 5 ? h('small', {}, txt(Tf('and {n} more', { n: by.size - 5 }))) : null), ...rows));
+    }
+    return Board.card('Wild Pokémon', txt(T('area') + ' #' + hd.wild), ...secs,
+      used.length > 3 ? h('div', { class: 'bd-say' }, txt(Tf('and {n} more kinds of encounter', { n: used.length - 3 }))) : null,
+      h('div', { class: 'bd-foot' }, h('small', { class: 'bd-cap' }, T('Change them in Wild Pokémon.')), h('button', { class: 'bd-link', type: 'button', onclick: () => DS.open('wild', hd.wild) }, T('Wild Pokémon'), ico(IC.go))));
+  }
+  // where the doors lead: one card a map (its picture, name, how many doors), a line from each door to it
+  function doorsOut(m, i) {
+    const hd = m.header(i); if (hd.events >= m.eventCount) return [];
+    const by = new Map();
+    for (const w of m.events(hd.events).warp) {
+      if (w.header === i || !m.header(w.header)) continue;
+      if (!by.has(w.header)) by.set(w.header, { i: w.header, doors: [], x: w.x, z: w.z });
+      const d = by.get(w.header); d.doors.push(w); if (w.x < d.x || (w.x === d.x && w.z < d.z)) { d.x = w.x; d.z = w.z; }
+    }
+    return [...by.values()].sort((a, b) => a.x - b.x || a.z - b.z);
+  }
+  function roomCard(m, t) {
+    const J = picture(m, t.i), box = h('span', { class: 'bx' });
+    if (J) {
+      const s = Math.min(166 / J.cv.width, 86 / J.cv.height), cv = h('canvas', { width: Math.max(1, Math.round(J.cv.width * s)), height: Math.max(1, Math.round(J.cv.height * s)) });
+      const paint = () => { if (!cv.isConnected && cv._drawn) { J.ons.delete(paint); return; } const c = cv.getContext('2d'); c.imageSmoothingQuality = 'high'; c.clearRect(0, 0, cv.width, cv.height); c.drawImage(J.cv, 0, 0, cv.width, cv.height); cv._drawn = true; };
+      J.ons.add(paint); paint(); box.append(cv);
+    }
+    const sub = [t.doors.length > 1 ? Tf('{n} doors', { n: t.doors.length }) : T('1 door')];
+    const hd = m.header(t.i); if (hd.events < m.eventCount) { const n = m.events(hd.events).obj.length; if (n) sub.push(n === 1 ? T('1 person') : Tf('{n} people', { n })); }
+    return h('button', { class: 'bd-card bd-room', type: 'button', onclick: () => goMap(t.i) }, box,
+      h('span', { class: 'bd-rt' }, h('bdi', { dir: 'auto', class: 'g' }, txt(m.placeName(t.i))), h('small', {}, txt(hd.id))), h('small', {}, txt(sub.join(' · '))));
+  }
+  function drawMapBoard(root) {
+    const m = M(), i = S.sel, hd = m.header(i);
+    if (S.mapOf !== i) { S.kindSel = null; S.mapOf = i; }
+    DSFrame.context([DataTable.lab('Find a map'), finder(m), h('span', { class: 'cnt' }, Tf('{n} maps', { n: m.count }))]);
+    const host = h('div', { class: 'bd-host mp-host mp-mapb' }); root.append(host);
+    const keep = S.MB && S.MB.i === i && S.MB.k === S.k ? S.MB.B.state() : null;
+    const B = Board.create(host, { pad: Board.pad });
+    S.MB = { i, k: S.k, B };
+    const J = picture(m, i);
+    if (!J) {
+      B.put(Board.card('Map', txt(hd.id), h('div', { class: 'bd-empty' }, T('This map has no chunk of its own in its matrix and no people or doors to show. Its header is in Map header.')),
+        h('div', { class: 'bd-foot' }, h('button', { class: 'bd-link', type: 'button', onclick: () => toBench(i, 'header') }, T('Map header'), ico(IC.go)))), 0, 0);
+    } else {
+      const nd = mapNode(m, i, J); B.put(nd, 0, 0);
+      const box = { x: 0, y: 0, w: nd.offsetWidth, h: nd.offsetHeight };
+      const cMap = boardMapCard(m, i), cPeople = boardPeopleCard(m, i), cWild = boardWildCard(m, i);
+      const tall = (els, gap) => els.reduce((a, el) => { B.world.append(el); return a + el.offsetHeight + gap; }, -gap);
+      const hs = tall([cMap], 18), he = tall([cPeople, cWild], 18);
+      const yS = B.column('start', [cMap], box, 18, Math.min(0, (box.h - hs) / 2));
+      const yE = B.column('end', [cPeople, cWild], box, 18, Math.min(0, (box.h - he) / 2));
+      B.link(cMap, nd); B.link(cPeople, nd); B.link(cWild, nd);
+      // the maps its doors lead to, under it in the order of their doors (west to east), a line from each door
+      const outs = doorsOut(m, i), MAX = 6, shown = outs.slice(0, MAX), rest = outs.slice(MAX);
+      const cards = shown.map(t => roomCard(m, t));
+      let moreCard = null;
+      if (rest.length) {
+        moreCard = h('button', { class: 'bd-card bd-room more', type: 'button' }, h('b', {}, txt(Tf('and {n} more', { n: rest.length }))), h('small', {}, T('other maps its doors lead to')));
+        moreCard.onclick = () => Board.menu(moreCard, rest.map(t => ({ label: m.placeName(t.i), game: true, end: m.header(t.i).id, go: () => goMap(t.i) })));
+      }
+      const row = [...cards, moreCard].filter(Boolean);
+      if (row.length) {
+        row.forEach(el => B.world.append(el));
+        const wide = row.reduce((a, el) => a + el.offsetWidth + 16, -16) > box.w + 100;
+        B.row('below', B.rtl ? row.slice().reverse() : row, wide ? Object.assign({}, box, { h: Math.max(box.h, yS - 18, yE - 18) }) : box, 16);
+        const pic = nd._pic, sc = nd._sc, s = Math.max(10, 16 * sc);
+        shown.forEach((t, j) => t.doors.forEach(d => {
+          const [px, py] = picAt(m, J, d.x, d.z);
+          const mk = h('button', { class: 'bd-door', type: 'button', title: Tf('Door to {map}', { map: label(m, t.i) }), onclick: () => goMap(t.i) });
+          mk.style.width = mk.style.height = s + 'px';
+          B.put(mk, nd.offsetLeft + pic.offsetLeft + px * sc + (16 * sc - s) / 2, nd.offsetTop + pic.offsetTop + py * sc + (16 * sc - s) / 2);
+          B.link(mk, cards[j], 'relation');
+        }));
+      }
+    }
+    B.view.append(Board.ladder([
+      { name: 'Game', go: () => DS.show('home') },
+      { name: 'Region', title: T('Every map of the region'), go: () => { S.level = 'region'; if (hd.matrix === 0 && m.cells(i).length) S.center = i; DS.show('maps'); } },
+      { name: 'Map', on: true },
+      { name: 'Editor', title: T('Paint and place on this map'), go: () => openBench(i) }], B));
+    if (keep) B.setState(keep); else B.fit(null);
+    B.drawLinks();
   }
 
   // ---------- the place ----------
@@ -877,7 +1143,8 @@ const DSMapsUI = (() => {
     let m;
     try { m = M(); } catch (e) { root.append(h('div', { class: 'panel err' }, T(e.message))); return; }
     if (DS.sel.maps != null && S.sel == null) S.sel = DS.sel.maps;
-    drawRegion(root);
+    if (S.level === 'map' && S.sel != null && m.header(S.sel)) drawMapBoard(root);
+    else { S.level = 'region'; drawRegion(root); }
   }
   return { screen, openBench, pickMap, close: () => { if (W) { Workbench.close(true); leftBench(); } }, get open() { return benchOn(); } };
 })();

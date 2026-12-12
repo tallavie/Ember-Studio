@@ -167,6 +167,25 @@ for (const f of process.argv.slice(2)) {
       let threw = false; try { g.change('hidden', () => I.setHidden(M, firstHid.bg, { item: 18, qty: 2 })); } catch (x) { threw = true; }
       check(threw && !img.overrides.size, 'HeartGold / SoulSilver hidden items are read-only');
     }
+    // the fullest events file takes new item balls until the game's limit (2048 bytes, the buffer the game reads it
+    // into): then it refuses, and the refused step leaves nothing behind (its new script neither)
+    {
+      const A = M.arcOf('events'); let big = 0; A.forEach((d, f) => { if (d.length > A[big].length) big = f; });
+      const fill = (what, add) => {
+        let threw = null, fitted = 0, clean = true;
+        for (let n = 0; n < 60 && !threw; n++) {
+          const before = new Map(img.overrides);
+          try { g.change('fill', () => add(n)); fitted++; }
+          catch (e) { threw = e; clean = before.size === img.overrides.size && [...before].every(([k, v]) => img.overrides.get(k) === v); }
+        }
+        g.goTo(0);
+        return { threw, fitted, clean: clean && !img.overrides.size };
+      };
+      const p = fill('people', n => { const E = JSON.parse(JSON.stringify(M.events(big))); E.obj.push(Object.assign({}, E.obj[0], { id: 100 + n, flag: 0, script: 0xFFFF })); M.setEvents(big, E); });
+      check(p.threw && /cannot load/.test(p.threw.message) && p.clean, 'the fullest map (' + A[big].length + ' bytes) refuses a person after ' + p.fitted + ' more, and keeps nothing of the refused one');
+      const free = I.freeFlags(M).length, b = fill('balls', n => I.addBall(M, hs[home].events, { id: 100 + n, x: n, z: 0 }, { item: 17, qty: 1 }));
+      check(b.threw && /free flag/.test(b.threw.message) && b.fitted === free && b.clean, 'new balls stop when the ' + free + ' free flags are used, leaving nothing behind');
+    }
     // the trainers on the maps (People & doors' Trainer row and + Trainer): every one is a trainer of the game
     {
       const T = I.users(M).trainers; let people = 0; for (const l of T.values()) people += l.length;

@@ -1105,21 +1105,22 @@ const DSMapsUI = (() => {
   // which trainer a trainer person battles (script 3000 + id - 1, 5000 + id - 1 for a double battle's second), as 0.7's
   // Trainer row; the game remembers a beaten trainer by its number, so the same trainer on two maps is beaten on both
   // A trainer the game can show on a map has the texts its battle reads (pokeplatinum / pokeheartgold trainer_data.c):
-  // 0, 1, 2 (before, during, after) for one trainer; 3, 4 and 7, 8 for a double battle, which is two people: script
+  // 0, 1, 2 (before, during, after) for one trainer; 3 to 6 and 7 to 10 for a double battle, which is two people: script
   // 3000 + id - 1 and its partner 5000 + id - 1 on the same map (without the partner the game crashes when it spots
   // the player). Every trainer the game itself stands on a map passes; the others are rematches, story battles, unused.
   const isDouble = (m, t) => { try { return !!m.g.trainer(t).double; } catch (x) { return false; } };
   function trainerOK(m, t) {
     if (typeof DSTrainers === 'undefined' || !DSTrainers.lines) return DSMapItems.users(m).trainers.has(t);
-    try { const ks = new Set(DSTrainers.lines(m.g, t).map(x => x.kind)); return (isDouble(m, t) ? [3, 4, 7, 8] : [0, 1, 2]).every(k => ks.has(k)); } catch (x) { return false; }
+    try { const ks = new Set(DSTrainers.lines(m.g, t).map(x => x.kind)); return (isDouble(m, t) ? [3, 4, 5, 6, 7, 8, 9, 10] : [0, 1, 2]).every(k => ks.has(k)); } catch (x) { return false; }
   }
-  // the menu of trainers: only those that can stand on a map; dbl true / false keeps to double / single battles
+  // the menu of trainers: only those that can stand on a map; dbl true / false keeps to double / single battles. Those
+  // on no map yet are marked: mostly trainers the game never uses (no other person shares their number)
   function trainerItems(m, cur, go, dbl) {
-    const n = m.g.trainerCount || 0, out = [];
+    const n = m.g.trainerCount || 0, out = [], on = DSMapItems.users(m).trainers;
     for (let t = 1; t < n; t++) {
       if (t !== cur && (!trainerOK(m, t) || (dbl != null && isDouble(m, t) !== dbl))) continue;
       const nm = trName(m, t) || '#' + t;
-      out.push({ label: nm + (isDouble(m, t) ? ' · ' + T('double battle') : ''), game: true, end: '#' + t, find: nm + ' ' + t, on: t === cur, go: () => go(t) });
+      out.push({ label: nm + (isDouble(m, t) ? ' · ' + T('double battle') : '') + (on.has(t) ? '' : ' · ' + T('on no map')), game: true, end: '#' + t, find: nm + ' ' + t, on: t === cur, go: () => go(t) });
     }
     return out;
   }
@@ -1163,6 +1164,16 @@ const DSMapsUI = (() => {
       out.push(!e.flag ? h('div', { class: 'wb-hint warn' }, ico(IC.warn), txt(' '), T('It has no picked-up flag: it comes back every time the map is entered.'))
         : mates.length ? h('div', { class: 'wb-hint warn' }, ico(IC.warn), txt(' '), Tf('Remembers it was picked up with flag {f}, which {n} other people use too ({maps}): picking one up hides the others.', { f: e.flag, n: mates.length, maps: mapsOf(mates) }))
         : h('div', { class: 'wb-hint' }, Tf('Remembers it was picked up with flag {f} (only this ball uses it).', { f: e.flag })));
+      // a flag of its own (from the flags the game leaves unused), or a script of its own (one more at the end of the
+      // item scripts' file, giving what it gives now), each one History step
+      const own = (words, fn) => { DS.step(label(m, S.sel) + ': ' + what + ': ' + words, fn); benchUpdate(); };
+      if (!e.flag || mates.length) out.push(h('button', { class: 'fr-btn', type: 'button', 'data-act': 'own-flag', onclick: () => {
+        const f = MI.freeFlags(m)[0]; if (f == null) return no('No free flag is left for a new item ball.');
+        own(Tf('flag {a} → {b}', { a: e.flag, b: f }), () => { const E = clone(m.events(hd.events)); E.obj[i].flag = f; m.setEvents(hd.events, E); });
+      } }, T('Give it its own flag')));
+      if (others.length) out.push(h('button', { class: 'fr-btn', type: 'button', 'data-act': 'own-script', onclick: () =>
+        own(T('a script of its own'), () => { const n = MI.addBallScript(m, it.item, it.qty), E = clone(m.events(hd.events)); E.obj[i].script = MI.BALL + n; m.setEvents(hd.events, E); })
+      }, T('Give it its own script')));
     } else out.push(h('div', { class: 'wb-hint' }, Tf('Number {n} of the game\'s hidden items: the game remembers it was found by that number.', { n: it.n })));
     if (others.length) out.push(h('div', { class: 'wb-hint warn' }, ico(IC.warn), txt(' '), Tf('{maps} give the same, from the same script: a change here is a change there.', { maps: mapsOf(others) })));
     if (ro) out.push(h('div', { class: 'wb-hint warn' }, ico(IC.warn), txt(' '), T('HeartGold and SoulSilver keep their game code packed, and the hidden items are in it: here they can only be read.')));

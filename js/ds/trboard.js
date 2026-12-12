@@ -220,8 +220,15 @@ const DSTrBoard = (() => {
       h('small', { title: T(l.help) }, T(l.label)),
       Board.textEdit('say' + l.i, l.text, { lines: 3, cls: 'ds-tl-t', show, title: T('Click to change. A new line: Enter; keep it: Ctrl+Enter or click outside.'),
         set: v => edit(T('What they say') + ' (' + T(l.label) + ')', () => X.setLine(g, l.i, v)) })));
+    // the lines a person on a map would need and this trainer has not (any trainer: one on no map yet included, so
+    // ds-map's + Trainer, which offers only trainers with their lines, can then place them)
+    const dbl = g.trainer(id).double, want = id < X.offsets(g).length ? X.linesFor(g, id, dbl) : [];
+    const add = want.length ? h('div', { class: 'bd-kv ds-tl-add' },
+      h('span', {}, txt(Tf(dbl ? 'On a map, a double battle shows lines 3 to 10: {n} missing' : 'On a map, a trainer shows lines 0 to 2: {n} missing', { n: want.length }))),
+      h('button', { class: 'bd-txt g', type: 'button', 'data-addlines': 'say', title: T('Each new line starts as what they say now; change it here'),
+        onclick: () => edit(Tf('What they say: {n} lines added', { n: want.length }), () => X.addLines(g, id, want)) }, Frame.icon('plus'), T('Add them'))) : '';
     return Board.card('What they say', L.length ? (L.length === 1 ? T('1 line') : Tf('{n} lines', { n: L.length })) : '',
-      L.length ? h('div', { class: 'ds-tls' }, ...rows) : h('div', { class: 'bd-say' }, T('No lines: this trainer says nothing in battle.')));
+      L.length ? h('div', { class: 'ds-tls' }, ...rows) : h('div', { class: 'bd-say' }, T('No lines: this trainer says nothing in battle.')), add);
   }
 
   // ---------- Where they battle: the maps (links to ds-map's bench when it is there), the person on the map ----------

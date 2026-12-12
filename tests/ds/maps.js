@@ -1,0 +1,120 @@
+// node tests/ds/maps.js <rom.nds>... : the maps of the game are read and written back the same.
+// 1) the header table is found (one record a map) and every header, matrix, chunk and events file written back from what
+//    was read is byte for byte the same; 2) an edit of permissions, events or a header changes only its own bytes in the
+//    built game, Undo takes it back, and the permissions written at build time equal a rebuilt land NARC.
+'use strict';
+const fs = require('fs'), path = require('path');
+const root = path.join(__dirname, '..', '..', 'js', 'ds');
+const NDS = require(path.join(root, 'nds.js')), DSText = require(path.join(root, 'text.js'));
+global.NDS = NDS; global.DSText = DSText;
+const DSGame = require(path.join(root, 'game.js'));
+const DSMaps = require(path.join(root, 'mapdata.js'));
+
+let fails = 0;
+const check = (ok, what) => { if (!ok) { fails++; console.log('  FAIL ' + what); } return ok; };
+const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+// the byte ranges where two images differ: [[start, end)...]
+function diff(a, b) {
+  if (a.length !== b.length) return [[-1, -1]];
+  const out = []; let s = -1;
+  for (let i = 0; i < a.length; i++) { if (a[i] !== b[i]) { if (s < 0) s = i; } else if (s >= 0) { out.push([s, i]); s = -1; } }
+  if (s >= 0) out.push([s, a.length]);
+  return out;
+}
+const inFile = (img, id, ranges) => { const [s, e] = img.fat[id]; return ranges.every(([a, b]) => a >= s && b <= e); };
+
+for (const f of process.argv.slice(2)) {
+  const t0 = Date.now();
+  const img = new NDS.Image(fs.readFileSync(f), path.basename(f));
+  const g = DSGame.detect(img), M = DSMaps.of(g), kind = M.kind;
+  console.log(`== ${g.name} (${img.code}): ${M.count} maps, code ${M.code.packed ? 'packed (BLZ, ' + M.code.u8.length + ' bytes unpacked)' : 'not packed'}, headers at arm9+0x${M.tableOff.toString(16)}`);
+
+  // ---------- the headers ----------
+  const hs = M.headers();
+  check(hs.length === img.file(DSMaps.FILES[kind].mapname).length / 16, 'one header a map');
+  let bad = 0;
+  for (const h of hs) if (!same(DSMaps.encodeHeader(kind, h), M.table().subarray(h.i * 24, h.i * 24 + 24))) bad++;
+  check(bad === 0, 'headers written back differ: ' + bad);
+  if (kind === 'pt') {
+    const t = hs[411];
+    check(t.id === 'T01' && M.placeName(411) === 'Twinleaf Town' && t.matrix === 0 && t.events === 390, 'Twinleaf: ' + JSON.stringify(t));
+    // the same table game.js finds for the wild areas
+    const areas = g.areaNames(), tw = areas && areas.get(t.wild);
+    check(!!tw && tw.includes('Twinleaf Town'), 'Twinleaf\'s wild area');
+  } else {
+    const nb = hs.find(h => h.id === 'T20');
+    check(!!nb && M.placeName(nb.i) === 'New Bark Town' && nb.matrix === 0, 'New Bark Town: ' + JSON.stringify(nb));
+    check(hs.some(h => h.weather === 1 && /Route 33/.test(M.placeName(h.i))), 'Route 33 rains');
+  }
+
+  // ---------- every matrix, chunk and events file written back the same ----------
+  const mx = M.arcOf('matrix'); bad = 0;
+  for (let i = 0; i < mx.length; i++) if (!same(DSMaps.encodeMatrix(DSMaps.parseMatrix(mx[i])), mx[i])) bad++;
+  check(bad === 0, 'matrices written back differ: ' + bad + ' of ' + mx.length);
+  const ld = M.arcOf('land'); bad = 0; let props = 0;
+  for (let i = 0; i < ld.length; i++) { const L = DSMaps.parseLand(kind, ld[i]); props += L.props.length; if (!same(DSMaps.encodeLand(kind, L), ld[i])) bad++; }
+  check(bad === 0, 'chunks written back differ: ' + bad + ' of ' + ld.length);
+  const ev = M.arcOf('events'); bad = 0; let nev = 0;
+  for (let i = 0; i < ev.length; i++) { const E = DSMaps.parseEvents(ev[i]); nev += DSMaps.KINDS.reduce((a, k) => a + E[k].length, 0); if (!same(DSMaps.encodeEvents(E), ev[i])) bad++; }
+  check(bad === 0, 'events files written back differ: ' + bad + ' of ' + ev.length);
+  console.log(`  ${mx.length} matrices, ${ld.length} chunks (${props} buildings), ${ev.length} events files (${nev} events): written back byte for byte`);
+
+  // every map's cells and events are inside its matrix
+  bad = 0; let noCells = 0;
+  for (const h of hs) { if (h.matrix >= M.matrixCount || h.events >= M.eventCount) { bad++; continue; } if (!M.cells(h.i).length) noCells++; }
+  check(bad === 0, 'headers pointing outside their files: ' + bad);
+
+  // ---------- an edit of permissions ----------
+  const home = kind === 'pt' ? 411 : hs.find(h => h.id === 'T20').i;
+  const cell = M.cells(home)[0], l = M.matrix(hs[home].matrix).land[cell];
+  const p0 = M.perm(l).slice(), p1 = p0.slice();
+  const at = (5 * 32 + 7) * 2;                        // tile (7, 5) of the chunk: blocked, and tall grass
+  p1[at] = 2; p1[at + 1] ^= 0x80;
+  g.change('perm', () => M.setPerms(new Map([[l, p1]])));
+  check(g.undo.length === 1 && same(M.perm(l), p1), 'the permission edit is a History step');
+  const out1 = img.build().u8;
+  const d1 = diff(out1, img.u8);
+  check(d1.length === 1 && d1[0][1] - d1[0][0] <= 2 && inFile(img, img.id(DSMaps.FILES[kind].land), d1), 'a permission edit changes 2 bytes of land data: ' + JSON.stringify(d1.slice(0, 4)));
+  // the same as rebuilding the land NARC with the edited chunk
+  {
+    const id = img.id(DSMaps.FILES[kind].land), n = NDS.NARC.parse(img.file(id)), files = n.files.slice(), c = files[l].slice();
+    c.set(p1, DSMaps.permAt(kind, c)); files[l] = c;
+    const img2 = new NDS.Image(img.u8, 'ref'); img2.set(id, NDS.NARC.build(files, { fnt: n.fnt, pad: n.pad, flags: n.flags }));
+    check(same(img2.build().u8, out1), 'permissions written at build time = a rebuilt land NARC');
+  }
+  g.back();
+  check(same(M.perm(l), p0) && !img.overrides.has(DSMaps.PERM), 'Undo takes the permissions back');
+  check(diff(img.build().u8, img.u8).length === 0, 'after Undo the game builds as it came');
+  g.forward();
+  check(same(M.perm(l), p1), 'Redo puts them back');
+  g.goTo(0);
+
+  // ---------- an edit of events: one person moved ----------
+  const e = hs[home].events, E = JSON.parse(JSON.stringify(M.events(e)));
+  check(E.obj.length > 0, 'the home town has people');
+  E.obj[0].x += 1; E.obj[0].z -= 1;
+  g.change('move', () => M.setEvents(e, E));
+  check(M.events(e).obj[0].x === E.obj[0].x && M.events(e).obj[0].z === E.obj[0].z, 'the person moved');
+  const d2 = diff(img.build().u8, img.u8);
+  check(d2.length >= 1 && inFile(img, img.id(DSMaps.FILES[kind].events), d2) && d2.reduce((a, [s, t]) => a + t - s, 0) <= 4, 'moving a person changes only its x and z: ' + JSON.stringify(d2.slice(0, 4)));
+  g.goTo(0);
+  check(!img.overrides.size, 'back to the game as it came');
+
+  // ---------- an edit of a header ----------
+  if (M.writable) {
+    const w0 = hs[home].weather;
+    g.change('weather', () => M.setHeader(home, 'weather', 2));
+    check(M.header(home).weather === 2, 'the weather changed');
+    const d3 = diff(img.build().u8, img.u8), want = img.arm9.off + M.tableOff + home * 24 + 20;
+    check(d3.length === 1 && d3[0][0] === want && d3[0][1] === want + 1, 'a header edit changes one byte of the game code: ' + JSON.stringify(d3));
+    g.back();
+    check(M.header(home).weather === w0 && diff(img.build().u8, img.u8).length === 0, 'Undo takes the header back');
+    g.goTo(0);
+  } else {
+    let threw = false; try { g.change('weather', () => M.setHeader(home, 'weather', 2)); } catch (x) { threw = true; }
+    check(threw && !img.overrides.size, 'HeartGold / SoulSilver headers are read-only');
+  }
+  console.log(`  edits: permissions, events and headers change only their own bytes; Undo and Redo work (${noCells} maps have no cell of their own) · ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+}
+console.log(fails ? fails + ' FAILED' : 'all good');
+process.exit(fails ? 1 : 0);

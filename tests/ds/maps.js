@@ -167,6 +167,28 @@ for (const f of process.argv.slice(2)) {
       let threw = false; try { g.change('hidden', () => I.setHidden(M, firstHid.bg, { item: 18, qty: 2 })); } catch (x) { threw = true; }
       check(threw && !img.overrides.size, 'HeartGold / SoulSilver hidden items are read-only');
     }
+    // a new item ball: a script of its own at the end of the item scripts' file and a free flag; every old ball still
+    // gives what it gave; the built game reads the same; Undo takes all of it back
+    {
+      const before = []; for (let f = 0; f < M.eventCount; f++) for (const o of M.events(f).obj) { const b = I.ball(M, o); if (b) before.push(b.item * 100 + b.qty); }
+      const free = I.freeFlags(M), ef = hs[home].events, n0 = M.events(ef).obj.length;
+      check(free.length > 0 && free.every(f => I.FREE[kind].includes(f)), 'free flags for a new ball: ' + free.length);
+      let k = -1;
+      g.change('new ball', () => { k = I.addBall(M, ef, { id: 200, x: 5, z: 5 }, { item: 50, qty: 2 }); });
+      const nb = M.events(ef).obj[k], b = I.ball(M, nb);
+      check(k === n0 && b && b.item === 50 && b.qty === 2 && nb.flag === free[0] && nb.gfx === 87, 'the new ball gives 2 Rare Candy with flag ' + nb.flag + ' (script ' + nb.script + ')');
+      const after = []; for (let f = 0; f < M.eventCount; f++) for (const o of M.events(f).obj) { const x = I.ball(M, o); if (x && o !== nb) after.push(x.item * 100 + x.qty); }
+      check(after.length === before.length && after.every((v, j) => v === before[j]), 'every old ball still gives what it gave');
+      check(!I.freeFlags(M).includes(nb.flag), 'its flag is no longer offered');
+      const out = img.build().u8, img2 = new NDS.Image(out, 'built.nds'), g2 = DSGame.detect(img2), M2 = DSMaps.of(g2), b2 = I.ball(M2, M2.events(ef).obj[k]);
+      check(b2 && b2.item === 50 && b2.qty === 2, 'the built game has the new ball and its script');
+      const EVF = img.id(DSMaps.FILES[kind].events); let other = 0;
+      for (let id = 0; id < img.fat.length; id++) if (id !== SC && id !== EVF && !same(img2.file(id), img.file(id))) other++;
+      check(other === 0 && same(img2.arm9Code(), img.arm9Code()), 'only the scripts and events files change: ' + other + ' other files differ');
+      g.back();
+      check(!img.overrides.size && diff(img.build().u8, img.u8).length === 0, 'Undo takes the new ball back');
+      g.goTo(0);
+    }
     console.log(`  items: ${balls} item balls (file ${I.ballFile(M)}), ${hid} hidden items (table at arm9+0x${T9.at.toString(16)}, ${T9.count} entries); sprite named a ball without an item script ${nameNoData}, item script on another sprite ${dataNoName}`);
   }
   console.log(`  edits: permissions, events and headers change only their own bytes; Undo and Redo work (${noCells} maps have no cell of their own) · ${((Date.now() - t0) / 1000).toFixed(1)} s`);

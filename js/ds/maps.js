@@ -903,6 +903,19 @@ const DSMapsUI = (() => {
     benchUpdate();
     return true;
   }
+  // a new item ball (as 0.7's + Item ball): a script and a flag of its own (js/ds/mapitems.js), a Potion to start with;
+  // never a copy of another ball, which would share its script and flag
+  function addBall() {
+    const m = M(), hd = m.header(S.sel); if (hd.events >= m.eventCount) return no('This map has no events file.');
+    const E = m.events(hd.events), [x, z] = newTile(clone(E)), id = E.obj.reduce((a, o) => Math.max(a, o.id), -1) + 1;
+    if (E.obj.length >= 56 || id >= 0xF0) return no('The game cannot show more people on one map.');
+    if (!DSMapItems.freeFlags(m).length) return no('No free flag is left for a new item ball.');
+    const o = { id, x, z }, y = groundAt(m, x, z); if (y === y) o.y = Math.round(y * 4096);
+    let k = -1;
+    if (DS.step(label(m, S.sel) + ': ' + T('new item ball'), () => { k = DSMapItems.addBall(m, hd.events, o, { item: 17, qty: 1 }); }) && k >= 0) { S.ev = { k: 'obj', i: k }; S.kindF = null; }
+    benchUpdate();
+    return true;
+  }
   // a door other doors lead to is not taken away (they would lead nowhere); doors past it are renumbered in the same step
   function doorsInto(m, i, n) { const hd = m.header(i); return m.incoming(hd.events, n).filter(r => r.anchor === n && !(r.file === hd.events && r.index === n)); }
   function deleteEv() {
@@ -991,7 +1004,7 @@ const DSMapsUI = (() => {
       users.length ? h('div', { class: 'wb-hint warn' }, ico(IC.warn), txt(' '), Tf('These are also the people and doors of {maps}: a change here is a change there.', { maps: users.map(i => label(m, i)).join(', ') })) : null,
       E.obj.length + E.warp.length + E.bg.length + E.trig.length ? list : h('div', { class: 'wb-hint' }, T('Nobody and nothing here.')),
       h('div', { class: 'wb-hint' }, T('Click one to see what it is, drag it to move it. A new one copies the chosen one (or the first of its kind) and stands next to it. A save made on this map keeps its people as they were: changes show after leaving the map and coming back.')),
-      h('div', { class: 'mp-adds' }, ...[['obj', 'Person'], ['bg', 'Sign'], ['warp', 'Door'], ['trig', 'Trigger']].map(([k, l]) => h('button', { class: 'fr-btn', type: 'button', 'data-act': 'add-' + k, onclick: () => addEv(k) }, '+ ', T(l)))));
+      h('div', { class: 'mp-adds' }, ...[['obj', 'Person'], ['ball', 'Item ball'], ['bg', 'Sign'], ['warp', 'Door'], ['trig', 'Trigger']].map(([k, l]) => h('button', { class: 'fr-btn', type: 'button', 'data-act': 'add-' + k, onclick: () => k === 'ball' ? addBall() : addEv(k) }, '+ ', T(l)))));
   }
   function centreOn(gx, gz) {
     const v = view(), A = W.A, bw = W.box.clientWidth, bh = W.box.clientHeight, x = v.x + (gx - A.x0 * 32 + .5) * v.z, y = v.y + (gz - A.y0 * 32 + .5) * v.z;

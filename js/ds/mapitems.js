@@ -101,6 +101,51 @@ const DSMapItems = (() => {
     return true;
   }
 
+  // ---------- a new item ball: a script of its own and a flag of its own ----------
+  // Flags the decompilations leave unused, right before the trainers' flags (0x550): Platinum FLAG_UNUSED_0x053C..0x054F
+  // and 0x40F, 0x4E4, 0x4F5 (inside the balls' range); HGSS 0x51F..0x54F (unnamed). Hidden items (Pt 730 + id, HGSS
+  // 800 + id), trainers, daily and map flags are never taken. Of those, only a flag no person's "hidden by flag" and no
+  // script of the game mentions (any u16 equal to it, so a false match only leaves one out) is offered.
+  const FREE = { pt: [...Array(20).keys()].map(k => 0x53C + k).concat([0x40F, 0x4E4, 0x4F5]), hgss: [...Array(49).keys()].map(k => 0x51F + k) };
+  function freeFlags(M) {
+    const used = users(M).flags, S = M.arcOf('scripts'), want = new Set(FREE[M.kind].filter(f => !used.has(f)));
+    for (const d of S) for (let o = 0; o + 2 <= d.length && want.size; o++) { const v = d[o] | d[o + 1] << 8; if (want.has(v)) want.delete(v); }
+    return FREE[M.kind].filter(f => want.has(f));
+  }
+  // one more script at the end of the item scripts' file: SetVar 0x8008 item, SetVar 0x8009 count, Jump to the shared
+  // ending (the one the other scripts jump to), End. The table grows by one entry, so every offset in it grows by 4;
+  // the scripts reach the ending by relative jumps, which do not change. → its n (the ball's script is 7000 + n)
+  function addBallScript(M, item, qty) {
+    const f = ballFile(M); if (f < 0) throw new Error('The item scripts were not found');
+    const d = M.arcOf('scripts')[f], at = starts(d), N = at.length, op = SETVAR[M.kind];
+    if (BALL + N >= HIDDEN) throw new Error('The game has no room for another item ball script');
+    const first = at.find(o => gives(d, o, op)), j = first + 12;               // the first item script's Jump
+    if (first == null || u16(d, j) !== 0x16) throw new Error('The item scripts do not look as expected');
+    const end = j + 6 + ((d[j + 2] | d[j + 3] << 8 | d[j + 4] << 16 | d[j + 5] << 24) | 0) + 4;   // the ending, after the shift
+    const out = new Uint8Array(d.length + 4 + 20), w32 = (o, v) => { out[o] = v & 0xFF; out[o + 1] = (v >> 8) & 0xFF; out[o + 2] = (v >> 16) & 0xFF; out[o + 3] = (v >>> 24) & 0xFF; };
+    for (let k = 0; k < N; k++) w32(k * 4, at[k] + 4 - (k * 4 + 4));
+    out.set(d.subarray(N * 4), N * 4 + 4);                                     // 0xFD13 and every script, 4 further on
+    const o = d.length + 4;
+    w32(N * 4, o - (N * 4 + 4));
+    w16(out, o, op); w16(out, o + 2, 0x8008); w16(out, o + 4, item);
+    w16(out, o + 6, op); w16(out, o + 8, 0x8009); w16(out, o + 10, qty);
+    w16(out, o + 12, 0x16); w32(o + 14, end - (o + 18)); w16(out, o + 18, 0x02);
+    M.setScriptFile(f, out);
+    return N;
+  }
+  // a new item ball on events file ef: { x, z, y, id } where it stands, v { item, qty }. Call inside a History step
+  // (everything is undone at once). → its index among the file's people
+  function addBall(M, ef, o, v) {
+    if (!(v.item > 0 && v.item < 0x10000) || !(v.qty >= 1 && v.qty <= 99)) throw new Error('An item ball gives 1 to 99 of an item');
+    const flag = freeFlags(M)[0];
+    if (flag == null) throw new Error('No free flag is left for a new item ball');
+    const n = addBallScript(M, v.item, v.qty);
+    const E = JSON.parse(JSON.stringify(M.events(ef)));
+    E.obj.push(Object.assign({ gfx: 87, move: 0, trainer: 0, dir: 0, p0: 0, p1: 0, p2: 0, rx: 0, rz: 0, y: 0 }, o, { flag, script: BALL + n }));
+    M.setEvents(ef, E);
+    return E.obj.length - 1;
+  }
+
   // ---------- who else uses the same script or flag (across every events file, as they are now) ----------
   // → { balls: Map(script → [{ file, i }]), hidden: Map(script → [{ file, i }]), flags: Map(flag → [{ file, i }]) }
   const usage = new WeakMap();
@@ -118,7 +163,7 @@ const DSMapItems = (() => {
     return u;
   }
 
-  return { BALL, HIDDEN, starts, ballFile, ball, setBall, hiddenTable, hidden, hiddenWritable, setHidden, users };
+  return { BALL, HIDDEN, FREE, starts, ballFile, ball, setBall, hiddenTable, hidden, hiddenWritable, setHidden, users, freeFlags, addBallScript, addBall };
 })();
 
 if (typeof module !== 'undefined') module.exports = DSMapItems;

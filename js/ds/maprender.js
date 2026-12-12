@@ -45,7 +45,7 @@ const DSMapRender = (() => {
     for (let t = 0; t < me.n; t++) {
       const m = mats[me.mat[t]]; if (!m) continue;
       const pa = m.alpha; if (pa === 0) continue;                  // alpha 0: a wireframe, not drawn
-      const tex = m.texture, see = pa < 31 || (tex && tex.alpha === 'blend');
+      const tex = m.texture, see = pa < 31 || !!(tex && tex.alpha === 'blend');
       if ((pass === 1) !== see) continue;
       const i0 = t * 3, i1 = i0 + 1, i2 = i0 + 2;
       const xa = (P[i0 * 3] + dx - X0) * ppu, ya = (P[i0 * 3 + 2] + dz - Z0 - k * (P[i0 * 3 + 1] + dy)) * ppu;
@@ -65,8 +65,10 @@ const DSMapRender = (() => {
       const da = P[i0 * 3 + 1] + dy + k * (P[i0 * 3 + 2] + dz), db = P[ib * 3 + 1] + dy + k * (P[ib * 3 + 2] + dz), dc = P[ic * 3 + 1] + dy + k * (P[ic * 3 + 2] + dz);
       const sa = UV[i0 * 2], sb = UV[ib * 2], sc = UV[ic * 2], ta = UV[i0 * 2 + 1], tb = UV[ib * 2 + 1], tc = UV[ic * 2 + 1];
       const ra = C[i0 * 3], rb = C[ib * 3], rc = C[ic * 3], ga = C[i0 * 3 + 1], gb = C[ib * 3 + 1], gc = C[ic * 3 + 1], ba = C[i0 * 3 + 2], bb = C[ib * 3 + 2], bc = C[ic * 3 + 2];
-      // edge functions (positive inside), stepped per pixel
-      const e0x = -(yc - yb), e0y = xc - xb, e1x = -(ya - yc), e1y = xa - xc, e2x = -(yb - ya), e2y = xb - xa;
+      // edge functions (positive inside), stepped per pixel. A pixel exactly on an edge belongs to the triangle only if
+      // that edge is a top or a left one, so two triangles sharing it do not both draw it (twice blended would show)
+      const e0x = -(yc - yb), e1x = -(ya - yc), e2x = -(yb - ya);
+      const tl0 = yc - yb < 0 || (yc === yb && xc > xb), tl1 = ya - yc < 0 || (ya === yc && xa > xc), tl2 = yb - ya < 0 || (yb === ya && xb > xa);
       const inv = 1 / area, palpha = pa / 31;
       const tw = tex ? tex.w : 1, th = tex ? tex.h : 1, tp = tex ? tex.px : null;
       const rs = m.rs, rt = m.rt, fs = m.fs, ft = m.ft, cut = tex && tex.alpha !== 'none';
@@ -77,7 +79,7 @@ const DSMapRender = (() => {
         let w2 = (xb - xa) * (py - ya) - (yb - ya) * (x0 + 0.5 - xa);
         let o = y * W + x0;
         for (let x = x0; x <= x1; x++, o++, w0 += e0x, w1 += e1x, w2 += e2x) {
-          if (w0 < 0 || w1 < 0 || w2 < 0) continue;
+          if (w0 < 0 || w1 < 0 || w2 < 0 || (w0 === 0 && !tl0) || (w1 === 0 && !tl1) || (w2 === 0 && !tl2)) continue;
           const l0 = w0 * inv, l1 = w1 * inv, l2 = 1 - l0 - l1;
           const d = l0 * da + l1 * db + l2 * dc;
           if (d < zb[o] - 0.02) continue;

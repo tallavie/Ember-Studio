@@ -200,7 +200,7 @@ const Nitro = (() => {
   function mesh(M, light) {
     const pos = [], uv = [], col = [], mats = [];
     const stack = new Array(32).fill(null).map(I);
-    let cur = I(), mat = 0;
+    let cur = I(), mat = 0, odd = 0;
     const draw = sh => {
       const m = M.mats[mat] || null, dl = sh.dl, on = m ? m.polyAttr & 15 : 0;
       let vm = cur, mstack = [], mode = 1;
@@ -221,7 +221,7 @@ const Nitro = (() => {
       while (p + 4 <= dl.length) {
         const ops = [dl[p], dl[p + 1], dl[p + 2], dl[p + 3]]; p += 4;
         for (const op of ops) {
-          const n = GX_ARGS[op]; if (n < 0) return;               // not a command: the list ends here
+          const n = GX_ARGS[op]; if (n < 0) { odd++; return; }   // not a command: the list ends here (counted: the tests want none)
           const arg = i => u32(dl, p + i * 4);
           switch (op) {
             case 0x10: mode = arg(0) & 3; break;
@@ -281,10 +281,10 @@ const Nitro = (() => {
         case 0x0B: cur = mul(scaleM(M.scale, M.scale, M.scale), cur); p += 1; break;
         case 0x2B: cur = mul(scaleM(1 / M.scale, 1 / M.scale, 1 / M.scale), cur); p += 1; break;
         case 0x0C: case 0x0D: p += 3; break;
-        default: p = a.length;                                  // a command not known: stop rather than misread
+        default: odd++; p = a.length;                           // a command not known: stop rather than misread
       }
     }
-    return { pos: new Float32Array(pos), uv: new Float32Array(uv), col: new Float32Array(col), mat: new Uint16Array(mats), n: mats.length };
+    return { pos: new Float32Array(pos), uv: new Float32Array(uv), col: new Float32Array(col), mat: new Uint16Array(mats), n: mats.length, odd };
   }
 
   return { u16, u32, dict, sections, tex0, btx, decode, bmd, mesh, lit, mul, I, scaleM, transM, FMT, rgba };

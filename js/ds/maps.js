@@ -1274,7 +1274,9 @@ const DSMapsUI = (() => {
     return Board.card('People & doors', txt(Tf('{n} on this map', { n: all.length })),
       all.length ? pills : h('div', { class: 'bd-empty' }, T('Nobody and nothing on this map.')),
       h('div', { class: 'bd-pdl' }, ...show.map(row)),
-      rest > 0 ? h('button', { class: 'bd-more', type: 'button', onclick: () => toBench(i, 'events') }, txt(Tf('and {n} more', { n: rest })), h('small', {}, T('in the editor'))) : null);
+      rest > 0 ? h('button', { class: 'bd-more', type: 'button', onclick: () => toBench(i, 'events') }, txt(Tf('and {n} more', { n: rest })), h('small', {}, T('in the editor'))) : null,
+      // as 0.7: a way to add one from here (the editor's People & doors has the buttons)
+      h('button', { class: 'bd-add mp-addrow', type: 'button', 'data-act': 'add', onclick: () => toBench(i, 'events', null) }, txt('+ ' + T('Add…')), h('small', {}, T('a person, sign, door or trigger'))));
   }
   // Wild Pokémon: the area's kinds of encounter (the first three), each Pokémon with its share and levels
   function boardWildCard(m, i) {

@@ -355,11 +355,32 @@ const DSMapsUI = (() => {
   const permOf = (m, l) => (S.stroke && S.stroke.edits.get(l)) || m.perm(l);
   // what a paint tool lays over the map, one pixel a tile (drawn bigger by draw()): Collision tints blocked tiles red and
   // open ones a little blue; Ground types colours every type but plain ground. The other tools lay nothing
+  // Slanted, the map shows ground at height y that much further north (k y / 16 tiles): the tool's colours, the people
+  // and the pointer go with it, by the ground's height under each tile (the chunk's BDHC; a tile with none takes the
+  // height most of its chunk has). Flat: nothing moves.
+  function liftGrid() {
+    const A = W.A; W.lift = null; W.maxLift = 0;
+    if (!A || A.empty || !(S.k > 0)) return;
+    const m = M(), RR = DSMapRender.of(m), w = A.cw * 32, L = new Float32Array(w * A.ch * 32);
+    let any = false, mx = 0;
+    for (let cy = A.y0; cy <= A.y1; cy++) for (let cx = A.x0; cx <= A.x1; cx++) {
+      const l = A.mx.land[cy * A.mx.w + cx]; if (l === 0xFFFF || l >= m.landCount) continue;
+      const g = RR.ground(l), count = new Map(); let common = 0, best = 0;
+      for (let t = 0; t < 1024; t++) if (g[t] === g[t]) { const n = (count.get(g[t]) || 0) + 1; count.set(g[t], n); if (n > best) { best = n; common = g[t]; } }
+      const ox = (cx - A.x0) * 32, oz = (cy - A.y0) * 32;
+      for (let t = 0; t < 1024; t++) {
+        const y = g[t] === g[t] ? g[t] : common, v = S.k * y / 16;
+        L[(oz + (t >> 5)) * w + ox + (t & 31)] = v; if (v) any = true; mx = Math.max(mx, Math.abs(v));
+      }
+    }
+    if (any) { W.lift = L; W.maxLift = mx; }
+  }
+  const liftAt = (lx, lz) => { const L = W.lift, A = W.A; if (!L || lx < 0 || lz < 0 || lx >= A.cw * 32 || lz >= A.ch * 32) return 0; return L[lz * A.cw * 32 + lx]; };
   function buildBase() {
     const A = W.A; if (A.empty || (S.tool !== 'coll' && S.tool !== 'beh')) { W.base = null; return; }
     const m = M(), P = pal(m.kind), w = A.cw * 32, hh = A.ch * 32, coll = S.tool === 'coll';
-    if (!W.base || W.base.width !== w || W.base.height !== hh) W.base = h('canvas', { width: w, height: hh });
-    const ctx = W.base.getContext('2d'), id = ctx.createImageData(w, hh), d = id.data;
+    if (!W.flat || W.flat.width !== w || W.flat.height !== hh) W.flat = h('canvas', { width: w, height: hh });
+    const ctx = W.flat.getContext('2d'), id = ctx.createImageData(w, hh), d = id.data;
     for (let cy = A.y0; cy <= A.y1; cy++) for (let cx = A.x0; cx <= A.x1; cx++) {
       const c = cy * A.mx.w + cx, l = A.mx.land[c]; if (l === 0xFFFF || l >= m.landCount) continue;
       const p = permOf(m, l), ox = (cx - A.x0) * 32, oz = (cy - A.y0) * 32;
@@ -370,6 +391,17 @@ const DSMapsUI = (() => {
       }
     }
     ctx.putImageData(id, 0, 0);
+    if (!W.lift) { W.base = W.flat; return; }
+    // lifted: each tile drawn R pixels a side, moved north by its lift, north to south so the nearer one covers
+    const R = 8;
+    if (!W.big || W.big.width !== w * R || W.big.height !== hh * R) W.big = h('canvas', { width: w * R, height: hh * R });
+    const bx = W.big.getContext('2d'); bx.clearRect(0, 0, w * R, hh * R);
+    for (let lz = 0; lz < hh; lz++) for (let lx = 0; lx < w; lx++) {
+      const o = (lz * w + lx) * 4; if (!d[o + 3]) continue;
+      bx.fillStyle = 'rgba(' + d[o] + ',' + d[o + 1] + ',' + d[o + 2] + ',' + (d[o + 3] / 255) + ')';
+      bx.fillRect(lx * R, Math.round((lz - W.lift[lz * w + lx]) * R), R, R);
+    }
+    W.base = W.big;
   }
   // the map as the game draws it, 16 pixels a tile: the chunks of the editor's area, put down north to south as they come
   function buildMap() {
@@ -431,7 +463,7 @@ const DSMapsUI = (() => {
     Workbench.status([A.empty ? T('no chunk of its own') : Tf('{w} × {h} chunks', { w: A.fit.x1 - A.fit.x0 + 1, h: A.fit.y1 - A.fit.y0 + 1 }),
       shared ? Tf('{n} shared with other maps', { n: shared }) : '', T('every stroke is one step in History')].filter(Boolean).map(x => '⁨' + x + '⁩').join(' · '));
     W.cv.dataset.tool = S.tool;
-    buildBase(); buildMap(); cards(); draw();
+    liftGrid(); buildBase(); buildMap(); cards(); draw();
   }
   // ---------- drawing the stage ----------
   function draw() {
@@ -456,12 +488,19 @@ const DSMapsUI = (() => {
       ctx.beginPath();
       for (let lz = tz0; lz < tz1; lz++) for (let lx = tx0; lx < tx1; lx++) {
         const p = tileP(lx, lz); if (!p || !(p[0][p[1] + 1] & 0x80)) continue;
-        const x = v.x + lx * z, y = v.y + lz * z; ctx.moveTo(x + 1, y + z - 1); ctx.lineTo(x + z - 1, y + 1);
+        const x = v.x + lx * z, y = v.y + (lz - liftAt(lx, lz)) * z; ctx.moveTo(x + 1, y + z - 1); ctx.lineTo(x + z - 1, y + 1);
         if (z >= 14) { ctx.moveTo(x + 1, y + 1); ctx.lineTo(x + z - 1, y + z - 1); }
       }
       ctx.strokeStyle = 'rgba(0,0,0,.42)'; ctx.lineWidth = 1.2; ctx.stroke();
     }
-    if (paint && z >= 10) {
+    if (paint && z >= 10 && W.lift) {                      // on lifted ground each tile's own top and left edge
+      ctx.beginPath();
+      for (let lz = Math.max(0, tz0 - Math.ceil(W.maxLift) - 1); lz < Math.min(hh, tz1 + Math.ceil(W.maxLift) + 1); lz++) for (let lx = tx0; lx < tx1; lx++) {
+        const x = Math.round(v.x + lx * z) + .5, y = Math.round(v.y + (lz - liftAt(lx, lz)) * z) + .5;
+        ctx.moveTo(x, y + z); ctx.lineTo(x, y); ctx.lineTo(x + z, y);
+      }
+      ctx.strokeStyle = 'rgba(255,255,255,.07)'; ctx.lineWidth = 1; ctx.stroke();
+    } else if (paint && z >= 10) {
       ctx.beginPath();
       for (let lx = tx0; lx <= tx1; lx++) { const x = Math.round(v.x + lx * z) + .5; ctx.moveTo(x, v.y + tz0 * z); ctx.lineTo(x, v.y + tz1 * z); }
       for (let lz = tz0; lz <= tz1; lz++) { const y = Math.round(v.y + lz * z) + .5; ctx.moveTo(v.x + tx0 * z, y); ctx.lineTo(v.x + tx1 * z, y); }
@@ -491,7 +530,7 @@ const DSMapsUI = (() => {
         const at = E[k].map((e, n) => (S.drag && S.drag.k === k && S.drag.i === n) ? [S.drag.at[0], S.drag.at[1], n] : [e.x, e.z, n]);
         if (k === 'obj') at.sort((a, b) => a[1] - b[1] || a[2] - b[2]);    // people further south stand in front
         for (const [ex, ez, n] of at) {
-          const x = v.x + (ex - ox) * z, y = v.y + (ez - oz) * z, sel = S.ev && S.ev.k === k && S.ev.i === n;
+          const x = v.x + (ex - ox) * z, y = v.y + (ez - oz - liftAt(ex - ox, ez - oz)) * z, sel = S.ev && S.ev.k === k && S.ev.i === n;
           mark(ctx, k, E[k][n], x, y, z, sel, m);
         }
       }
@@ -500,7 +539,7 @@ const DSMapsUI = (() => {
     // the brush under the pointer
     if (S.hover && (S.tool === 'coll' || S.tool === 'beh') && !W.space) {
       const [lx, lz] = S.hover, n = S.size, a = -((n - 1) >> 1);
-      ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.strokeRect(v.x + (lx + a) * z + .5, v.y + (lz + a) * z + .5, n * z - 1, n * z - 1);
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.strokeRect(v.x + (lx + a) * z + .5, v.y + (lz + a - liftAt(lx, lz)) * z + .5, n * z - 1, n * z - 1);
     }
   }
   // the map's name on a yellow tab at its north-west corner (as 0.7 does), each neighbour's on a dark one at its own
@@ -557,7 +596,13 @@ const DSMapsUI = (() => {
   // ---------- the pointer on the stage ----------
   function tileOf(e) {
     const r = W.cv.getBoundingClientRect(), v = view(), A = W.A;
-    const lx = Math.floor((e.clientX - r.left - v.x) / v.z), lz = Math.floor((e.clientY - r.top - v.y) / v.z);
+    const fz = (e.clientY - r.top - v.y) / v.z, lx = Math.floor((e.clientX - r.left - v.x) / v.z);
+    let lz = Math.floor(fz);
+    if (W.lift && lx >= 0 && lx < A.cw * 32) {                // the southernmost tile whose lifted square is under the pointer
+      for (let tz = Math.min(A.ch * 32 - 1, Math.floor(fz + W.maxLift)); tz >= Math.max(0, Math.floor(fz - W.maxLift) - 1); tz--) {
+        const top = tz - liftAt(lx, tz); if (fz >= top && fz < top + 1) { lz = tz; break; }
+      }
+    }
     return { lx, lz, gx: lx + A.x0 * 32, gz: lz + A.y0 * 32, inside: lx >= 0 && lz >= 0 && lx < A.cw * 32 && lz < A.ch * 32 };
   }
   function eventAt(gx, gz) {
@@ -698,7 +743,7 @@ const DSMapsUI = (() => {
     const op = h('input', { type: 'range', min: 0, max: 100, step: 5, value: Math.round(S.alpha * 100), 'data-k': 'view-alpha', title: T('How strongly the colours cover the map'),
       oninput: e => { S.alpha = e.target.value / 100; draw(); } });
     return Workbench.card('View', W.prog,
-      row('Look', seg([[0.5, 'Slanted', 'Houses and trees stand up, like in the game'], [0, 'Flat', 'Straight down: on hills the tiles line up with the ground']], S.k, v => { S.k = v; buildMap(); })),
+      row('Look', seg([[0.5, 'Slanted', 'Houses and trees stand up, like in the game'], [0, 'Flat', 'Straight down: on hills the tiles line up with the ground']], S.k, v => { S.k = v; liftGrid(); buildBase(); buildMap(); draw(); })),
       paint ? row(S.tool === 'coll' ? 'Collision colours' : 'Type colours', op) : null,
       h('div', { class: 'wb-hint' }, T('The map is drawn from the game: its 3D ground, buildings and textures. On hills the slanted view lifts the ground a little to the north; Flat shows every tile where it is.')));
   }

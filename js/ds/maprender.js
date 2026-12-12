@@ -24,6 +24,34 @@ const DSMapRender = (() => {
   const MARGIN = 32, BLEED = 400;            // world units drawn past the chunk's sides; at most this far north
 
   // ---------- the area's noon light (data/arealight.narc: text, blocks of "time," 4 lights, 4 colours) ----------
+  // the ground's height under each tile of a chunk, from its BDHC (the walkable surface the game puts people on):
+  // "BDHC", u16 counts (points, slopes, heights, plates, strips, access list), then points { fx32 x, z }, slopes
+  // { fx32 x, y, z }, heights fx32, plates { u16 corner a, u16 corner b, u16 slope, u16 height }: a plate is the rectangle
+  // a..b and its plane n·p + d = 0, so y = -(n.x x + n.z z + d) / n.y (checked against the ground models). Units: 16 a
+  // tile, the chunk's centre at 0. A tile under two plates (a bridge) takes the higher; under none, NaN.
+  function ground(b) {
+    const out = new Float32Array(1024).fill(NaN);
+    if (!b || b.length < 16 || b[0] !== 0x42 || b[1] !== 0x44) return out;
+    const u16 = o => b[o] | b[o + 1] << 8, i32 = o => (b[o] | b[o + 1] << 8 | b[o + 2] << 16 | b[o + 3] << 24) / 4096;
+    const np = u16(4), ns = u16(6), nh = u16(8), npl = u16(10);
+    const P = 16, S = P + np * 8, H = S + ns * 12, L = H + nh * 4;
+    if (L + npl * 8 > b.length) return out;
+    for (let i = 0; i < npl; i++) {
+      const q = L + i * 8, a = u16(q), c = u16(q + 2), sl = u16(q + 4), hi = u16(q + 6);
+      if (a >= np || c >= np || sl >= ns || hi >= nh) continue;
+      const ax = i32(P + a * 8), az = i32(P + a * 8 + 4), cx = i32(P + c * 8), cz = i32(P + c * 8 + 4);
+      const nx = i32(S + sl * 12), ny = i32(S + sl * 12 + 4), nz = i32(S + sl * 12 + 8), d = i32(H + hi * 4);
+      if (Math.abs(ny) < 1e-4) continue;
+      const x0 = Math.min(ax, cx), x1 = Math.max(ax, cx), z0 = Math.min(az, cz), z1 = Math.max(az, cz);
+      const tx0 = Math.max(0, Math.ceil((x0 + 256) / 16 - .5)), tx1 = Math.min(31, Math.floor((x1 + 256) / 16 - .5));
+      const tz0 = Math.max(0, Math.ceil((z0 + 256) / 16 - .5)), tz1 = Math.min(31, Math.floor((z1 + 256) / 16 - .5));
+      for (let tz = tz0; tz <= tz1; tz++) for (let tx = tx0; tx <= tx1; tx++) {
+        const x = tx * 16 - 248, z = tz * 16 - 248, y = -(nx * x + nz * z + d) / ny, o = tz * 32 + tx;
+        if (!(out[o] >= y)) out[o] = y;
+      }
+    }
+    return out;
+  }
   function parseLight(bytes) {
     let s = ''; for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
     const blocks = s.split(/\r?\n\s*\r?\n/).map(b => b.split(/[\s,]+/).filter(Boolean).map(Number)).filter(b => b.length >= 41);
@@ -182,6 +210,11 @@ const DSMapRender = (() => {
       this.areas.set(key, best);
       return best;
     }
+    ground(l) {                                                  // heights under the tiles of chunk l (cached; see ground())
+      this.grounds = this.grounds || new Map();
+      if (!this.grounds.has(l)) { let g; try { g = ground(this.m.land(l).bdhc); } catch (e) { g = new Float32Array(1024).fill(NaN); } this.grounds.set(l, g); }
+      return this.grounds.get(l);
+    }
     chunkMats(l) {
       this.texNames = this.texNames || new Map();
       if (!this.texNames.has(l)) { let r = []; try { const M = Nt.bmd(this.m.land(l).model).models[0]; if (M) r = M.mats.filter(x => x.tex).map(x => x.tex); } catch (e) { /* drawn as it can be */ } this.texNames.set(l, r); }
@@ -220,7 +253,7 @@ const DSMapRender = (() => {
 
   const games = new WeakMap();
   const of = maps => { let r = games.get(maps); if (!r) { r = new Renderer(maps); games.set(maps, r); } return r; };
-  return { FILES, parseLight, target, drawMesh, shrink, Renderer, of };
+  return { FILES, ground, parseLight, target, drawMesh, shrink, Renderer, of };
 })();
 
 if (typeof module !== 'undefined') module.exports = DSMapRender;

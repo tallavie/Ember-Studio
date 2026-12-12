@@ -78,7 +78,18 @@ const check = (ok, what) => { if (!ok) { fails++; console.log('  FAIL ' + what);
   R.drawMesh(B, mesh([[[0, 4, 4], [4, 4, 4], [4, 4, 8]], [[0, 4, 4], [4, 4, 8], [0, 4, 8]]]), [solid], 0, 0, 0, { ppu: 1, k: 0.5, X0: 0, Z0: 0 }, 0);
   check(B.px[2 * 8 + 1] >>> 24 === 255 && !(B.px[1 * 8 + 1] >>> 24) && B.px[5 * 8 + 1] >>> 24 === 255 && !(B.px[6 * 8 + 1] >>> 24), 'slanted: height 4 at k = 0.5 moves the square 2 north');
 }
-console.log(fails ? 'textures and rasterizer: ' + fails + ' failed' : 'textures and rasterizer (by hand): good');
+// ---------- the ground's height (BDHC), by hand: one plate over the west half, sloping up 1 in 2 to the east ----------
+{
+  const pts = [[-256, -256], [0, 256]], n = [-0.4472, 0.8944, 0], d = 0;
+  const b = new Uint8Array(16 + 16 + 12 + 4 + 8), dv = new DataView(b.buffer);
+  b.set([0x42, 0x44, 0x48, 0x43]); [2, 1, 1, 1, 0, 0].forEach((v, i) => dv.setUint16(4 + i * 2, v, true));
+  pts.forEach(([x, z], i) => { dv.setInt32(16 + i * 8, x * 4096, true); dv.setInt32(20 + i * 8, z * 4096, true); });
+  n.forEach((v, i) => dv.setInt32(32 + i * 4, Math.round(v * 4096), true)); dv.setInt32(44, d, true);
+  [0, 1, 0, 0].forEach((v, i) => dv.setUint16(48 + i * 2, v, true));
+  const g = R.ground(b), at = (tx, tz) => g[tz * 32 + tx];
+  check(Math.abs(at(0, 0) - (-124)) < 0.5 && Math.abs(at(15, 31) - (-4)) < 0.5 && Number.isNaN(at(16, 0)), `the ground's height from a plate (west edge ${at(0, 0)}, middle ${at(15, 31)}, east half ${at(16, 0)})`);
+}
+console.log(fails ? 'textures, rasterizer and ground: ' + fails + ' failed' : 'textures, rasterizer and ground height (by hand): good');
 
 // ---------- with ROMs ----------
 for (const f of process.argv.slice(2)) {
@@ -135,6 +146,12 @@ for (const f of process.argv.slice(2)) {
   }
   check(!miss.length, `${miss.length} chunks drawn with a texture set when another has more of their textures: ${miss.slice(0, 6).join('; ')}`);
   console.log(`  every map: ${pairs.size} chunk and area pairs, each with the set that has the most of its textures; ${none.length} name a texture no set holds (${none.join(', ')}) · ${((Date.now() - t1) / 1000).toFixed(1)} s`);
+  // the ground's height: every chunk's BDHC reads; Platinum's Twinleaf Town stands at 16, its pond at 8
+  let grounds = 0, flatless = 0;
+  for (let l = 0; l < M.landCount; l++) { const g0 = RR.ground(l); grounds++; if (![...g0].some(v => v === v)) flatless++; }
+  if (M.kind === 'pt') { const g0 = RR.ground(0); check(g0[5 * 32 + 16] === 16 && g0[29 * 32 + 15] === 8, `Twinleaf's ground ${g0[5 * 32 + 16]}, its pond ${g0[29 * 32 + 15]}`); }
+  check(flatless < M.landCount * 0.1, `${flatless} of ${M.landCount} chunks without a height anywhere`);
+  console.log(`  ground heights: ${grounds} chunks read, ${flatless} without any plate`);
   // the people: the game's table is found; every person whose id it knows draws, unless the member is a 3D model
   const OT = OW.table(g); let people = 0, drawn = 0, model3d = 0; const unknown = new Map(), bad = [];
   check(OT.table.size > 400, `the overworld table (${OT.table.size} ids) is found`);

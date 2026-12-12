@@ -31,15 +31,15 @@ const DSShopsUI = (() => {
     for (const s of sellers) {
       if (!M) {
         const at = byFile && byFile.get(s.file);
-        if (at) { for (const p of at) if (!out.some(x => x.header === p.header)) out.push({ header: p.header, label: p.place || Tf('Map {n}', { n: p.header }), gfx: -1, ro: true }); }
-        else out.push({ header: -1, label: Tf('Script file {n}', { n: s.file }), gfx: -1 });
+        if (at) { for (const p of at) if (!out.some(x => x.header === p.header)) out.push({ header: p.header, label: p.place || Tf('Map {n}', { n: p.header }), loc: p.loc, gfx: -1, ev: -1, ro: true }); }
+        else out.push({ header: -1, label: Tf('Script file {n}', { n: s.file }), loc: -1, gfx: -1, ev: -1 });
         continue;
       }
       for (const hd of M.headers()) {
         if (hd.script !== s.file) continue;
-        let obj = null; try { obj = M.events(hd.events).obj.find(o => o.script === s.script) || null; } catch (e) { obj = null; }
+        let ev = -1, obj = null; try { const O = M.events(hd.events).obj; ev = O.findIndex(o => o.script === s.script); obj = ev >= 0 ? O[ev] : null; } catch (e) { ev = -1; }
         if (out.some(p => p.header === hd.i)) continue;
-        out.push({ header: hd.i, label: M.placeName(hd.i), id: hd.id, gfx: obj ? obj.gfx : -1, obj });
+        out.push({ header: hd.i, label: M.placeName(hd.i), loc: hd.loc, id: hd.id, gfx: obj ? obj.gfx : -1, ev, obj });
       }
     }
     // one chip a place (two maps of one building have one name); a script file no map names is shown only when
@@ -75,7 +75,7 @@ const DSShopsUI = (() => {
 
   // ---------- state ----------
   const P = Board.keeper();
-  let B = null, cur = 'common';
+  let B = null, cur = 'common', view = 'all';
   const writable = g => g.arm9Writable && S.locate(g).block && S.locate(g).block.tight;
   const itName = i => G().itemNames[i] || '#' + i;
   const price = i => I.used(G(), i) ? I.item(G(), i).price : 0;
@@ -107,9 +107,9 @@ const DSShopsUI = (() => {
     const more = h('button', { class: 'bd-btn sq', type: 'button', title: 'More' }, '⋯');
     const M = mapsOf(g);
     more.onclick = () => Board.menu(more, [
-      ...sh.where.filter(w => w.header >= 0 && M && typeof DSMapsUI !== 'undefined').map(w => ({ label: Tf('Show the seller on {map}', { map: w.label }), go: () => openMap(w.header) })),
+      ...sh.where.filter(w => w.header >= 0 && M && typeof DSMapsUI !== 'undefined').map(w => ({ label: Tf('Show the seller on {map}', { map: w.label }), go: () => openMap(w) })),
       { label: 'Items', sub: T('every item in a list'), go: () => showItems() }]);
-    const pic = sh.items.length ? icon(dearest(sh)) : h('span');
+    const pic = seller(sh);
     return h('div', { class: 'bd-node bd-shop', 'data-shop': sh.key },
       h('div', { class: 'bd-tile ds-shtile' }, pic),
       h('div', { class: 'bd-nmrow' }, h('bdi', { dir: 'auto', class: 'bd-name g' }, txt(sh.title))),
@@ -123,12 +123,30 @@ const DSShopsUI = (() => {
   }
   // a shop's picture: the Poké Mart's first item (the Poké Ball), another shop's dearest
   const dearest = sh => sh.kind === 'common' ? sh.items[0] : sh.items.reduce((a, i) => price(i) > price(a) ? i : a, sh.items[0]);
-  function openMap(i) { DS.sel.maps = i; DS.show('maps'); if (typeof DSMapsUI !== 'undefined' && DSMapsUI.openBench) DSMapsUI.openBench(i); }
+  // the seller's picture: the clerk as the game draws him on the map (js/ds/overworld.js), else the dearest item's icon
+  function seller(sh) {
+    const w = sh.where.find(p => p.gfx >= 0);
+    let src = null;
+    if (w && typeof DSOverworld !== 'undefined') { try { src = DSOverworld.canvas(G(), w.gfx, { dir: 1 }); } catch (e) { src = null; } }
+    if (src) {
+      const c = h('canvas', { class: 'pixel ds-pic ds-clerk', width: src.width, height: src.height });
+      c.getContext('2d').drawImage(src, 0, 0);
+      return c;
+    }
+    return sh.items.length ? icon(dearest(sh)) : h('span');
+  }
+  // the map, its editor open on the seller (ds-map's DSMapsUI.openAt when it has it)
+  function openMap(w) {
+    const i = w.header; DS.sel.maps = i; DS.show('maps');
+    if (typeof DSMapsUI === 'undefined') return;
+    if (DSMapsUI.openAt && w.ev >= 0) DSMapsUI.openAt(i, { k: 'obj', i: w.ev });
+    else if (DSMapsUI.openBench) DSMapsUI.openBench(i);
+  }
 
   // ---------- Where it stands ----------
   function whereCard(sh) {
     const g = G(), M = mapsOf(g), canOpen = M && typeof DSMapsUI !== 'undefined';
-    const chips = sh.where.map(w => canOpen && w.header >= 0 ? Board.chip(w.label, () => openMap(w.header), h('span', { class: 'nav-ic' }, DSFrame.icon('maps'))) : h('span', { class: 'bd-chip ds-chip-off' }, h('bdi', { dir: 'auto' }, txt(w.label))));
+    const chips = sh.where.map(w => canOpen && w.header >= 0 ? Board.chip(w.label, () => openMap(w), h('span', { class: 'nav-ic' }, DSFrame.icon('maps'))) : h('span', { class: 'bd-chip ds-chip-off' }, h('bdi', { dir: 'auto' }, txt(w.label))));
     const say = sh.kind === 'common'
       ? T('Every Poké Mart\'s first clerk sells this list. More of it comes with more badges. A price belongs to the item: changing it here changes it in every shop that sells it. Players sell things back for half.')
       : T('A price belongs to the item: changing it here changes it in every shop that sells it. Players sell things back for half.');
@@ -198,7 +216,7 @@ const DSShopsUI = (() => {
   let showing = 'items';
   const showItems = () => { showing = 'items'; };
   function showSeg() {
-    const go = v => { showing = v; DS.show('items'); };
+    const go = v => { showing = v; if (v === 'shops') view = 'all'; DS.show('items'); };
     return [h('span', { class: 'lab' }, T('Show')), h('div', { class: 'seg' },
       h('button', { class: showing === 'shops' ? 'on' : '', onclick: () => go('shops') }, T('Shops')),
       h('button', { class: showing !== 'shops' ? 'on' : '', onclick: () => go('items') }, T('Items')))];
@@ -221,9 +239,15 @@ const DSShopsUI = (() => {
     return inp;
   }
 
-  // ---------- the board of one shop ----------
+  // ---------- the board of one shop (or of them all: js/ds/shopsall.js) ----------
+  const nav = {
+    go: key => { cur = key; view = 'board'; showing = 'shops'; DS.show('items'); },
+    board: () => { view = 'board'; DS.show('items'); },
+    items: () => { showing = 'items'; DS.show('items'); },
+  };
   function render(root) {
     const g = G(), all = shops(g);
+    if (view === 'all' && all.length && typeof DSShopsAll !== 'undefined') { DSShopsAll.render(root, nav); return; }
     Board.closeMenu();
     if (!all.length) { DSFrame.context([...showSeg()]); root.append(h('div', { class: 'panel err' }, T('The shop lists were not found in this game\'s code (a hack that moved them?).'))); return; }
     let k = all.findIndex(s => s.key === cur); if (k < 0) { k = 0; cur = all[0].key; }
@@ -252,7 +276,7 @@ const DSShopsUI = (() => {
     for (const c of shelfEls) B.link(c, nd, 'relation', 'var(--blue, #5B8DEF)');
     B.view.append(Board.ladder([
       { name: 'Game', go: () => DS.show('home') },
-      { name: 'All shops', off: true, why: 'Not built yet' },
+      { name: 'All shops', title: T('Every shop of the game, by town'), go: () => { view = 'all'; DS.show('items'); } },
       { name: 'Shop', on: true },
       { name: 'Items', title: T('Every item, as a table or one at a time'), go: () => { showing = 'items'; DS.show('items'); } }], B));
     Board.show(B);
@@ -264,7 +288,7 @@ const DSShopsUI = (() => {
   const oldOpen = DS.open;
   DS.open = function (place, id) { if (place === 'items') showing = 'items'; return oldOpen.call(this, place, id); };
   // the shops of an item (for its card): [{ title, go }]
-  function sellersOf(g, i) { return shops(g).filter(s => s.items.includes(i)).map(s => ({ title: s.title, go: () => { cur = s.key; showing = 'shops'; DS.show('items'); } })); }
+  function sellersOf(g, i) { return shops(g).filter(s => s.items.includes(i)).map(s => ({ title: s.title, go: () => nav.go(s.key) })); }
 
-  return { shops, render, showSeg, sellersOf, get board() { return B; }, get showing() { return showing; } };
+  return { shops, render, showSeg, sellersOf, seller, icon, nav, get board() { return B; }, get showing() { return showing; }, get view() { return view; } };
 })();

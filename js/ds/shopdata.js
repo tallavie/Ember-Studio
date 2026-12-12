@@ -138,7 +138,7 @@ const DSShops = (() => {
     }
     if (!best) return null;
     const loc = g.lines(433), out = new Map();
-    for (let k = 0; k < best.n; k++) { const o = best.s + k * 24, f = r(o + 4); if (!out.has(f)) out.set(f, []); out.get(f).push({ header: k, place: loc[c[o + 18]] || '' }); }
+    for (let k = 0; k < best.n; k++) { const o = best.s + k * 24, f = r(o + 4); if (!out.has(f)) out.set(f, []); out.get(f).push({ header: k, place: loc[c[o + 18]] || '', loc: c[o + 18] }); }
     return out;
   }
 

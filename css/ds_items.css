@@ -79,3 +79,13 @@
 .bd-chip.ds-chip-off { cursor: default; }
 .ds-noroom { color: var(--ink3); font-size: 12px; text-align: center; cursor: default; }
 .ds-shro { margin: 8px 0 0; max-width: 420px; }
+
+/* Shops: the clerk (an overworld sprite, js/ds/overworld.js) and the board of all the shops (js/ds/shopsall.js) */
+.bd-tile.ds-shtile canvas.ds-clerk { width: 128px; height: 128px; }
+.ds-shs .bd-shc { width: 196px; }
+.ds-shs .bd-shc .sl { width: 32px; height: 32px; }
+.ds-shs .bd-shc .sl canvas { width: 32px; height: 32px; }
+.ds-shs .bd-shc .sf { grid-template-columns: repeat(6, 28px); }
+.ds-shs .bd-shi { width: 28px; height: 28px; }
+.ds-shs .bd-shi canvas { width: 28px; height: 28px; }
+.ds-tgn { font-weight: 400; color: var(--ink3); letter-spacing: 0; }
